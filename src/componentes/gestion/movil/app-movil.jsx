@@ -2,7 +2,7 @@
 // Traído de lazarillo_gestion/components/movil/app-movil.tsx (misma lógica).
 import { createPortal } from "react-dom";
 import { useFoodCostGeneral, alcanceFoodCost } from "@/hooks/useFoodCostGeneral";
-import { gestionFetch } from "@/servicios/apiGestion";
+import { gestionFetch, registrarLugares } from "@/servicios/apiGestion";
 import { useBusiness } from "@/context/BusinessContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -43,6 +43,17 @@ function leerPdv() {
     }
 }
 const LS_PDVS = "movil:pdvs";
+// Negocios que se miran juntos (Diego 28/11/2026: «si quiero seleccionar 2 negocios juntos me debería dejar»).
+const LS_NEGOCIOS = "movil:negocios";
+function leerNegocios() {
+    try {
+        const v = JSON.parse(localStorage.getItem(LS_NEGOCIOS) ?? "null");
+        return Array.isArray(v) && v.length ? v.map(Number) : null;
+    }
+    catch {
+        return null;
+    }
+}
 function leerPdvs() {
     try {
         const v = JSON.parse(localStorage.getItem(LS_PDVS) ?? "null");
@@ -79,7 +90,37 @@ function useMulti(sel, key, url, staleTime = 30_000) {
 export function AppMovil() {
     // /m?tab=cargar: «Carga de gastos» del Inicio en el celular abre directo en Cargar.
     const [tab, setTabCrudo] = useState(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "cargar" ? "cargar" : "inicio"));
-    const { data: locales } = useFetchQuery(["locales"], "/api/locales");
+    // Negocio (Diego 08/11/2026): en el celular no está la barra de la app, así que se elige acá
+    // (Container Bar, Container FC, Comercio…). Se pueden mirar varios a la vez (28/11/2026): el activo
+    // siempre está entre ellos y es el de Cargar / Impagas / Sin carga.
+    const { items: negocios = [], activeBusinessId: negocioId, select: elegirNegocio } = useBusiness() || {};
+    const [negociosVer, setNegociosVer] = useState(() => (typeof window === "undefined" ? null : leerNegocios()));
+    const negIds = useMemo(() => {
+        const act = negocioId != null ? Number(negocioId) : null;
+        const resto = (negociosVer ?? []).filter((x) => x !== act && negocios.some((n) => Number(n.id) === x));
+        return act != null ? [act, ...resto] : resto;
+    }, [negocioId, negociosVer, negocios]);
+    const guardarNegocios = (ids) => {
+        setNegociosVer(ids);
+        try { localStorage.setItem(LS_NEGOCIOS, JSON.stringify(ids)); } catch { /* sin almacenamiento */ }
+    };
+    const qLocales = useQueries({
+        queries: negIds.map((id) => ({
+            queryKey: ["m-locales", id],
+            queryFn: async () => { const r = await gestionFetch("/api/locales", { negocio: id }); if (!r.ok)
+                throw new HttpError(r.status); return r.json(); },
+            staleTime: 5 * 60_000, ...REINTENTOS,
+        })),
+    });
+    const firmaLocales = qLocales.map((q) => q.dataUpdatedAt).join(",");
+    const locales = useMemo(() => {
+        if (!qLocales.some((q) => q.data))
+            return undefined;
+        const l = qLocales.flatMap((q) => q.data ?? []);
+        registrarLugares(l);
+        return l;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [firmaLocales]);
     const pdvs = useMemo(() => (locales ?? []).flatMap((l) => l.puntosDeVenta.map((p) => ({ localId: l.id, pdvId: p.id, label: `${l.nombre} · ${p.nombre}` }))), [locales]);
     // Los PDV elegidos se recuerdan en el celular (Diego 29/10: varios a la vez). Inicio suma todos;
     // Cargar / Impagas / Sin carga trabajan sobre uno (el "actual", que se elige entre los tildados).
@@ -96,17 +137,27 @@ export function AppMovil() {
     const [actualId, setActualId] = useState(null);
     const actual = elegidos.find((p) => p.pdvId === actualId) ?? elegidos[0] ?? null;
     const [eligiendo, setEligiendo] = useState(false);
-    // Negocio (Diego 08/11/2026): en el celular no está la barra de la app, así que se elige acá
-    // (Container Bar, Container FC, Comercio…). Al cambiar, arranca con el primer PDV del negocio nuevo.
-    const { items: negocios = [], activeBusinessId: negocioId, select: elegirNegocio } = useBusiness() || {};
-    const cambiarNegocio = async (id) => {
-        setEligiendo(false);
-        if (String(id) === String(negocioId)) return;
-        try { await elegirNegocio(id); } catch { toast.error("No se pudo cambiar de negocio"); return; }
-        setSelIds(null); setActualId(null);
-        try { localStorage.removeItem(LS_PDVS); localStorage.removeItem(LS_PDV); } catch { /* sin almacenamiento */ }
+    const negocioDePdv = (pid) => { const p = pdvs.find((x) => x.pdvId === pid); return p ? Number(p.localId) : (pid < 0 ? -pid : null); };
+    const activar = async (id) => {
+        if (id == null || String(id) === String(negocioId)) return true;
+        try { await elegirNegocio(id); return true; } catch { toast.error("No se pudo cambiar de negocio"); return false; }
     };
-    const guardarSeleccion = (ids) => {
+    // Tocar un negocio lo suma o lo saca de lo que se mira (siempre queda al menos uno).
+    const alternarNegocio = async (id) => {
+        id = Number(id);
+        if (!negIds.includes(id)) { guardarNegocios([...negIds, id]); return; }
+        if (negIds.length === 1) return;
+        const resto = negIds.filter((x) => x !== id);
+        guardarNegocios(resto);
+        if (String(id) === String(negocioId)) await activar(resto[0]);
+    };
+    const guardarSeleccion = async (ids) => {
+        // Los negocios que quedan son los de los PDV elegidos; si el activo no está, pasa a ser el del primero.
+        const negs = [...new Set(ids.map(negocioDePdv).filter((x) => x != null))];
+        if (negs.length) {
+            guardarNegocios(negs);
+            if (!negs.includes(Number(negocioId))) await activar(negs[0]);
+        }
         setSelIds(ids);
         setActualId(null);
         setEligiendo(false);
@@ -201,7 +252,7 @@ export function AppMovil() {
             <span style={{ flexShrink: 0, marginLeft: 4 }}>▾</span>
           </button>) : (
         // Fuera de Inicio, con varios tildados: en cuál se trabaja.
-        <select value={actual?.pdvId ?? ""} onChange={(e) => setActualId(Number(e.target.value))} className="ml-auto truncate rounded-full px-3 py-1.5 text-[13px]" style={{ ...CHIP_HEADER, minWidth: 0, maxWidth: "60%" }}>
+        <select value={actual?.pdvId ?? ""} onChange={async (e) => { const id = Number(e.target.value); await activar(negocioDePdv(id)); setActualId(id); }} className="ml-auto truncate rounded-full px-3 py-1.5 text-[13px]" style={{ ...CHIP_HEADER, minWidth: 0, maxWidth: "60%" }}>
             {elegidos.map((p) => <option key={p.pdvId} value={p.pdvId}>{p.label}</option>)}
           </select>))}
       </header></div>, document.body)}
@@ -221,7 +272,7 @@ export function AppMovil() {
                 atras();
         }}>
         {!actual ? <p className="py-10 text-center text-zinc-500">Cargando…</p>
-            : tab === "inicio" ? <Inicio reinicio={reinicio} sel={elegidos.map((p) => ({ localId: p.localId, pdvId: p.pdvId }))} irImpagas={() => setTab("impagas")} irSinCarga={(mes) => { setMesSc(mes); setTab("sincarga"); }}/>
+            : tab === "inicio" ? <Inicio reinicio={reinicio} locales={locales} sel={elegidos.map((p) => ({ localId: p.localId, pdvId: p.pdvId }))} irImpagas={() => setTab("impagas")} irSinCarga={(mes) => { setMesSc(mes); setTab("sincarga"); }}/>
                 : tab === "sincarga" ? <SinCarga pdvId={actual.pdvId} mesInicial={mesSc} nombrePdv={(id) => pdvs.find((p) => p.pdvId === id)?.label ?? "otro PDV"} onCargar={(sc, mes) => (sc.empleadoCodigo
                     // Los sueldos se cargan en Carga › Empleados, que todavía no está en el celular.
                     ? toast("Los sueldos se cargan desde la compu", { description: "Panel › Cargar › Empleados" })
@@ -247,7 +298,7 @@ export function AppMovil() {
       </main>
       <ModulosDrawer open={modulos} onClose={() => setModulos(false)}/>
       {eligiendo && <ElegirPdvs locales={locales ?? []} inicial={elegidos.map((p) => p.pdvId)} onListo={guardarSeleccion} onCerrar={() => setEligiendo(false)}
-          negocios={negocios} negocioId={negocioId} onNegocio={cambiarNegocio}/>}
+          negocios={negocios} negocioId={negocioId} negociosVer={negIds} onNegocio={alternarNegocio}/>}
 
       {createPortal(<div className="gestion-tw"><nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pb-[env(safe-area-inset-bottom)]">
         {[["inicio", Home, "Inicio"], ["cargar", Plus, "Cargar"], ["impagas", CircleDot, "Impagas"], ["sincarga", ClipboardList, "Sin carga"]].map(([k, Icono, t]) => (<button key={k} type="button" onClick={() => { if (k === "sincarga")
@@ -270,10 +321,9 @@ const pc = (x) => (x == null ? "—" : `${(x * 100).toLocaleString("es-AR", { mi
 // un mes pasado es real, y si le quedó algo sin cargar se suma (cartel ámbar). Resultado con
 // rentabilidad, chips Food cost · Personal · Mix vs el mes anterior, promedio mensual del año,
 // deuda y sin carga en una línea, y deslizar en cualquier parte cambia de mes.
-function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
+function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }) {
     // El primero, para lo que es de un PDV (la fecha de actualización).
     const { localId, pdvId } = sel[0];
-    const { data: localesFc } = useFetchQuery(["locales"], "/api/locales");
     const fcGen = useFoodCostGeneral(alcanceFoodCost(sel, localesFc));
     const ahora = new Date();
     const [ym, setYm] = useState({ anio: ahora.getFullYear(), mes: ahora.getMonth() + 1 });
@@ -724,9 +774,24 @@ function Caja({ on }) {
 }
 // Elegir qué PDV ver (Diego 29/10/2026, mockup_celu_pdvs_indicadores): se tildan por local, con atajos
 // "Todo <local>" y "Todos los PDV". Inicio suma los elegidos.
-function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negocioId, onNegocio }) {
+function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negocioId, negociosVer = [], onNegocio }) {
     const [ids, setIds] = useState(inicial);
     const todos = locales.flatMap((l) => l.puntosDeVenta.map((p) => p.id));
+    // Al sumar un negocio se tildan sus PDV cuando llegan; al sacarlo, se destildan.
+    const [sumando, setSumando] = useState([]);
+    const firma = todos.join(",");
+    useEffect(() => {
+        setIds((x) => {
+            let n = x.filter((id) => todos.includes(id));
+            for (const neg of sumando) {
+                const l = locales.find((y) => Number(y.id) === Number(neg));
+                if (l) n = [...n, ...l.puntosDeVenta.map((p) => p.id).filter((id) => !n.includes(id))];
+            }
+            return n;
+        });
+        setSumando((s) => s.filter((neg) => !locales.some((y) => Number(y.id) === Number(neg))));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [firma]);
     const tiene = (id) => ids.includes(id);
     const alternar = (id) => setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
     const todosDe = (ls) => ls.length > 0 && ls.every(tiene);
@@ -735,11 +800,12 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
       <div className="max-h-[85svh] w-full overflow-y-auto rounded-t-3xl bg-white dark:bg-zinc-950 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300"/>
         {negocios.length > 1 && (<>
-            <b className="text-[16px]">Negocio</b>
+            <b className="text-[16px]">Negocios</b>
+            <div className="text-[12.5px] text-zinc-500">Tocá varios para verlos juntos</div>
             <div className="mt-2 mb-4 flex flex-wrap gap-2">
               {negocios.map((n) => {
-                const on = String(n.id) === String(negocioId);
-                return (<button key={n.id} type="button" onClick={() => onNegocio?.(n.id)}
+                const on = negociosVer.some((x) => String(x) === String(n.id));
+                return (<button key={n.id} type="button" onClick={() => { if (!on) setSumando((s) => [...s, Number(n.id)]); onNegocio?.(n.id); }}
                     className={cn("rounded-full border px-3.5 py-1.5 text-[14px]", on ? "border-zinc-900 bg-zinc-900 font-bold text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:text-zinc-200")}>
                     {n.name || n.nombre || `Negocio ${n.id}`}</button>);
               })}
@@ -760,7 +826,7 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
         <button type="button" disabled={!ids.length} onClick={() => onListo(todos.filter((id) => ids.includes(id)))} className="mt-4 w-full rounded-2xl bg-zinc-900 py-3 text-[15px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">
           {ids.length === 1 ? "Ver 1 PDV" : `Ver ${ids.length} PDV`}
         </button>
-        <p className="mt-2 text-[12px] text-zinc-500">Cargar, Impagas y Sin carga siguen siendo de a un PDV: arriba elegís en cuál.</p>
+        <p className="mt-2 text-[12px] text-zinc-500">Cargar, Impagas y Sin carga siguen siendo de a un PDV: arriba elegís en cuál.{negociosVer.length > 1 ? " El food cost se ve de a un negocio." : ""}</p>
       </div>
     </div>);
 }
