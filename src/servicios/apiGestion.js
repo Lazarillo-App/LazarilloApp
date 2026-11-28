@@ -19,7 +19,14 @@ export function sucursalParam(activeBranchFilter) {
 
 // Lo que el modal de carga (traído tal cual de gestion) espera de fetch: { ok, status, json() }.
 // "/api/facturas/…" → la ruta del negocio activo.
-export async function gestionFetch(ruta, { method = 'GET', body } = {}) {
+// Varios negocios a la vez en el celular (Diego 28/11/2026): cada lugar (pdvId) sabe de qué negocio es
+// (-negocio = la principal; las sucursales se registran al traer los locales), y la consulta va a la
+// ruta de ese negocio aunque no sea el activo.
+const negocioDeLugar = new Map();
+export function registrarLugares(locales) {
+  for (const l of locales || []) for (const p of l.puntosDeVenta || []) negocioDeLugar.set(Number(p.id), Number(l.id));
+}
+export async function gestionFetch(ruta, { method = 'GET', body, negocio } = {}) {
   try {
     const cuerpo = body ? JSON.parse(body) : undefined;
     // Esas pantallas nombran el lugar "pdvId" (-negocio = la principal, positivo = una sucursal);
@@ -28,7 +35,11 @@ export async function gestionFetch(ruta, { method = 'GET', body } = {}) {
     const lugar = url.searchParams.get('pdvId') ?? url.searchParams.get('pdvDestinoId') ?? cuerpo?.pdvDestinoId
       ?? (url.pathname.endsWith('/sin-carga/descartes') ? cuerpo?.pdvId : undefined);
     if (lugar != null && lugar !== '' && Number(lugar) !== 0) url.searchParams.set('sucursal', Number(lugar) < 0 ? 'principal' : String(lugar));
-    const d = await api(`${base()}${url.pathname}${url.search}`, { method, body: cuerpo });
+    const neg = negocio ?? (lugar != null && lugar !== '' && Number(lugar) !== 0
+      ? (Number(lugar) < 0 ? -Number(lugar) : negocioDeLugar.get(Number(lugar))) : undefined);
+    const otro = neg != null && String(neg) !== String(getSession().activeBusinessId);
+    const d = await api(`${otro ? `/businesses/${neg}/gestion` : base()}${url.pathname}${url.search}`,
+      { method, body: cuerpo, ...(otro ? { headers: { 'X-Business-Id': String(neg) } } : {}) });
     return { ok: true, status: 200, json: async () => d };
   } catch (e) {
     if (e?.status == null) throw e; // red o sesión: lo trata quien llama
