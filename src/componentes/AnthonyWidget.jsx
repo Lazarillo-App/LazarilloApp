@@ -43,7 +43,7 @@ export default function AnthonyWidget() {
   // MUI (Dialog, Drawer, menús) y los modales compat montan un .MuiModal-root en el body mientras están abiertos.
   const [hayModal, setHayModal] = useState(false);
   useEffect(() => {
-    const revisar = () => setHayModal(!!document.querySelector('body > .MuiModal-root:not(.MuiModal-hidden)'));
+    const revisar = () => setHayModal(!!document.querySelector('body > .MuiModal-root:not(.MuiModal-hidden), body > [aria-modal="true"], body > .gestion-tw > [aria-modal="true"]'));
     revisar();
     const obs = new MutationObserver(revisar);
     obs.observe(document.body, { childList: true, attributes: true, subtree: false, attributeFilter: ['class'] });
