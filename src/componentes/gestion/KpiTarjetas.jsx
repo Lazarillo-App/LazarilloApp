@@ -38,6 +38,7 @@ const ppTxt = (d) => `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toLocaleString('es-
 
 export default function KpiTarjetas() {
   const { year, modo, sucursalCaja, busquedaActiva, businessId } = usePanelGestion();
+  const { pdvId } = useDashboard();
   // Rol a medida: tarjetas que el rol no ve (sin rol a medida se ve todo).
   const { oculto = () => false } = useAccess() || {};
   const ver = (k) => !oculto(`tarjeta.${k}`);
@@ -90,7 +91,9 @@ export default function KpiTarjetas() {
   ];
   // Sin la tarjeta de Equilibrio o de Resultado, tampoco se cuentan por las alertas.
   const alertas = alertasTodas.filter((a) => (ver('equilibrio') || !/equilibrio/i.test(a.texto)) && (ver('resultado') || !/resultado|p[eé]rdida|ganancia/i.test(a.texto)));
-  const conMirar = alertas.length > 0;
+  // Con un lugar elegido, la tarjeta va siempre aunque no haya alertas: es el acceso a Sin carga e Impagas
+  // (el botón del header se esconde cuando hay tarjetas). Diego 28/11/2026.
+  const conMirar = alertas.length > 0 || pdvId != null;
   const verCanasta = rc && ver('canasta');
   const anchos = [ver('ventas') && '1fr', ver('equilibrio') && '1fr', ver('resultado') && '1fr', ver('mix') && '1.5fr', verCanasta && '1.1fr'].filter(Boolean);
   const columnas = [`${Math.max(1, anchos.length * 0.7).toFixed(1)}fr`, ...(enCurso ? ['1.4fr'] : []), ...(conMirar ? ['0.95fr'] : [])].join(' ');
