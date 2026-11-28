@@ -429,11 +429,11 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }
         <button type="button" onClick={() => mover(1)} className="size-10 rounded-xl border border-zinc-200 dark:border-zinc-700 flex items-center justify-center"><ChevronRight className="size-5"/></button>
       </div>
       {vista?.modo === "proy" && proy && (<div className="mb-2.5 text-center"><span className="rounded-full bg-sky-50 dark:bg-sky-950/50 px-3 py-1 text-[11.5px] font-bold text-sky-700 dark:text-sky-300">PROYECCIÓN al cierre · faltan {proy.diasRestantes} día{proy.diasRestantes === 1 ? "" : "s"}</span></div>)}
-      {vista?.modo === "falta" && (<div className="mb-2.5 text-center"><button type="button" onClick={() => irSinCarga(clave)} className="rounded-full bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-[11.5px] font-bold text-amber-700">REAL + {vista.faltan} sin cargar ({$m(vista.faltaTotal ?? 0)}) ›</button></div>)}
+      {vista?.modo === "falta" && (<div className="mb-2.5 text-center"><button type="button" onClick={() => irSinCarga(clave)} className="rounded-full bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-[11.5px] font-bold text-amber-700">REAL + {$m(vista.faltaTotal ?? 0)} sin cargar ›</button></div>)}
       <div className="grid grid-cols-2 gap-2.5">
         {/* Todas las tarjetas abren su evolución (Diego 29/10/2026). */}
         <Kpi t="Ventas" v={isLoading || !vista ? "…" : $(vista.ventas)} proy={vista?.modo === "proy"} onClick={() => setEvolucion("ventas")} sub={vista?.modo === "proy" && proy ? `real ${$m(proy.facturado)}${proy.backtest ? ` · ±${Math.round(proy.backtest.errorMetodo * 100)}%` : ""}` : undefined}/>
-        <Kpi t="Gastos" v={isLoading || !ind ? "…" : $(ind.gastos)} proy={!!proyectado} onClick={() => setEvolucion("gastos")} sub={proyectado && vista ? `real ${$m(vista.gastosReal)}${vista.faltan ? ` · faltan cargar ${vista.faltan}` : ""}` : undefined}/>
+        <Kpi t="Gastos" v={isLoading || !ind ? "…" : $(ind.gastos)} proy={!!proyectado} onClick={() => setEvolucion("gastos")} sub={proyectado && vista ? `real ${$m(vista.gastosReal)}` : undefined}/>
         <div className="col-span-2 flex items-baseline rounded-2xl border border-zinc-200 dark:border-zinc-700">
           <button type="button" onClick={() => setEvolucion("resultado")} className="flex-1 rounded-l-2xl px-3 py-2.5 text-left active:bg-zinc-50 dark:active:bg-zinc-800"><div className="text-[11.5px] text-zinc-500">Resultado</div>
             <b className={cn("text-[17px] tabular-nums", ind && (ind.resultado >= 0 ? "text-emerald-700" : "text-red-600"))}>{ind ? $(ind.resultado) : "…"}</b></button>
