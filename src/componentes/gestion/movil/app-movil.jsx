@@ -317,6 +317,63 @@ function BotonGrande({ cls, icono, titulo, sub, onClick, deshabilitado }) {
 }
 const $m = (n) => `$ ${(n / 1e6).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
 const pc = (x) => (x == null ? "—" : `${(x * 100).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
+// Datos de un mes para Inicio y para la evolución de Gastos (Diego 28/11/2026): un solo cálculo del
+// modo (proyección / real + sin cargar / real) y de los gastos por rubro, así las dos pantallas dan igual.
+function useMesGastos(sel, ym) {
+    const clave = `${ym.anio}-${String(ym.mes).padStart(2, "0")}`;
+    // Cada consulta va por PDV y se suma (varios PDV juntos, Diego 29/10).
+    const url = (s, a, m) => `/api/m/resumen?localId=${s.localId}&pdvId=${s.pdvId}&anio=${a}&mes=${m}`;
+    const res = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, ym.anio, ym.mes], (s) => url(s, ym.anio, ym.mes));
+    const data = res.list ? sumarResumen(res.list) : undefined;
+    const isLoading = res.isLoading;
+    const prs = useMulti(sel, (s) => ["proyeccion-ingresos", ym.anio, s.localId, s.pdvId], (s) => `/api/dashboard/proyeccion?year=${ym.anio}&localId=${s.localId}&pdvId=${s.pdvId}`, 5 * 60_000).list;
+    const prSum = prs ? sumarProyeccion(prs.map((x) => x.proyeccion)) : null;
+    const proy = prSum && prSum.anio === ym.anio && prSum.mes === ym.mes ? prSum : null;
+    const scs = useMulti(sel, (s) => ["sin-carga", s.pdvId], (s) => `/api/sin-carga?pdvId=${s.pdvId}`, 60_000).list;
+    // Cada gasto sin cargar sabe de qué PDV es (para «Este mes no» desde el desglose por rubro).
+    const sc = scs ? unirSinCarga(scs.map((r, i) => ({ ...r, meses: r.meses.map((m) => ({ ...m, items: m.items.map((x) => ({ ...x, pdvId: sel[i]?.pdvId })) })) }))) : undefined;
+    const scActual = sc?.meses.find((m) => m.mes === clave) ?? sc?.meses[0]; // el mes que se mira (Diego 28/10)
+    const scActualTot = scActual ? totales(scActual.items, false) : null;
+    const scMes = sc?.meses.find((m) => m.mes === clave);
+    // Los 3 meses anteriores: el anterior para los chips; los tres para el promedio por rubro de la proyección.
+    const previos = [1, 2, 3].map((k) => { const t = ym.anio * 12 + (ym.mes - 1) - k; return { anio: Math.floor(t / 12), mes: (t % 12) + 1 }; });
+    const h1l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[0].anio, previos[0].mes], (s) => url(s, previos[0].anio, previos[0].mes)).list;
+    const h2l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[1].anio, previos[1].mes], (s) => (proy ? url(s, previos[1].anio, previos[1].mes) : null)).list;
+    const h3l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[2].anio, previos[2].mes], (s) => (proy ? url(s, previos[2].anio, previos[2].mes) : null)).list;
+    const h1 = { data: h1l ? sumarResumen(h1l) : undefined };
+    const historia = [h1l, h2l, h3l].map((l) => (l ? sumarResumen(l) : undefined)).filter((x) => !!x && x.ventas > 0);
+    // Modo del mes: proyección (en curso), real + sin cargar (pasado con faltantes) o real.
+    const sinCargarMes = scMes ? totales(scMes.items, true) : null;
+    const vista = (() => {
+        if (!data)
+            return null;
+        if (proy && scMes) {
+            const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia, ventasProy: proy.proyeccion, mercaderiaProy: mercaderiaProy(res.list) });
+            return { modo: "proy", ventas: proy.proyeccion, rubros: g.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: r.variable })), gastosReal: data.gastos, faltan: sinCargarMes?.n ?? 0 };
+        }
+        if (sinCargarMes && sinCargarMes.total > 0.5) {
+            const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia: [], ventasProy: data.ventas });
+            return { modo: "falta", ventas: data.ventas, rubros: g.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: r.variable })), gastosReal: data.gastos, faltan: sinCargarMes.n, faltaTotal: sinCargarMes.total };
+        }
+        return { modo: "real", ventas: data.ventas, rubros: data.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: 0 })), gastosReal: data.gastos, faltan: 0 };
+    })();
+    return { clave, url, res, data, isLoading, proy, sc, scActual, scActualTot, scMes, previos, h1, historia, sinCargarMes, vista };
+}
+// «Gastos del mes por rubro» (Inicio y, debajo del gráfico, la evolución de Gastos: Diego 28/11/2026).
+// Tocando un rubro se despliega su detalle; se cierra al cambiar de mes.
+function GastosRubroMes({ sel, ym, conMes = false }) {
+    const { clave, vista, scMes } = useMesGastos(sel, ym);
+    const [abiertoEn, setAbiertoEn] = useState(null);
+    const abierto = abiertoEn?.clave === clave ? abiertoEn.rubro : null;
+    const proyectado = vista && vista.modo !== "real";
+    const pctIng = (n) => (vista && vista.ventas > 0 ? pc(n / vista.ventas) : "—");
+    return (<div className="mt-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 p-4">
+        <div className="flex items-baseline justify-between gap-3"><b>{conMes ? `Gastos de ${MESES[ym.mes - 1].toLowerCase()} por rubro` : "Gastos del mes por rubro"}{vista?.modo === "proy" ? " · proyectado" : vista?.modo === "falta" ? " · con lo sin cargar" : ""}</b><span className="shrink-0 whitespace-nowrap text-[11.5px] text-zinc-500">% ing</span></div>
+        {!vista && <p className="pt-2 text-[13px] text-zinc-500">Cargando…</p>}
+        {[...(vista?.rubros ?? [])].sort((a, b) => b.total - a.total).map((r) => (<RubroMes key={r.rubro} rubro={r.rubro} total={r.total} estimado={r.variable} proyectado={!!proyectado} pctIng={pctIng} abierto={abierto === r.rubro} onToggle={() => setAbiertoEn(abierto === r.rubro ? null : { clave, rubro: r.rubro })} detalle={{ sel, anio: ym.anio, mes: ym.mes }} sinCargar={vista?.modo !== "real" ? (scMes?.items ?? []) : []} mesSc={clave}/>))}
+        {vista && !vista.rubros.length && <p className="pt-2 text-[13px] text-zinc-500">Sin gastos en el mes.</p>}
+      </div>);
+}
 // Inicio v2 (Diego 28/10/2026, mock_inicio_v2): sin switch. El mes en curso se proyecta solo;
 // un mes pasado es real, y si le quedó algo sin cargar se suma (cartel ámbar). Resultado con
 // rentabilidad, chips Food cost · Personal · Mix vs el mes anterior, promedio mensual del año,
@@ -335,45 +392,10 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }
         a++;
     } return { anio: a, mes: m }; });
     const clave = `${ym.anio}-${String(ym.mes).padStart(2, "0")}`;
-    // Cada consulta va por PDV y se suma (varios PDV juntos, Diego 29/10).
-    const url = (s, a, m) => `/api/m/resumen?localId=${s.localId}&pdvId=${s.pdvId}&anio=${a}&mes=${m}`;
-    const res = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, ym.anio, ym.mes], (s) => url(s, ym.anio, ym.mes));
-    const data = res.list ? sumarResumen(res.list) : undefined;
-    const isLoading = res.isLoading;
+    const { url, res, data, isLoading, proy, sc, scActual, scActualTot, scMes, previos, h1, vista } = useMesGastos(sel, ym);
     const imps = useMulti(sel, (s) => ["impagas", s.pdvId, null], (s) => `/api/impagas?pdvId=${s.pdvId}`).list;
-    const prs = useMulti(sel, (s) => ["proyeccion-ingresos", ym.anio, s.localId, s.pdvId], (s) => `/api/dashboard/proyeccion?year=${ym.anio}&localId=${s.localId}&pdvId=${s.pdvId}`, 5 * 60_000).list;
-    const prSum = prs ? sumarProyeccion(prs.map((x) => x.proyeccion)) : null;
-    const proy = prSum && prSum.anio === ym.anio && prSum.mes === ym.mes ? prSum : null;
-    const scs = useMulti(sel, (s) => ["sin-carga", s.pdvId], (s) => `/api/sin-carga?pdvId=${s.pdvId}`, 60_000).list;
-    // Cada gasto sin cargar sabe de qué PDV es (para «Este mes no» desde el desglose por rubro).
-    const sc = scs ? unirSinCarga(scs.map((r, i) => ({ ...r, meses: r.meses.map((m) => ({ ...m, items: m.items.map((x) => ({ ...x, pdvId: sel[i]?.pdvId })) })) }))) : undefined;
-    const scActual = sc?.meses.find((m) => m.mes === clave) ?? sc?.meses[0]; // el mes que se mira (Diego 28/10)
-    const scActualTot = scActual ? totales(scActual.items, false) : null;
-    const scMes = sc?.meses.find((m) => m.mes === clave);
-    // Los 3 meses anteriores: el anterior para los chips; los tres para el promedio por rubro de la proyección.
-    const previos = [1, 2, 3].map((k) => { const t = ym.anio * 12 + (ym.mes - 1) - k; return { anio: Math.floor(t / 12), mes: (t % 12) + 1 }; });
-    const h1l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[0].anio, previos[0].mes], (s) => url(s, previos[0].anio, previos[0].mes)).list;
-    const h2l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[1].anio, previos[1].mes], (s) => (proy ? url(s, previos[1].anio, previos[1].mes) : null)).list;
-    const h3l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[2].anio, previos[2].mes], (s) => (proy ? url(s, previos[2].anio, previos[2].mes) : null)).list;
-    const h1 = { data: h1l ? sumarResumen(h1l) : undefined };
-    const historia = [h1l, h2l, h3l].map((l) => (l ? sumarResumen(l) : undefined)).filter((x) => !!x && x.ventas > 0);
     const anuales = useMulti(sel, (s) => ["m-anual", s.localId, s.pdvId, ym.anio], (s) => `/api/m/anual?localId=${s.localId}&pdvId=${s.pdvId}&anio=${ym.anio}`, 10 * 60_000).list;
     const anual = anuales ? sumarAnual(anuales) : undefined;
-    // Modo del mes: proyección (en curso), real + sin cargar (pasado con faltantes) o real.
-    const sinCargarMes = scMes ? totales(scMes.items, true) : null;
-    const vista = (() => {
-        if (!data)
-            return null;
-        if (proy && scMes) {
-            const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia, ventasProy: proy.proyeccion, mercaderiaProy: mercaderiaProy(res.list) });
-            return { modo: "proy", ventas: proy.proyeccion, rubros: g.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: r.variable })), gastosReal: data.gastos, faltan: sinCargarMes?.n ?? 0 };
-        }
-        if (sinCargarMes && sinCargarMes.total > 0.5) {
-            const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia: [], ventasProy: data.ventas });
-            return { modo: "falta", ventas: data.ventas, rubros: g.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: r.variable })), gastosReal: data.gastos, faltan: sinCargarMes.n, faltaTotal: sinCargarMes.total };
-        }
-        return { modo: "real", ventas: data.ventas, rubros: data.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: 0 })), gastosReal: data.gastos, faltan: 0 };
-    })();
     // Food cost = el KPI «General» de Artículos tal como está configurado (Diego 23/11/2026: «que tome el
     // que se configura general»). Mix = ese food cost + personal. Con varios negocios juntos, el de siempre.
     const conFc = (i, anio, mes, proy) => {
@@ -401,9 +423,6 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }
     const proyectado = vista && vista.modo !== "real";
     // Evolución del indicador al tocar su tarjeta (Diego 29/10: Food cost / Personal / Mix, y después todas).
     const [evolucion, setEvolucion] = useState(null);
-    // Rubro desplegado en "Gastos del mes por rubro" (Diego 29/10); se cierra al cambiar de mes.
-    const [abiertoEn, setAbiertoEn] = useState(null);
-    const abierto = abiertoEn?.clave === clave ? abiertoEn.rubro : null;
     useEffect(() => { setEvolucion(null); }, [reinicio]);
     useEffect(() => { try { window.scrollTo(0, 0); } catch { /* sin scroll */ } }, [evolucion]);
     // La evolución (Ventas, Gastos, …) se muestra dentro de la app, con el mismo header (color del
@@ -475,11 +494,7 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }
           <div className="flex justify-between"><span>Resultado · rentabilidad</span><b className="tabular-nums">{$m(prom.resultado)} · {pc(prom.rentabilidad)}</b></div>
           <div className="flex justify-between"><span>Food cost · Personal · Mix</span><b className="tabular-nums">{pc(prom.foodCost)} · {pc(prom.personal)} · {pc(prom.mix)}</b></div>
         </div>)}
-      <div className="mt-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 p-4">
-        <div className="flex items-baseline justify-between"><b>Gastos del mes por rubro{vista?.modo === "proy" ? " · proyectado" : vista?.modo === "falta" ? " · con lo sin cargar" : ""}</b><span className="text-[11.5px] text-zinc-500">% ing</span></div>
-        {[...(vista?.rubros ?? [])].sort((a, b) => b.total - a.total).map((r) => (<RubroMes key={r.rubro} rubro={r.rubro} total={r.total} estimado={r.variable} proyectado={!!proyectado} pctIng={pctIng} abierto={abierto === r.rubro} onToggle={() => setAbiertoEn(abierto === r.rubro ? null : { clave, rubro: r.rubro })} detalle={{ sel, anio: ym.anio, mes: ym.mes }} sinCargar={vista?.modo !== "real" ? (scMes?.items ?? []) : []} mesSc={clave}/>))}
-        {vista && !vista.rubros.length && <p className="pt-2 text-[13px] text-zinc-500">Sin gastos en el mes.</p>}
-      </div>
+      <GastosRubroMes sel={sel} ym={ym}/>
       <p className="mt-2 text-center text-[11.5px] text-zinc-400">← deslizá para cambiar de mes →</p>
       <Link to="/gestion?completa=1" className="mt-3 block text-center text-[13px] text-sky-700 underline">Abrir el Panel completo</Link>
     </div>);
@@ -534,6 +549,10 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
     const [mesH, setMesH] = useState(hasta.mes);
     // Ventas: debajo del gráfico va el detalle de un día o de un mes (Diego 08/11/2026).
     const esVentas = clave === "ventas";
+    // Gastos: debajo del gráfico, el desglose por rubro del mes que se toca (Diego 28/11/2026).
+    const esGastos = clave === "gastos";
+    const [mesG, setMesG] = useState({ anio: hasta.anio, mes: hasta.mes });
+    const tocable = esVentas || esGastos;
     const [periodo, setPeriodo] = useState({ modo: "dia", dia: null, mes: null });
     const ymDe = (x) => `${x.anio}-${String(x.mes).padStart(2, "0")}`;
     const ant = hasta.anio - 1;
@@ -601,9 +620,9 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
         <div className="relative mt-5 flex h-44 items-end gap-1.5 border-b border-zinc-200 dark:border-zinc-700">
           {promSerie != null && <LineaPromedio bottom={`${alto(promSerie) * 0.8}%`}/>}
           {serie.map((x) => {
-            const elegido = esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x);
-            return (<div key={`${x.anio}-${x.mes}`} className={cn("flex h-full min-w-0 flex-1 flex-col items-center justify-end", esVentas && x.valor != null && "cursor-pointer")}
-              onClick={esVentas && x.valor != null ? () => setPeriodo({ modo: "mes", dia: null, mes: ymDe(x) }) : undefined}>
+            const elegido = (esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x)) || (esGastos && ymDe(mesG) === ymDe(x));
+            return (<div key={`${x.anio}-${x.mes}`} className={cn("flex h-full min-w-0 flex-1 flex-col items-center justify-end", tocable && x.valor != null && "cursor-pointer")}
+              onClick={x.valor == null ? undefined : esVentas ? () => setPeriodo({ modo: "mes", dia: null, mes: ymDe(x) }) : esGastos ? () => setMesG({ anio: x.anio, mes: x.mes }) : undefined}>
               {x.valor != null && <span className="relative z-[6] mb-0.5 whitespace-nowrap rounded bg-white/85 dark:bg-zinc-950/85 px-0.5 text-[10px] tabular-nums text-zinc-600 dark:text-zinc-300">{cant ? cantCorta(x.valor, n > 6) : plata ? plataCorta(x.valor, n > 6 ? 0 : 1) : `${(x.valor * 100).toLocaleString("es-AR", { maximumFractionDigits: n > 6 ? 0 : 1 })}%`}</span>}
               <Barra alto={x.valor != null ? `${alto(x.valor) * 0.8}%` : 0} proyectada={x.proyectado} valor={x.valor} elegido={elegido} negativo={x.valor != null && x.valor < 0}
                 real={x.proyectado ? realDelMes : null} etiquetaReal={x.proyectado && realDelMes != null && n <= 6 ? (cant ? cantCorta(realDelMes, true) : plataCorta(realDelMes, 0)) : null}
@@ -612,12 +631,13 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
           })}
         </div>
         <div className="flex gap-1.5">
-          {serie.map((x) => <span key={`${x.anio}-${x.mes}`} className={cn("min-w-0 flex-1 text-center text-[10.5px] text-zinc-500", esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x) && "font-bold text-sky-700")}>{mesCorto(x.mes)}{x.proyectado ? "*" : ""}</span>)}
+          {serie.map((x) => <span key={`${x.anio}-${x.mes}`} className={cn("min-w-0 flex-1 text-center text-[10.5px] text-zinc-500", ((esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x)) || (esGastos && ymDe(mesG) === ymDe(x))) && "font-bold text-sky-700")}>{mesCorto(x.mes)}{x.proyectado ? "*" : ""}</span>)}
         </div>
         {promSerie != null && <LeyendaPromedio de={`de los ${cerradosSerie.length} meses cerrados`} texto={cant ? cantCorta(promSerie, true) : plata ? plataCorta(promSerie, 1) : `${(promSerie * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`}/>}
-        {esVentas && <p className="mt-1 text-center text-[11px] text-zinc-500">tocá un mes para verlo abajo</p>}
+        {tocable && <p className="mt-1 text-center text-[11px] text-zinc-500">tocá un mes para verlo abajo</p>}
         </>}
         {esVentas && vista === "mes" && <DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo} proy={proyMes}/>}
+        {esGastos && vista === "mes" && <GastosRubroMes sel={sel} ym={mesG} conMes/>}
         {vista === "mes" && <>
         <div className="mt-4">
           {[...serie].reverse().map((x) => (<div key={`${x.anio}-${x.mes}`} className="flex items-baseline gap-2 border-b border-zinc-100 dark:border-zinc-800 py-2 text-[14px]">
