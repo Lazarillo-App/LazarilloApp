@@ -654,7 +654,8 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
 }
 // Histórico de ventas (Diego 23/11/2026), una barra por año:
 //  - «hist»: el mismo mes de cada año (se cambia de mes con las flechas).
-//  - «anual»: enero hasta el mes actual de cada año, para comparar años parejos.
+//  - «anual»: del 1/1 hasta hoy de cada año, todo real, para comparar años parejos (Diego 29/11/2026:
+//    el mes en curso va hasta el último día con ventas, también en los años anteriores; sin proyectar).
 // El mes en curso va siempre con su proyección; tickets y cubiertos con la misma proporción. Los
 // pesos van a «pesos de hoy» con el IPC del INDEC; tickets y cubiertos no se ajustan. Se pide una
 // vez (todo el historial por año y mes) y cada vista se arma acá. Varios PDV: se suman.
@@ -674,9 +675,23 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
             x.ventasHoy = x.ventasHoy == null || m.ventasHoy == null ? null : x.ventasHoy + m.ventasHoy;
             ym.set(k, x);
         }
-    // El mes en curso, proyectado.
+    // Anual hasta hoy: el mes en curso de cada año, cortado en el mismo día (lo arma el servidor).
+    const mesAct = q.list[0]?.mesActual;
+    const anualHoy = modo === "anual" && mesAct && mesAct.hastaDia > 0 && mesAct.anio === hasta.anio && mesAct.mes === hasta.mes;
+    if (anualHoy) {
+        for (const k of [...ym.keys()]) if (ym.get(k).mes === hasta.mes) ym.delete(k);
+        for (const r of q.list)
+            for (const m of r.mesActual?.anios ?? []) {
+                const k = `${m.anio}-${hasta.mes}`;
+                const x = ym.get(k) ?? { anio: m.anio, mes: hasta.mes, ventas: 0, ventasHoy: 0, tickets: 0, cubiertos: 0 };
+                x.ventas += m.ventas; x.tickets += m.tickets; x.cubiertos += m.cubiertos;
+                x.ventasHoy = x.ventasHoy == null || m.ventasHoy == null ? null : x.ventasHoy + m.ventasHoy;
+                ym.set(k, x);
+            }
+    }
+    // El mes en curso, proyectado (en «anual», solo si no se pudo cortar hasta hoy).
     const kAct = `${hasta.anio}-${hasta.mes}`, act = ym.get(kAct);
-    const conProy = proy != null && act && act.ventas > 0;
+    const conProy = !anualHoy && proy != null && act && act.ventas > 0;
     if (conProy) {
         const f = proy / act.ventas;
         ym.set(kAct, { ...act, ventas: proy, ventasHoy: proy, tickets: act.tickets * f, cubiertos: act.cubiertos * f,
@@ -701,7 +716,8 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
     const min = vals.length ? Math.min(...vals) : 0, max = vals.length ? Math.max(...vals) : 1;
     const alto = (v) => 40 + (max > min ? ((v - min) / (max - min)) * 60 : 40);
     const fmt = (v) => (unidad === "pesos" ? plataCorta(v, vista.length > 6 ? 0 : 1) : cantCorta(v, vista.length > 6));
-    const cerradosHist = vista.filter((x) => x.valor != null && !x.proyectado).map((x) => x.valor);
+    // El año en curso nunca es «cerrado» (aunque vaya todo real hasta hoy): no entra en el promedio.
+    const cerradosHist = vista.filter((x) => x.valor != null && !x.proyectado && !(anualHoy && x.anio === hasta.anio)).map((x) => x.valor);
     const promHist = cerradosHist.length >= 2 ? cerradosHist.reduce((a, v) => a + v, 0) / cerradosHist.length : null;
     const mc = (m) => MESES[m - 1].slice(0, 3).toLowerCase();
     const nombreIpc = (k) => `${mc(Number(k.slice(5, 7)))} ${k.slice(0, 4)}`;
@@ -710,7 +726,7 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
     const qProy = lista.some((x) => x.proyectado);
     return (<div className="mt-5">
         <p className="text-[12px] text-zinc-500">
-          {modo === "hist" ? `${MESES[mes - 1]} de cada año` : `${hasta.mes === 1 ? "enero" : `ene–${mc(hasta.mes)}`} de cada año`}
+          {modo === "hist" ? `${MESES[mes - 1]} de cada año` : anualHoy ? `1/1 al ${mesAct.hastaDia}/${hasta.mes} de cada año · todo real` : `${hasta.mes === 1 ? "enero" : `ene–${mc(hasta.mes)}`} de cada año`}
           {qProy ? ` · ${mc(hasta.mes)} ${hasta.anio} proyectado` : ""}
           {unidad === "pesos" ? (ajusta ? ` · pesos de hoy (IPC INDEC a ${nombreIpc(ipc.hasta)})` : " · sin ajustar: no se pudo traer el IPC") : ""}
         </p>
