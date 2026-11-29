@@ -502,9 +502,13 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
             {(modoTop === "importe" ? arts.topImporte : arts.topUnidades).map((a, i) => (
               <div key={a.nombre} style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "6px 0", borderBottom: "1px solid #f4f4f5" }}>
                 <span style={{ width: 18, textAlign: "right", color: "#a1a1aa", fontSize: 12 }}>{i + 1}</span>
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo(a.nombre)}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo(a.nombre)}</span>
+                  {/* El total es unidades × unitario (Diego 29/11/2026: se leía como precio unitario): la cuenta, abajo del nombre. */}
+                  {modoTop === "importe" && <em style={{ display: "block", fontStyle: "normal", color: GRIS, fontSize: 12, whiteSpace: "nowrap" }}>{a.unidades > 0 ? `${num(a.unidades)} × ${$(Math.round(a.importe / a.unidades))}` : `${num(a.unidades)} u`}</em>}
+                </span>
                 {modoTop === "importe"
-                  ? <><em style={{ fontStyle: "normal", color: GRIS, fontSize: 12, whiteSpace: "nowrap" }}>{num(a.unidades)} u</em><b style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{$(a.importe)}</b></>
+                  ? <b style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{$(a.importe)}</b>
                   : <><b style={{ whiteSpace: "nowrap" }}>{num(a.unidades)} u</b><em style={{ fontStyle: "normal", color: GRIS, fontSize: 12, whiteSpace: "nowrap", minWidth: 76, textAlign: "right" }}>{$(a.importe)}</em></>}
               </div>
             ))}
