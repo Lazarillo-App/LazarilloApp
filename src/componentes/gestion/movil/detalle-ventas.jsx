@@ -168,6 +168,7 @@ const LINEA = { display: "flex", alignItems: "baseline", gap: 6, padding: "7px 0
 // Ancho fijo: así los comprobantes / artículos de la lista quedan alineados.
 const Chip = ({ children }) => <span style={{ flexShrink: 0, width: 84, boxSizing: "border-box", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, background: "#f4f4f5", color: "#52525b", borderRadius: 10, padding: "1px 7px" }}>{children}</span>;
 const fechaCorta = (f) => `${f.slice(8)}/${f.slice(5, 7)}`;
+const diaSemana = (f) => ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][new Date(`${f.slice(0, 10)}T12:00:00`).getDay()];
 function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshabilitado }) {
   // Anulaciones: tocar «Re-facturadas» o «Sin re-facturar» filtra la hoja (Diego 10/11/2026).
   const [filtroAnul, setFiltroAnul] = useState(null);
@@ -235,12 +236,14 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
       {porTurno.map((x) => <div key={x.turno} style={LINEA}>{nombreTurno(x.turno)}<b style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{$(x.importe)}</b></div>)}
       <Seccion>{esMes ? "Todas las del mes" : "Detalle"}</Seccion>
       <Lista key={filtroAnul || "todas"} items={[...vistas].sort((a, b) => (esMes ? (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : b.importe - a.importe) : b.importe - a.importe))} inicial={esMes ? 100 : 10} etiqueta="anulaciones" render={(a) => (
-        <div key={`${a.fecha}|${a.comprobante}`} style={{ ...LINEA, flexWrap: "wrap" }}>
-          <span style={{ minWidth: 0, flex: 1 }}>{a.anula || a.comprobante}</span>
+        // Día, fecha y hora a la vista (Diego 29/11/2026), sobre todo en las sin re-facturar: van en el
+        // renglón principal y las sin re-facturar llevan una marca naranja al costado.
+        <div key={`${a.fecha}|${a.comprobante}`} style={{ ...LINEA, flexWrap: "wrap", ...(a.refacturada === null ? { borderLeft: "3px solid #ea580c", paddingLeft: 10 } : {}) }}>
+          <b style={{ minWidth: 0, flex: 1 }}>{[esMes && `${diaSemana(a.fecha)} ${fechaCorta(a.fecha)}`, a.hora && `${a.hora} h`].filter(Boolean).join(" · ") || (a.anula || a.comprobante)}</b>
           <b style={{ whiteSpace: "nowrap" }}>{$(a.importe)}</b>
           <div style={{ width: "100%", fontSize: 11.5, color: GRIS }}>
             {/* «Mesa» solo en salón: en take away y delivery ese número no es una mesa (Diego 10/11/2026). */}
-            {[esMes && fechaCorta(a.fecha), a.hora, nombreTurno(a.turno), a.tipo && nombreServicio(a.tipo), esSalon(a.tipo) && a.mesa && `mesa ${a.mesa}`, `anulada con ${a.comprobante}`].filter(Boolean).join(" · ")}
+            {[(esMes || a.hora) && (a.anula || a.comprobante), nombreTurno(a.turno), a.tipo && nombreServicio(a.tipo), esSalon(a.tipo) && a.mesa && `mesa ${a.mesa}`, `anulada con ${a.comprobante}`].filter(Boolean).join(" · ")}
           </div>
           {a.refacturada && (() => {
             const r = a.refacturada; const dif = r.importe - a.importe;
