@@ -820,6 +820,8 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
           // En el celular a lo ancho y por encima del botón de Anthony (abajo a la derecha).
           position: 'fixed', left: 16, right: { xs: 16, sm: 'auto' }, bottom: { xs: 96, sm: 16 }, zIndex: 1400,
           display: 'flex', flexDirection: 'column-reverse', gap: 1, maxWidth: { xs: 'none', sm: 360 },
+          // Viven dentro de la barra de arriba (letra blanca): sin esto el título salía blanco sobre blanco (30/11/2026).
+          color: 'text.primary',
         }}>
           {toastsDeMas > 0 && (
             <Button size="small" onClick={abrirCampana}
