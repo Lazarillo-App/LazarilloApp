@@ -168,6 +168,7 @@ const LINEA = { display: "flex", alignItems: "baseline", gap: 6, padding: "7px 0
 // Ancho fijo: así los comprobantes / artículos de la lista quedan alineados.
 const Chip = ({ children }) => <span style={{ flexShrink: 0, width: 84, boxSizing: "border-box", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, background: "#f4f4f5", color: "#52525b", borderRadius: 10, padding: "1px 7px" }}>{children}</span>;
 const fechaCorta = (f) => `${f.slice(8)}/${f.slice(5, 7)}`;
+const diaSemana = (f) => ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][new Date(`${f.slice(0, 10)}T12:00:00`).getDay()];
 function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshabilitado }) {
   // Anulaciones: tocar «Re-facturadas» o «Sin re-facturar» filtra la hoja (Diego 10/11/2026).
   const [filtroAnul, setFiltroAnul] = useState(null);
@@ -235,12 +236,14 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
       {porTurno.map((x) => <div key={x.turno} style={LINEA}>{nombreTurno(x.turno)}<b style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{$(x.importe)}</b></div>)}
       <Seccion>{esMes ? "Todas las del mes" : "Detalle"}</Seccion>
       <Lista key={filtroAnul || "todas"} items={[...vistas].sort((a, b) => (esMes ? (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : b.importe - a.importe) : b.importe - a.importe))} inicial={esMes ? 100 : 10} etiqueta="anulaciones" render={(a) => (
-        <div key={`${a.fecha}|${a.comprobante}`} style={{ ...LINEA, flexWrap: "wrap" }}>
-          <span style={{ minWidth: 0, flex: 1 }}>{a.anula || a.comprobante}</span>
+        // Día, fecha y hora a la vista (Diego 29/11/2026), sobre todo en las sin re-facturar: van en el
+        // renglón principal y las sin re-facturar llevan una marca naranja al costado.
+        <div key={`${a.fecha}|${a.comprobante}`} style={{ ...LINEA, flexWrap: "wrap", ...(a.refacturada === null ? { borderLeft: "3px solid #ea580c", paddingLeft: 10 } : {}) }}>
+          <b style={{ minWidth: 0, flex: 1 }}>{[esMes && `${diaSemana(a.fecha)} ${fechaCorta(a.fecha)}`, a.hora && `${a.hora} h`].filter(Boolean).join(" · ") || (a.anula || a.comprobante)}</b>
           <b style={{ whiteSpace: "nowrap" }}>{$(a.importe)}</b>
           <div style={{ width: "100%", fontSize: 11.5, color: GRIS }}>
             {/* «Mesa» solo en salón: en take away y delivery ese número no es una mesa (Diego 10/11/2026). */}
-            {[esMes && fechaCorta(a.fecha), a.hora, nombreTurno(a.turno), a.tipo && nombreServicio(a.tipo), esSalon(a.tipo) && a.mesa && `mesa ${a.mesa}`, `anulada con ${a.comprobante}`].filter(Boolean).join(" · ")}
+            {[(esMes || a.hora) && (a.anula || a.comprobante), nombreTurno(a.turno), a.tipo && nombreServicio(a.tipo), esSalon(a.tipo) && a.mesa && `mesa ${a.mesa}`, `anulada con ${a.comprobante}`].filter(Boolean).join(" · ")}
           </div>
           {a.refacturada && (() => {
             const r = a.refacturada; const dif = r.importe - a.importe;
@@ -326,7 +329,7 @@ const Nota = ({ children }) => <div style={{ marginTop: 12, border: "1px dashed 
 const titulo2 = (t) => { const x = String(t || ""); return x === x.toUpperCase() ? titulo(x) : x; };
 
 // ── componente ─────────────────────────────────────────────────────────────
-export function DetalleVentas({ sel, periodo, setPeriodo }) {
+export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
   const [turno, setTurno] = useState(null);
   const [tab, setTab] = useState("servicio");
   const [hoja, setHoja] = useState(null);
@@ -395,6 +398,11 @@ export function DetalleVentas({ sel, periodo, setPeriodo }) {
   const maxDia = Math.max(1, ...d.dias.map((x) => x.importe));
   const diaSel = !esMes && desde ? Number(desde.slice(8)) : null;
   const arts = d.articulos;
+  // Mes en curso: se muestra la proyección al cierre, la misma de la barra del gráfico (Guía 27/11/2026),
+  // con lo real a hoy al lado. Tickets y cubiertos se proyectan con la misma proporción que las ventas.
+  const f = esMes && proy && mesAct === proy.mes && proy.factor > 0 ? proy.factor : null;
+  const ultDia = f ? Math.max(0, ...d.dias.filter((x) => x.importe > 0).map((x) => Number(x.dia ?? String(x.fecha ?? "").slice(8)) || 0)) : 0;
+  const alDia = f && ultDia ? ` al ${String(ultDia).padStart(2, "0")}/${mesAct.slice(5, 7)}` : "";
 
   return (
     <div style={caja}>
@@ -407,17 +415,18 @@ export function DetalleVentas({ sel, periodo, setPeriodo }) {
         <Flecha onClick={() => mover(1)} deshabilitada={sigDeshabilitado}>›</Flecha>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 12, gap: 8 }}>
-        <b style={{ fontSize: 26, whiteSpace: "nowrap" }}>{$(d.total)}</b>
+        <b style={{ fontSize: 26, whiteSpace: "nowrap" }}>{$(f ? d.total * f : d.total)}</b>
         {comp && <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", color: comp.v >= 0 ? "#047857" : "#dc2626" }}>{comp.v >= 0 ? "▲" : "▼"} {Math.abs(Math.round(comp.v * 100))}% {comp.txt}</span>}
       </div>
       <div style={{ fontSize: 12, color: GRIS, marginTop: 2 }}>
-        {esMes && d.dias.length > 0 && <><span style={{ whiteSpace: "nowrap" }}>{$(d.total / d.dias.filter((x) => x.importe > 0).length || 0)}</span> por día</>}
+        {f && <>proyectado · real <b style={{ whiteSpace: "nowrap" }}>{$(d.total)}</b>{alDia}</>}
+        {!f && esMes && d.dias.length > 0 && <><span style={{ whiteSpace: "nowrap" }}>{$(d.total / d.dias.filter((x) => x.importe > 0).length || 0)}</span> por día</>}
         {!esMes && d.comparacion && <>promedio de los últimos {d.comparacion.n} {DIAS_PL[dow]} <span style={{ whiteSpace: "nowrap" }}>{$(d.comparacion.valor)}</span></>}
       </div>
       {/* Tickets y cubiertos a la vista (Diego 27/11/2026: «son los principales datos»). */}
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${d.cubiertos > 0 ? 3 : 2}, minmax(0, 1fr))`, gap: 8, marginTop: 10 }}>
-        <Indicador valor={num(d.tickets)} titulo="tickets" />
-        {d.cubiertos > 0 && <Indicador valor={num(d.cubiertos)} titulo="cubiertos" sub={`${$(d.total / d.cubiertos)} c/u`} />}
+        <Indicador valor={num(f ? Math.round(d.tickets * f) : d.tickets)} titulo={f ? "tickets proy." : "tickets"} sub={f ? `real ${num(d.tickets)}` : null} />
+        {d.cubiertos > 0 && <Indicador valor={num(f ? Math.round(d.cubiertos * f) : d.cubiertos)} titulo={f ? "cubiertos proy." : "cubiertos"} sub={f ? `real ${num(d.cubiertos)}` : `${$(d.total / d.cubiertos)} c/u`} />}
         <Indicador valor={$(d.tickets ? d.total / d.tickets : 0)} titulo="por ticket" sub="promedio" chico />
       </div>
 
@@ -493,9 +502,13 @@ export function DetalleVentas({ sel, periodo, setPeriodo }) {
             {(modoTop === "importe" ? arts.topImporte : arts.topUnidades).map((a, i) => (
               <div key={a.nombre} style={{ display: "flex", alignItems: "baseline", gap: 8, padding: "6px 0", borderBottom: "1px solid #f4f4f5" }}>
                 <span style={{ width: 18, textAlign: "right", color: "#a1a1aa", fontSize: 12 }}>{i + 1}</span>
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo(a.nombre)}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo(a.nombre)}</span>
+                  {/* El total es unidades × unitario (Diego 29/11/2026: se leía como precio unitario): la cuenta, abajo del nombre. */}
+                  {modoTop === "importe" && <em style={{ display: "block", fontStyle: "normal", color: GRIS, fontSize: 12, whiteSpace: "nowrap" }}>{a.unidades > 0 ? `${num(a.unidades)} × ${$(Math.round(a.importe / a.unidades))}` : `${num(a.unidades)} u`}</em>}
+                </span>
                 {modoTop === "importe"
-                  ? <><em style={{ fontStyle: "normal", color: GRIS, fontSize: 12, whiteSpace: "nowrap" }}>{num(a.unidades)} u</em><b style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{$(a.importe)}</b></>
+                  ? <b style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{$(a.importe)}</b>
                   : <><b style={{ whiteSpace: "nowrap" }}>{num(a.unidades)} u</b><em style={{ fontStyle: "normal", color: GRIS, fontSize: 12, whiteSpace: "nowrap", minWidth: 76, textAlign: "right" }}>{$(a.importe)}</em></>}
               </div>
             ))}

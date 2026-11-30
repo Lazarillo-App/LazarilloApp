@@ -2,7 +2,7 @@
 // Traído de lazarillo_gestion/components/movil/app-movil.tsx (misma lógica).
 import { createPortal } from "react-dom";
 import { useFoodCostGeneral, alcanceFoodCost } from "@/hooks/useFoodCostGeneral";
-import { gestionFetch } from "@/servicios/apiGestion";
+import { gestionFetch, registrarLugares } from "@/servicios/apiGestion";
 import { useBusiness } from "@/context/BusinessContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -43,6 +43,17 @@ function leerPdv() {
     }
 }
 const LS_PDVS = "movil:pdvs";
+// Negocios que se miran juntos (Diego 28/11/2026: «si quiero seleccionar 2 negocios juntos me debería dejar»).
+const LS_NEGOCIOS = "movil:negocios";
+function leerNegocios() {
+    try {
+        const v = JSON.parse(localStorage.getItem(LS_NEGOCIOS) ?? "null");
+        return Array.isArray(v) && v.length ? v.map(Number) : null;
+    }
+    catch {
+        return null;
+    }
+}
 function leerPdvs() {
     try {
         const v = JSON.parse(localStorage.getItem(LS_PDVS) ?? "null");
@@ -79,7 +90,37 @@ function useMulti(sel, key, url, staleTime = 30_000) {
 export function AppMovil() {
     // /m?tab=cargar: «Carga de gastos» del Inicio en el celular abre directo en Cargar.
     const [tab, setTabCrudo] = useState(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "cargar" ? "cargar" : "inicio"));
-    const { data: locales } = useFetchQuery(["locales"], "/api/locales");
+    // Negocio (Diego 08/11/2026): en el celular no está la barra de la app, así que se elige acá
+    // (Container Bar, Container FC, Comercio…). Se pueden mirar varios a la vez (28/11/2026): el activo
+    // siempre está entre ellos y es el de Cargar / Impagas / Sin carga.
+    const { items: negocios = [], activeBusinessId: negocioId, select: elegirNegocio } = useBusiness() || {};
+    const [negociosVer, setNegociosVer] = useState(() => (typeof window === "undefined" ? null : leerNegocios()));
+    const negIds = useMemo(() => {
+        const act = negocioId != null ? Number(negocioId) : null;
+        const resto = (negociosVer ?? []).filter((x) => x !== act && negocios.some((n) => Number(n.id) === x));
+        return act != null ? [act, ...resto] : resto;
+    }, [negocioId, negociosVer, negocios]);
+    const guardarNegocios = (ids) => {
+        setNegociosVer(ids);
+        try { localStorage.setItem(LS_NEGOCIOS, JSON.stringify(ids)); } catch { /* sin almacenamiento */ }
+    };
+    const qLocales = useQueries({
+        queries: negIds.map((id) => ({
+            queryKey: ["m-locales", id],
+            queryFn: async () => { const r = await gestionFetch("/api/locales", { negocio: id }); if (!r.ok)
+                throw new HttpError(r.status); return r.json(); },
+            staleTime: 5 * 60_000, ...REINTENTOS,
+        })),
+    });
+    const firmaLocales = qLocales.map((q) => q.dataUpdatedAt).join(",");
+    const locales = useMemo(() => {
+        if (!qLocales.some((q) => q.data))
+            return undefined;
+        const l = qLocales.flatMap((q) => q.data ?? []);
+        registrarLugares(l);
+        return l;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [firmaLocales]);
     const pdvs = useMemo(() => (locales ?? []).flatMap((l) => l.puntosDeVenta.map((p) => ({ localId: l.id, pdvId: p.id, label: `${l.nombre} · ${p.nombre}` }))), [locales]);
     // Los PDV elegidos se recuerdan en el celular (Diego 29/10: varios a la vez). Inicio suma todos;
     // Cargar / Impagas / Sin carga trabajan sobre uno (el "actual", que se elige entre los tildados).
@@ -96,17 +137,27 @@ export function AppMovil() {
     const [actualId, setActualId] = useState(null);
     const actual = elegidos.find((p) => p.pdvId === actualId) ?? elegidos[0] ?? null;
     const [eligiendo, setEligiendo] = useState(false);
-    // Negocio (Diego 08/11/2026): en el celular no está la barra de la app, así que se elige acá
-    // (Container Bar, Container FC, Comercio…). Al cambiar, arranca con el primer PDV del negocio nuevo.
-    const { items: negocios = [], activeBusinessId: negocioId, select: elegirNegocio } = useBusiness() || {};
-    const cambiarNegocio = async (id) => {
-        setEligiendo(false);
-        if (String(id) === String(negocioId)) return;
-        try { await elegirNegocio(id); } catch { toast.error("No se pudo cambiar de negocio"); return; }
-        setSelIds(null); setActualId(null);
-        try { localStorage.removeItem(LS_PDVS); localStorage.removeItem(LS_PDV); } catch { /* sin almacenamiento */ }
+    const negocioDePdv = (pid) => { const p = pdvs.find((x) => x.pdvId === pid); return p ? Number(p.localId) : (pid < 0 ? -pid : null); };
+    const activar = async (id) => {
+        if (id == null || String(id) === String(negocioId)) return true;
+        try { await elegirNegocio(id); return true; } catch { toast.error("No se pudo cambiar de negocio"); return false; }
     };
-    const guardarSeleccion = (ids) => {
+    // Tocar un negocio lo suma o lo saca de lo que se mira (siempre queda al menos uno).
+    const alternarNegocio = async (id) => {
+        id = Number(id);
+        if (!negIds.includes(id)) { guardarNegocios([...negIds, id]); return; }
+        if (negIds.length === 1) return;
+        const resto = negIds.filter((x) => x !== id);
+        guardarNegocios(resto);
+        if (String(id) === String(negocioId)) await activar(resto[0]);
+    };
+    const guardarSeleccion = async (ids) => {
+        // Los negocios que quedan son los de los PDV elegidos; si el activo no está, pasa a ser el del primero.
+        const negs = [...new Set(ids.map(negocioDePdv).filter((x) => x != null))];
+        if (negs.length) {
+            guardarNegocios(negs);
+            if (!negs.includes(Number(negocioId))) await activar(negs[0]);
+        }
         setSelIds(ids);
         setActualId(null);
         setEligiendo(false);
@@ -201,7 +252,7 @@ export function AppMovil() {
             <span style={{ flexShrink: 0, marginLeft: 4 }}>▾</span>
           </button>) : (
         // Fuera de Inicio, con varios tildados: en cuál se trabaja.
-        <select value={actual?.pdvId ?? ""} onChange={(e) => setActualId(Number(e.target.value))} className="ml-auto truncate rounded-full px-3 py-1.5 text-[13px]" style={{ ...CHIP_HEADER, minWidth: 0, maxWidth: "60%" }}>
+        <select value={actual?.pdvId ?? ""} onChange={async (e) => { const id = Number(e.target.value); await activar(negocioDePdv(id)); setActualId(id); }} className="ml-auto truncate rounded-full px-3 py-1.5 text-[13px]" style={{ ...CHIP_HEADER, minWidth: 0, maxWidth: "60%" }}>
             {elegidos.map((p) => <option key={p.pdvId} value={p.pdvId}>{p.label}</option>)}
           </select>))}
       </header></div>, document.body)}
@@ -221,7 +272,7 @@ export function AppMovil() {
                 atras();
         }}>
         {!actual ? <p className="py-10 text-center text-zinc-500">Cargando…</p>
-            : tab === "inicio" ? <Inicio reinicio={reinicio} sel={elegidos.map((p) => ({ localId: p.localId, pdvId: p.pdvId }))} irImpagas={() => setTab("impagas")} irSinCarga={(mes) => { setMesSc(mes); setTab("sincarga"); }}/>
+            : tab === "inicio" ? <Inicio reinicio={reinicio} locales={locales} sel={elegidos.map((p) => ({ localId: p.localId, pdvId: p.pdvId }))} irImpagas={() => setTab("impagas")} irSinCarga={(mes) => { setMesSc(mes); setTab("sincarga"); }}/>
                 : tab === "sincarga" ? <SinCarga pdvId={actual.pdvId} mesInicial={mesSc} nombrePdv={(id) => pdvs.find((p) => p.pdvId === id)?.label ?? "otro PDV"} onCargar={(sc, mes) => (sc.empleadoCodigo
                     // Los sueldos se cargan en Carga › Empleados, que todavía no está en el celular.
                     ? toast("Los sueldos se cargan desde la compu", { description: "Panel › Cargar › Empleados" })
@@ -247,7 +298,7 @@ export function AppMovil() {
       </main>
       <ModulosDrawer open={modulos} onClose={() => setModulos(false)}/>
       {eligiendo && <ElegirPdvs locales={locales ?? []} inicial={elegidos.map((p) => p.pdvId)} onListo={guardarSeleccion} onCerrar={() => setEligiendo(false)}
-          negocios={negocios} negocioId={negocioId} onNegocio={cambiarNegocio}/>}
+          negocios={negocios} negocioId={negocioId} negociosVer={negIds} onNegocio={alternarNegocio}/>}
 
       {createPortal(<div className="gestion-tw"><nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pb-[env(safe-area-inset-bottom)]">
         {[["inicio", Home, "Inicio"], ["cargar", Plus, "Cargar"], ["impagas", CircleDot, "Impagas"], ["sincarga", ClipboardList, "Sin carga"]].map(([k, Icono, t]) => (<button key={k} type="button" onClick={() => { if (k === "sincarga")
@@ -266,31 +317,15 @@ function BotonGrande({ cls, icono, titulo, sub, onClick, deshabilitado }) {
 }
 const $m = (n) => `$ ${(n / 1e6).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
 const pc = (x) => (x == null ? "—" : `${(x * 100).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
-// Inicio v2 (Diego 28/10/2026, mock_inicio_v2): sin switch. El mes en curso se proyecta solo;
-// un mes pasado es real, y si le quedó algo sin cargar se suma (cartel ámbar). Resultado con
-// rentabilidad, chips Food cost · Personal · Mix vs el mes anterior, promedio mensual del año,
-// deuda y sin carga en una línea, y deslizar en cualquier parte cambia de mes.
-function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
-    // El primero, para lo que es de un PDV (la fecha de actualización).
-    const { localId, pdvId } = sel[0];
-    const { data: localesFc } = useFetchQuery(["locales"], "/api/locales");
-    const fcGen = useFoodCostGeneral(alcanceFoodCost(sel, localesFc));
-    const ahora = new Date();
-    const [ym, setYm] = useState({ anio: ahora.getFullYear(), mes: ahora.getMonth() + 1 });
-    const mover = (d) => setYm((x) => { let m = x.mes + d, a = x.anio; if (m < 1) {
-        m = 12;
-        a--;
-    } if (m > 12) {
-        m = 1;
-        a++;
-    } return { anio: a, mes: m }; });
+// Datos de un mes para Inicio y para la evolución de Gastos (Diego 28/11/2026): un solo cálculo del
+// modo (proyección / real + sin cargar / real) y de los gastos por rubro, así las dos pantallas dan igual.
+function useMesGastos(sel, ym) {
     const clave = `${ym.anio}-${String(ym.mes).padStart(2, "0")}`;
     // Cada consulta va por PDV y se suma (varios PDV juntos, Diego 29/10).
     const url = (s, a, m) => `/api/m/resumen?localId=${s.localId}&pdvId=${s.pdvId}&anio=${a}&mes=${m}`;
     const res = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, ym.anio, ym.mes], (s) => url(s, ym.anio, ym.mes));
     const data = res.list ? sumarResumen(res.list) : undefined;
     const isLoading = res.isLoading;
-    const imps = useMulti(sel, (s) => ["impagas", s.pdvId, null], (s) => `/api/impagas?pdvId=${s.pdvId}`).list;
     const prs = useMulti(sel, (s) => ["proyeccion-ingresos", ym.anio, s.localId, s.pdvId], (s) => `/api/dashboard/proyeccion?year=${ym.anio}&localId=${s.localId}&pdvId=${s.pdvId}`, 5 * 60_000).list;
     const prSum = prs ? sumarProyeccion(prs.map((x) => x.proyeccion)) : null;
     const proy = prSum && prSum.anio === ym.anio && prSum.mes === ym.mes ? prSum : null;
@@ -307,8 +342,6 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
     const h3l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[2].anio, previos[2].mes], (s) => (proy ? url(s, previos[2].anio, previos[2].mes) : null)).list;
     const h1 = { data: h1l ? sumarResumen(h1l) : undefined };
     const historia = [h1l, h2l, h3l].map((l) => (l ? sumarResumen(l) : undefined)).filter((x) => !!x && x.ventas > 0);
-    const anuales = useMulti(sel, (s) => ["m-anual", s.localId, s.pdvId, ym.anio], (s) => `/api/m/anual?localId=${s.localId}&pdvId=${s.pdvId}&anio=${ym.anio}`, 10 * 60_000).list;
-    const anual = anuales ? sumarAnual(anuales) : undefined;
     // Modo del mes: proyección (en curso), real + sin cargar (pasado con faltantes) o real.
     const sinCargarMes = scMes ? totales(scMes.items, true) : null;
     const vista = (() => {
@@ -324,6 +357,45 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
         }
         return { modo: "real", ventas: data.ventas, rubros: data.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: 0 })), gastosReal: data.gastos, faltan: 0 };
     })();
+    return { clave, url, res, data, isLoading, proy, sc, scActual, scActualTot, scMes, previos, h1, historia, sinCargarMes, vista };
+}
+// «Gastos del mes por rubro» (Inicio y, debajo del gráfico, la evolución de Gastos: Diego 28/11/2026).
+// Tocando un rubro se despliega su detalle; se cierra al cambiar de mes.
+function GastosRubroMes({ sel, ym, conMes = false }) {
+    const { clave, vista, scMes } = useMesGastos(sel, ym);
+    const [abiertoEn, setAbiertoEn] = useState(null);
+    const abierto = abiertoEn?.clave === clave ? abiertoEn.rubro : null;
+    const proyectado = vista && vista.modo !== "real";
+    const pctIng = (n) => (vista && vista.ventas > 0 ? pc(n / vista.ventas) : "—");
+    return (<div className="mt-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 p-4">
+        <div className="flex items-baseline justify-between gap-3"><b>{conMes ? `Gastos de ${MESES[ym.mes - 1].toLowerCase()} por rubro` : "Gastos del mes por rubro"}{vista?.modo === "proy" ? " · proyectado" : vista?.modo === "falta" ? " · con lo sin cargar" : ""}</b><span className="shrink-0 whitespace-nowrap text-[11.5px] text-zinc-500">% ing</span></div>
+        {!vista && <p className="pt-2 text-[13px] text-zinc-500">Cargando…</p>}
+        {[...(vista?.rubros ?? [])].sort((a, b) => b.total - a.total).map((r) => (<RubroMes key={r.rubro} rubro={r.rubro} total={r.total} estimado={r.variable} proyectado={!!proyectado} pctIng={pctIng} abierto={abierto === r.rubro} onToggle={() => setAbiertoEn(abierto === r.rubro ? null : { clave, rubro: r.rubro })} detalle={{ sel, anio: ym.anio, mes: ym.mes }} sinCargar={vista?.modo !== "real" ? (scMes?.items ?? []) : []} mesSc={clave}/>))}
+        {vista && !vista.rubros.length && <p className="pt-2 text-[13px] text-zinc-500">Sin gastos en el mes.</p>}
+      </div>);
+}
+// Inicio v2 (Diego 28/10/2026, mock_inicio_v2): sin switch. El mes en curso se proyecta solo;
+// un mes pasado es real, y si le quedó algo sin cargar se suma (cartel ámbar). Resultado con
+// rentabilidad, chips Food cost · Personal · Mix vs el mes anterior, promedio mensual del año,
+// deuda y sin carga en una línea, y deslizar en cualquier parte cambia de mes.
+function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }) {
+    // El primero, para lo que es de un PDV (la fecha de actualización).
+    const { localId, pdvId } = sel[0];
+    const fcGen = useFoodCostGeneral(alcanceFoodCost(sel, localesFc));
+    const ahora = new Date();
+    const [ym, setYm] = useState({ anio: ahora.getFullYear(), mes: ahora.getMonth() + 1 });
+    const mover = (d) => setYm((x) => { let m = x.mes + d, a = x.anio; if (m < 1) {
+        m = 12;
+        a--;
+    } if (m > 12) {
+        m = 1;
+        a++;
+    } return { anio: a, mes: m }; });
+    const clave = `${ym.anio}-${String(ym.mes).padStart(2, "0")}`;
+    const { url, res, data, isLoading, proy, sc, scActual, scActualTot, scMes, previos, h1, vista } = useMesGastos(sel, ym);
+    const imps = useMulti(sel, (s) => ["impagas", s.pdvId, null], (s) => `/api/impagas?pdvId=${s.pdvId}`).list;
+    const anuales = useMulti(sel, (s) => ["m-anual", s.localId, s.pdvId, ym.anio], (s) => `/api/m/anual?localId=${s.localId}&pdvId=${s.pdvId}&anio=${ym.anio}`, 10 * 60_000).list;
+    const anual = anuales ? sumarAnual(anuales) : undefined;
     // Food cost = el KPI «General» de Artículos tal como está configurado (Diego 23/11/2026: «que tome el
     // que se configura general»). Mix = ese food cost + personal. Con varios negocios juntos, el de siempre.
     const conFc = (i, anio, mes, proy) => {
@@ -351,9 +423,6 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
     const proyectado = vista && vista.modo !== "real";
     // Evolución del indicador al tocar su tarjeta (Diego 29/10: Food cost / Personal / Mix, y después todas).
     const [evolucion, setEvolucion] = useState(null);
-    // Rubro desplegado en "Gastos del mes por rubro" (Diego 29/10); se cierra al cambiar de mes.
-    const [abiertoEn, setAbiertoEn] = useState(null);
-    const abierto = abiertoEn?.clave === clave ? abiertoEn.rubro : null;
     useEffect(() => { setEvolucion(null); }, [reinicio]);
     useEffect(() => { try { window.scrollTo(0, 0); } catch { /* sin scroll */ } }, [evolucion]);
     // La evolución (Ventas, Gastos, …) se muestra dentro de la app, con el mismo header (color del
@@ -379,11 +448,11 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
         <button type="button" onClick={() => mover(1)} className="size-10 rounded-xl border border-zinc-200 dark:border-zinc-700 flex items-center justify-center"><ChevronRight className="size-5"/></button>
       </div>
       {vista?.modo === "proy" && proy && (<div className="mb-2.5 text-center"><span className="rounded-full bg-sky-50 dark:bg-sky-950/50 px-3 py-1 text-[11.5px] font-bold text-sky-700 dark:text-sky-300">PROYECCIÓN al cierre · faltan {proy.diasRestantes} día{proy.diasRestantes === 1 ? "" : "s"}</span></div>)}
-      {vista?.modo === "falta" && (<div className="mb-2.5 text-center"><button type="button" onClick={() => irSinCarga(clave)} className="rounded-full bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-[11.5px] font-bold text-amber-700">REAL + {vista.faltan} sin cargar ({$m(vista.faltaTotal ?? 0)}) ›</button></div>)}
+      {vista?.modo === "falta" && (<div className="mb-2.5 text-center"><button type="button" onClick={() => irSinCarga(clave)} className="rounded-full bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-[11.5px] font-bold text-amber-700">REAL + {$m(vista.faltaTotal ?? 0)} sin cargar ›</button></div>)}
       <div className="grid grid-cols-2 gap-2.5">
         {/* Todas las tarjetas abren su evolución (Diego 29/10/2026). */}
         <Kpi t="Ventas" v={isLoading || !vista ? "…" : $(vista.ventas)} proy={vista?.modo === "proy"} onClick={() => setEvolucion("ventas")} sub={vista?.modo === "proy" && proy ? `real ${$m(proy.facturado)}${proy.backtest ? ` · ±${Math.round(proy.backtest.errorMetodo * 100)}%` : ""}` : undefined}/>
-        <Kpi t="Gastos" v={isLoading || !ind ? "…" : $(ind.gastos)} proy={!!proyectado} onClick={() => setEvolucion("gastos")} sub={proyectado && vista ? `real ${$m(vista.gastosReal)}${vista.faltan ? ` · faltan cargar ${vista.faltan}` : ""}` : undefined}/>
+        <Kpi t="Gastos" v={isLoading || !ind ? "…" : $(ind.gastos)} proy={!!proyectado} onClick={() => setEvolucion("gastos")} sub={proyectado && vista ? `real ${$m(vista.gastosReal)}` : undefined}/>
         <div className="col-span-2 flex items-baseline rounded-2xl border border-zinc-200 dark:border-zinc-700">
           <button type="button" onClick={() => setEvolucion("resultado")} className="flex-1 rounded-l-2xl px-3 py-2.5 text-left active:bg-zinc-50 dark:active:bg-zinc-800"><div className="text-[11.5px] text-zinc-500">Resultado</div>
             <b className={cn("text-[17px] tabular-nums", ind && (ind.resultado >= 0 ? "text-emerald-700" : "text-red-600"))}>{ind ? $(ind.resultado) : "…"}</b></button>
@@ -425,11 +494,7 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0 }) {
           <div className="flex justify-between"><span>Resultado · rentabilidad</span><b className="tabular-nums">{$m(prom.resultado)} · {pc(prom.rentabilidad)}</b></div>
           <div className="flex justify-between"><span>Food cost · Personal · Mix</span><b className="tabular-nums">{pc(prom.foodCost)} · {pc(prom.personal)} · {pc(prom.mix)}</b></div>
         </div>)}
-      <div className="mt-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 p-4">
-        <div className="flex items-baseline justify-between"><b>Gastos del mes por rubro{vista?.modo === "proy" ? " · proyectado" : vista?.modo === "falta" ? " · con lo sin cargar" : ""}</b><span className="text-[11.5px] text-zinc-500">% ing</span></div>
-        {[...(vista?.rubros ?? [])].sort((a, b) => b.total - a.total).map((r) => (<RubroMes key={r.rubro} rubro={r.rubro} total={r.total} estimado={r.variable} proyectado={!!proyectado} pctIng={pctIng} abierto={abierto === r.rubro} onToggle={() => setAbiertoEn(abierto === r.rubro ? null : { clave, rubro: r.rubro })} detalle={{ sel, anio: ym.anio, mes: ym.mes }} sinCargar={vista?.modo !== "real" ? (scMes?.items ?? []) : []} mesSc={clave}/>))}
-        {vista && !vista.rubros.length && <p className="pt-2 text-[13px] text-zinc-500">Sin gastos en el mes.</p>}
-      </div>
+      <GastosRubroMes sel={sel} ym={ym}/>
       <p className="mt-2 text-center text-[11.5px] text-zinc-400">← deslizá para cambiar de mes →</p>
       <Link to="/gestion?completa=1" className="mt-3 block text-center text-[13px] text-sky-700 underline">Abrir el Panel completo</Link>
     </div>);
@@ -484,6 +549,10 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
     const [mesH, setMesH] = useState(hasta.mes);
     // Ventas: debajo del gráfico va el detalle de un día o de un mes (Diego 08/11/2026).
     const esVentas = clave === "ventas";
+    // Gastos: debajo del gráfico, el desglose por rubro del mes que se toca (Diego 28/11/2026).
+    const esGastos = clave === "gastos";
+    const [mesG, setMesG] = useState({ anio: hasta.anio, mes: hasta.mes });
+    const tocable = esVentas || esGastos;
     const [periodo, setPeriodo] = useState({ modo: "dia", dia: null, mes: null });
     const ymDe = (x) => `${x.anio}-${String(x.mes).padStart(2, "0")}`;
     const ant = hasta.anio - 1;
@@ -498,6 +567,9 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
     const cant = u !== "pesos";
     // En unidades, el mes proyectado se estima con la misma proporción que las ventas.
     const delMes = anualActual.find((m) => m.mes === hasta.mes);
+    // Proyección del mes en curso para el detalle de abajo: la MISMA que la barra (Guía 27/11/2026).
+    const proyMes = actual?.proyectado && delMes?.ventas > 0 && actual.valor != null
+        ? { mes: `${hasta.anio}-${String(hasta.mes).padStart(2, "0")}`, factor: actual.valor / delMes.ventas } : null;
     const actualU = !cant || !actual ? actual
         : { ...actual, valor: actual.proyectado && delMes?.ventas > 0 && actual.valor != null ? (delMes[u] ?? 0) * (actual.valor / delMes.ventas) : delMes?.[u] ?? null };
     const serie = serieIndicador({
@@ -543,14 +615,14 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
             <span className="self-center px-2 text-[12px] text-zinc-500">meses</span>
           </div>}
         </div>
-        {vista !== "mes" && <Historico sel={sel} modo={vista} mes={mesH} hasta={hasta} unidad={u} proy={actual?.proyectado && actual.valor != null ? actual.valor : null} setPeriodo={setPeriodo} detalle={<DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo}/>}/>}
+        {vista !== "mes" && <Historico sel={sel} modo={vista} mes={mesH} hasta={hasta} unidad={u} proy={actual?.proyectado && actual.valor != null ? actual.valor : null} setPeriodo={setPeriodo} detalle={<DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo} proy={proyMes}/>}/>}
         {vista === "mes" && <>
         <div className="relative mt-5 flex h-44 items-end gap-1.5 border-b border-zinc-200 dark:border-zinc-700">
           {promSerie != null && <LineaPromedio bottom={`${alto(promSerie) * 0.8}%`}/>}
           {serie.map((x) => {
-            const elegido = esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x);
-            return (<div key={`${x.anio}-${x.mes}`} className={cn("flex h-full min-w-0 flex-1 flex-col items-center justify-end", esVentas && x.valor != null && "cursor-pointer")}
-              onClick={esVentas && x.valor != null ? () => setPeriodo({ modo: "mes", dia: null, mes: ymDe(x) }) : undefined}>
+            const elegido = (esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x)) || (esGastos && ymDe(mesG) === ymDe(x));
+            return (<div key={`${x.anio}-${x.mes}`} className={cn("flex h-full min-w-0 flex-1 flex-col items-center justify-end", tocable && x.valor != null && "cursor-pointer")}
+              onClick={x.valor == null ? undefined : esVentas ? () => setPeriodo({ modo: "mes", dia: null, mes: ymDe(x) }) : esGastos ? () => setMesG({ anio: x.anio, mes: x.mes }) : undefined}>
               {x.valor != null && <span className="relative z-[6] mb-0.5 whitespace-nowrap rounded bg-white/85 dark:bg-zinc-950/85 px-0.5 text-[10px] tabular-nums text-zinc-600 dark:text-zinc-300">{cant ? cantCorta(x.valor, n > 6) : plata ? plataCorta(x.valor, n > 6 ? 0 : 1) : `${(x.valor * 100).toLocaleString("es-AR", { maximumFractionDigits: n > 6 ? 0 : 1 })}%`}</span>}
               <Barra alto={x.valor != null ? `${alto(x.valor) * 0.8}%` : 0} proyectada={x.proyectado} valor={x.valor} elegido={elegido} negativo={x.valor != null && x.valor < 0}
                 real={x.proyectado ? realDelMes : null} etiquetaReal={x.proyectado && realDelMes != null && n <= 6 ? (cant ? cantCorta(realDelMes, true) : plataCorta(realDelMes, 0)) : null}
@@ -559,12 +631,13 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
           })}
         </div>
         <div className="flex gap-1.5">
-          {serie.map((x) => <span key={`${x.anio}-${x.mes}`} className={cn("min-w-0 flex-1 text-center text-[10.5px] text-zinc-500", esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x) && "font-bold text-sky-700")}>{mesCorto(x.mes)}{x.proyectado ? "*" : ""}</span>)}
+          {serie.map((x) => <span key={`${x.anio}-${x.mes}`} className={cn("min-w-0 flex-1 text-center text-[10.5px] text-zinc-500", ((esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x)) || (esGastos && ymDe(mesG) === ymDe(x))) && "font-bold text-sky-700")}>{mesCorto(x.mes)}{x.proyectado ? "*" : ""}</span>)}
         </div>
         {promSerie != null && <LeyendaPromedio de={`de los ${cerradosSerie.length} meses cerrados`} texto={cant ? cantCorta(promSerie, true) : plata ? plataCorta(promSerie, 1) : `${(promSerie * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`}/>}
-        {esVentas && <p className="mt-1 text-center text-[11px] text-zinc-500">tocá un mes para verlo abajo</p>}
+        {tocable && <p className="mt-1 text-center text-[11px] text-zinc-500">tocá un mes para verlo abajo</p>}
         </>}
-        {esVentas && vista === "mes" && <DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo}/>}
+        {esVentas && vista === "mes" && <DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo} proy={proyMes}/>}
+        {esGastos && vista === "mes" && <GastosRubroMes sel={sel} ym={mesG} conMes/>}
         {vista === "mes" && <>
         <div className="mt-4">
           {[...serie].reverse().map((x) => (<div key={`${x.anio}-${x.mes}`} className="flex items-baseline gap-2 border-b border-zinc-100 dark:border-zinc-800 py-2 text-[14px]">
@@ -581,7 +654,8 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
 }
 // Histórico de ventas (Diego 23/11/2026), una barra por año:
 //  - «hist»: el mismo mes de cada año (se cambia de mes con las flechas).
-//  - «anual»: enero hasta el mes actual de cada año, para comparar años parejos.
+//  - «anual»: del 1/1 hasta hoy de cada año, todo real, para comparar años parejos (Diego 29/11/2026:
+//    el mes en curso va hasta el último día con ventas, también en los años anteriores; sin proyectar).
 // El mes en curso va siempre con su proyección; tickets y cubiertos con la misma proporción. Los
 // pesos van a «pesos de hoy» con el IPC del INDEC; tickets y cubiertos no se ajustan. Se pide una
 // vez (todo el historial por año y mes) y cada vista se arma acá. Varios PDV: se suman.
@@ -601,9 +675,23 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
             x.ventasHoy = x.ventasHoy == null || m.ventasHoy == null ? null : x.ventasHoy + m.ventasHoy;
             ym.set(k, x);
         }
-    // El mes en curso, proyectado.
+    // Anual hasta hoy: el mes en curso de cada año, cortado en el mismo día (lo arma el servidor).
+    const mesAct = q.list[0]?.mesActual;
+    const anualHoy = modo === "anual" && mesAct && mesAct.hastaDia > 0 && mesAct.anio === hasta.anio && mesAct.mes === hasta.mes;
+    if (anualHoy) {
+        for (const k of [...ym.keys()]) if (ym.get(k).mes === hasta.mes) ym.delete(k);
+        for (const r of q.list)
+            for (const m of r.mesActual?.anios ?? []) {
+                const k = `${m.anio}-${hasta.mes}`;
+                const x = ym.get(k) ?? { anio: m.anio, mes: hasta.mes, ventas: 0, ventasHoy: 0, tickets: 0, cubiertos: 0 };
+                x.ventas += m.ventas; x.tickets += m.tickets; x.cubiertos += m.cubiertos;
+                x.ventasHoy = x.ventasHoy == null || m.ventasHoy == null ? null : x.ventasHoy + m.ventasHoy;
+                ym.set(k, x);
+            }
+    }
+    // El mes en curso, proyectado (en «anual», solo si no se pudo cortar hasta hoy).
     const kAct = `${hasta.anio}-${hasta.mes}`, act = ym.get(kAct);
-    const conProy = proy != null && act && act.ventas > 0;
+    const conProy = !anualHoy && proy != null && act && act.ventas > 0;
     if (conProy) {
         const f = proy / act.ventas;
         ym.set(kAct, { ...act, ventas: proy, ventasHoy: proy, tickets: act.tickets * f, cubiertos: act.cubiertos * f,
@@ -628,7 +716,8 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
     const min = vals.length ? Math.min(...vals) : 0, max = vals.length ? Math.max(...vals) : 1;
     const alto = (v) => 40 + (max > min ? ((v - min) / (max - min)) * 60 : 40);
     const fmt = (v) => (unidad === "pesos" ? plataCorta(v, vista.length > 6 ? 0 : 1) : cantCorta(v, vista.length > 6));
-    const cerradosHist = vista.filter((x) => x.valor != null && !x.proyectado).map((x) => x.valor);
+    // El año en curso nunca es «cerrado» (aunque vaya todo real hasta hoy): no entra en el promedio.
+    const cerradosHist = vista.filter((x) => x.valor != null && !x.proyectado && !(anualHoy && x.anio === hasta.anio)).map((x) => x.valor);
     const promHist = cerradosHist.length >= 2 ? cerradosHist.reduce((a, v) => a + v, 0) / cerradosHist.length : null;
     const mc = (m) => MESES[m - 1].slice(0, 3).toLowerCase();
     const nombreIpc = (k) => `${mc(Number(k.slice(5, 7)))} ${k.slice(0, 4)}`;
@@ -637,7 +726,7 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
     const qProy = lista.some((x) => x.proyectado);
     return (<div className="mt-5">
         <p className="text-[12px] text-zinc-500">
-          {modo === "hist" ? `${MESES[mes - 1]} de cada año` : `${hasta.mes === 1 ? "enero" : `ene–${mc(hasta.mes)}`} de cada año`}
+          {modo === "hist" ? `${MESES[mes - 1]} de cada año` : anualHoy ? `1/1 al ${mesAct.hastaDia}/${hasta.mes} de cada año · todo real` : `${hasta.mes === 1 ? "enero" : `ene–${mc(hasta.mes)}`} de cada año`}
           {qProy ? ` · ${mc(hasta.mes)} ${hasta.anio} proyectado` : ""}
           {unidad === "pesos" ? (ajusta ? ` · pesos de hoy (IPC INDEC a ${nombreIpc(ipc.hasta)})` : " · sin ajustar: no se pudo traer el IPC") : ""}
         </p>
@@ -721,9 +810,24 @@ function Caja({ on }) {
 }
 // Elegir qué PDV ver (Diego 29/10/2026, mockup_celu_pdvs_indicadores): se tildan por local, con atajos
 // "Todo <local>" y "Todos los PDV". Inicio suma los elegidos.
-function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negocioId, onNegocio }) {
+function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negocioId, negociosVer = [], onNegocio }) {
     const [ids, setIds] = useState(inicial);
     const todos = locales.flatMap((l) => l.puntosDeVenta.map((p) => p.id));
+    // Al sumar un negocio se tildan sus PDV cuando llegan; al sacarlo, se destildan.
+    const [sumando, setSumando] = useState([]);
+    const firma = todos.join(",");
+    useEffect(() => {
+        setIds((x) => {
+            let n = x.filter((id) => todos.includes(id));
+            for (const neg of sumando) {
+                const l = locales.find((y) => Number(y.id) === Number(neg));
+                if (l) n = [...n, ...l.puntosDeVenta.map((p) => p.id).filter((id) => !n.includes(id))];
+            }
+            return n;
+        });
+        setSumando((s) => s.filter((neg) => !locales.some((y) => Number(y.id) === Number(neg))));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [firma]);
     const tiene = (id) => ids.includes(id);
     const alternar = (id) => setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
     const todosDe = (ls) => ls.length > 0 && ls.every(tiene);
@@ -732,11 +836,12 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
       <div className="max-h-[85svh] w-full overflow-y-auto rounded-t-3xl bg-white dark:bg-zinc-950 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300"/>
         {negocios.length > 1 && (<>
-            <b className="text-[16px]">Negocio</b>
+            <b className="text-[16px]">Negocios</b>
+            <div className="text-[12.5px] text-zinc-500">Tocá varios para verlos juntos</div>
             <div className="mt-2 mb-4 flex flex-wrap gap-2">
               {negocios.map((n) => {
-                const on = String(n.id) === String(negocioId);
-                return (<button key={n.id} type="button" onClick={() => onNegocio?.(n.id)}
+                const on = negociosVer.some((x) => String(x) === String(n.id));
+                return (<button key={n.id} type="button" onClick={() => { if (!on) setSumando((s) => [...s, Number(n.id)]); onNegocio?.(n.id); }}
                     className={cn("rounded-full border px-3.5 py-1.5 text-[14px]", on ? "border-zinc-900 bg-zinc-900 font-bold text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:text-zinc-200")}>
                     {n.name || n.nombre || `Negocio ${n.id}`}</button>);
               })}
@@ -757,7 +862,7 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
         <button type="button" disabled={!ids.length} onClick={() => onListo(todos.filter((id) => ids.includes(id)))} className="mt-4 w-full rounded-2xl bg-zinc-900 py-3 text-[15px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">
           {ids.length === 1 ? "Ver 1 PDV" : `Ver ${ids.length} PDV`}
         </button>
-        <p className="mt-2 text-[12px] text-zinc-500">Cargar, Impagas y Sin carga siguen siendo de a un PDV: arriba elegís en cuál.</p>
+        <p className="mt-2 text-[12px] text-zinc-500">Cargar, Impagas y Sin carga siguen siendo de a un PDV: arriba elegís en cuál.{negociosVer.length > 1 ? " El food cost se ve de a un negocio." : ""}</p>
       </div>
     </div>);
 }

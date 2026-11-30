@@ -64,9 +64,6 @@ export function unirSinCarga(lista) {
 export function etiquetaSeleccion(locales, ids) {
     if (!ids.length)
         return "Elegí un PDV";
-    const total = locales.reduce((s, l) => s + l.puntosDeVenta.length, 0);
-    if (ids.length === total && total > 1)
-        return "Todos los PDV";
     const porLocal = locales.map((l) => ({ l, ps: l.puntosDeVenta.filter((p) => ids.includes(p.id)) })).filter((x) => x.ps.length);
     if (porLocal.length === 1) {
         const { l, ps } = porLocal[0];
@@ -74,5 +71,8 @@ export function etiquetaSeleccion(locales, ids) {
             return `Todo ${l.nombre}`;
         return `${l.nombre} · ${ps.map((p) => p.nombre).join(" + ")}`;
     }
+    // Varios negocios (Diego 28/11/2026): el negocio entero por su nombre, si no sus PDV.
+    if (porLocal.length > 1)
+        return porLocal.map(({ l, ps }) => (ps.length === l.puntosDeVenta.length ? l.nombre : ps.map((p) => p.nombre).join(" + "))).join(" + ");
     return `${ids.length} PDV`;
 }
