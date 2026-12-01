@@ -215,20 +215,24 @@ export function FallaModal({ businessId, abierto, onCerrar, onListo, equipos, eq
   );
 }
 
-// Fecha + N días/semanas/meses (para la primera alerta a partir del último service).
+// Unidades de la frecuencia: también años (Tareas Operativas de Diego, 01/12/2026).
+const UNIDADES = [{ value: 'dias', label: 'días' }, { value: 'semanas', label: 'semanas' }, { value: 'meses', label: 'meses' }, { value: 'anios', label: 'años' }];
+// Fecha + N días/semanas/meses/años (para la primera alerta a partir del último service).
 const sumarIntervalo = (iso, n, unidad) => {
   if (!iso) return '';
   const d = new Date(iso + 'T12:00:00');
   if (unidad === 'dias') d.setDate(d.getDate() + n);
   else if (unidad === 'semanas') d.setDate(d.getDate() + 7 * n);
-  else { const dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+  else { const dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (unidad === 'anios' ? 12 * n : n)); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
   const [v, setV] = useState(() => ({
     nombre: plan?.nombre || '', descripcion: plan?.descripcion || '', cada_n: String(plan?.cada_n || 1), unidad: plan?.unidad || 'meses',
-    dias_semana: plan?.dias_semana || [], responsable_user_id: plan?.responsable_user_id ? String(plan.responsable_user_id) : '',
+    dias_semana: plan?.dias_semana || [],
+    // Responsable: 'u:<persona>' o 'p:<puesto>' (subrol de Staff, ej. «Mantenimiento general»).
+    resp: plan?.responsable_puesto_id ? `p:${plan.responsable_puesto_id}` : plan?.responsable_user_id ? `u:${plan.responsable_user_id}` : '',
     nota_obligatoria: !!plan?.nota_obligatoria, proxima: plan?.proxima || isoHoy(), activo: plan?.activo !== false,
   }));
   const set = (k) => (x) => setV((o) => ({ ...o, [k]: x }));
@@ -239,14 +243,17 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
       <Campo label="Cómo (opcional)"><Entrada value={v.descripcion} maxLength={1000} onChange={(e) => set('descripcion')(e.target.value)} /></Campo>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <Campo label="Cada" style={{ width: 80 }}><Entrada inputMode="numeric" value={v.cada_n} onChange={(e) => set('cada_n')(e.target.value.replace(/[^\d]/g, ''))} /></Campo>
-        <Campo label=" " style={{ width: 130 }}><Selector value={v.unidad} onChange={set('unidad')} opciones={[{ value: 'dias', label: 'días' }, { value: 'semanas', label: 'semanas' }, { value: 'meses', label: 'meses' }]} /></Campo>
+        <Campo label=" " style={{ width: 130 }}><Selector value={v.unidad} onChange={set('unidad')} opciones={UNIDADES} /></Campo>
         <Campo label={plan ? 'Próxima vez' : 'Primera vez'} style={{ width: 160 }}><CampoFecha sx={sxFecha} value={v.proxima} onChange={set('proxima')} /></Campo>
       </div>
       <Campo label="Días en que se puede hacer" ayuda={v.dias_semana.length ? 'Si la fecha cae otro día, pasa al siguiente permitido.' : 'Cualquier día.'}>
         <div style={{ display: 'flex', gap: 4 }}>{DIAS.map(([d, l]) => <Boton key={d} chico activo={v.dias_semana.includes(d)} onClick={() => toggleDia(d)} style={{ minWidth: 34 }}>{l}</Boton>)}</div>
       </Campo>
       <Campo label="Responsable">
-        <Selector value={v.responsable_user_id} onChange={set('responsable_user_id')} vacio="El del equipo" opciones={(ctx?.equipo || []).map((u) => ({ value: String(u.id), label: u.nombre }))} />
+        <Selector value={v.resp} onChange={set('resp')} vacio="El del equipo" opciones={[
+          ...(ctx?.puestos || []).map((x) => ({ value: `p:${x.id}`, label: `Puesto: ${x.nombre}` })),
+          ...(ctx?.equipo || []).map((u) => ({ value: `u:${u.id}`, label: u.nombre })),
+        ]} />
       </Campo>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontFamily: FB, fontSize: 13, color: T.text2 }}>
         <input type="checkbox" checked={v.nota_obligatoria} onChange={(e) => set('nota_obligatoria')(e.target.checked)} /> Pedir nota al marcarlo hecho
@@ -258,7 +265,9 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
       )}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <Boton onClick={onCancelar}>Cancelar</Boton>
-        <Boton primario deshabilitado={!v.nombre.trim()} onClick={() => onGuardar({ ...v, id: plan?.id, cada_n: Number(v.cada_n) || 1, responsable_user_id: Number(v.responsable_user_id) || null })}>Guardar</Boton>
+        <Boton primario deshabilitado={!v.nombre.trim()} onClick={() => onGuardar({ ...v, id: plan?.id, cada_n: Number(v.cada_n) || 1,
+          responsable_user_id: v.resp.startsWith('u:') ? Number(v.resp.slice(2)) : null,
+          responsable_puesto_id: v.resp.startsWith('p:') ? Number(v.resp.slice(2)) : null })}>Guardar</Boton>
       </div>
     </div>
   );
@@ -393,11 +402,17 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
             )}
           </Campo>
           <Campo label="Responsable"><Selector value={v.responsable_user_id ? String(v.responsable_user_id) : ''} onChange={(x) => set('responsable_user_id')(Number(x) || null)} vacio="—" opciones={(ctx?.equipo || []).map((u) => ({ value: String(u.id), label: u.nombre }))} /></Campo>
+          <Campo label="Rubro" ayuda="A gusto: Maquinarias, Equipos de frío, Punto de venta…">
+            <Entrada disabled={!puede} value={v.categoria || ''} maxLength={60} list="mant-rubros" onChange={(x) => set('categoria')(x.target.value)} placeholder="Ej.: Maquinarias" />
+            <datalist id="mant-rubros">{(ctx?.categorias || []).map((cat) => <option key={cat} value={cat} />)}</datalist>
+          </Campo>
+          <Campo label="Alias"><Entrada disabled={!puede} value={v.alias || ''} maxLength={80} onChange={(x) => set('alias')(x.target.value)} placeholder="Como lo llama el equipo" /></Campo>
           <Campo label="Proveedor / service"><Entrada disabled={!puede} value={v.proveedor || ''} onChange={(x) => set('proveedor')(x.target.value)} /></Campo>
           <Campo label="Código interno"><Entrada disabled={!puede} value={v.codigo || ''} onChange={(x) => set('codigo')(x.target.value)} /></Campo>
           <Campo label="Estado"><Selector value={v.estado} onChange={set('estado')} opciones={Object.entries(ESTADO_EQUIPO).map(([k, s]) => ({ value: k, label: s.label }))} /></Campo>
           <Campo label="Fecha de compra"><CampoFecha sx={sxFecha} disabled={!puede} value={v.fecha_compra || ''} onChange={set('fecha_compra')} /></Campo>
           <Campo label="Instalación"><CampoFecha sx={sxFecha} disabled={!puede} value={v.fecha_instalacion || ''} onChange={set('fecha_instalacion')} /></Campo>
+          {v.estado === 'baja' && <Campo label="Fecha de baja" ayuda="Vacía = hoy."><CampoFecha sx={sxFecha} disabled={!puede} value={v.fecha_baja || ''} onChange={set('fecha_baja')} /></Campo>}
           {ctx?.gestor && <Campo label="Precio de compra"><CampoImporte size="small" sx={sxFecha} placeholder="0" value={v.precio ?? ''} onChange={set('precio')} /></Campo>}
           <Campo label="Notas" style={{ gridColumn: '1 / -1' }}><Entrada disabled={!puede} value={v.notas || ''} onChange={(x) => set('notas')(x.target.value)} /></Campo>
           {nuevo && puede && (
@@ -420,7 +435,7 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                       <Campo label="Qué hay que hacer" style={{ flex: '1 1 180px' }}><Entrada value={alerta.nombre} maxLength={100} onChange={(e) => setAlerta((a) => ({ ...a, nombre: e.target.value }))} placeholder="Ej.: Service, limpieza de filtros" /></Campo>
                       <Campo label="Cada" style={{ width: 70 }}><Entrada inputMode="numeric" value={alerta.cada_n} onChange={(e) => setAlerta((a) => ({ ...a, cada_n: e.target.value.replace(/[^\d]/g, ''), proxima: '' }))} /></Campo>
-                      <Campo label=" " style={{ width: 120 }}><Selector value={alerta.unidad} onChange={(x) => setAlerta((a) => ({ ...a, unidad: x, proxima: '' }))} opciones={[{ value: 'dias', label: 'días' }, { value: 'semanas', label: 'semanas' }, { value: 'meses', label: 'meses' }]} /></Campo>
+                      <Campo label=" " style={{ width: 120 }}><Selector value={alerta.unidad} onChange={(x) => setAlerta((a) => ({ ...a, unidad: x, proxima: '' }))} opciones={UNIDADES} /></Campo>
                       <Campo label="Próximo aviso" style={{ width: 160 }}><CampoFecha sx={sxFecha} value={proximaSugerida} onChange={(x) => setAlerta((a) => ({ ...a, proxima: x }))} /></Campo>
                     </div>
                   )}

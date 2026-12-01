@@ -68,6 +68,7 @@ export default function Mantenimiento() {
   const [nuevaOrden, setNuevaOrden] = useState(null);
   const [qEquipo, setQEquipo] = useState('');
   const [rubroFiltro, setRubroFiltro] = useState('');
+  const [catFiltro, setCatFiltro] = useState(''); // rubro a gusto (Maquinarias, Equipos de frío…)
   const [estadoFiltro, setEstadoFiltro] = useState('');
 
   useEffect(() => { cargarFuentes(); }, []);
@@ -111,14 +112,16 @@ export default function Mantenimiento() {
     const palabras = normTxt(qEquipo).split(/\s+/).filter(Boolean);
     return equipos.filter((e) => {
       if (rubroFiltro && e.rubro !== rubroFiltro) return false;
+      if (catFiltro && (e.categoria || '') !== catFiltro) return false;
       if (estadoFiltro && (e.estado || 'activo') !== estadoFiltro) return false;
       if (palabras.length) {
-        const base = normTxt([e.nombre, e.marca, e.modelo, e.ubicacion, e.sector].join(' '));
+        const base = normTxt([e.nombre, e.alias, e.categoria, e.codigo, e.marca, e.modelo, e.ubicacion, e.sector].join(' '));
         if (!palabras.every((w) => base.includes(w))) return false;
       }
       return true;
     });
-  }, [equipos, conFiltroEquipos, qEquipo, rubroFiltro, estadoFiltro]);
+  }, [equipos, conFiltroEquipos, qEquipo, rubroFiltro, catFiltro, estadoFiltro]);
+  const categoriasEquipos = useMemo(() => [...new Set(equipos.map((e) => e.categoria).filter(Boolean))].sort(), [equipos]);
 
   const pasosMant = usePasosPresentes([
     { k: 'mant-equipo', t: <>Con <b>+ Equipo</b> cargás cada heladera, freidora, horno o máquina del local y le armás los mantenimientos preventivos que se repiten.</> },
@@ -197,7 +200,7 @@ export default function Mantenimiento() {
                       placeholder="Buscar por nombre, marca o ubicación…"
                       style={{ maxWidth: cel ? '100%' : 320, flex: cel ? '1 1 100%' : '0 1 320px' }}
                     />
-                    {(qEquipo || rubroFiltro || estadoFiltro) && (
+                    {(qEquipo || rubroFiltro || catFiltro || estadoFiltro) && (
                       <Texto sutil style={{ fontSize: 12 }}>
                         {equiposVisibles.length} de {equipos.length}
                       </Texto>
@@ -211,6 +214,14 @@ export default function Mantenimiento() {
                       </Boton>
                     ))}
                   </div>
+                  {categoriasEquipos.length > 0 && (
+                    <div style={{ display: 'flex', gap: 6, overflowX: 'auto', maxWidth: '100%', paddingBottom: 4 }}>
+                      <Boton chico activo={!catFiltro} onClick={() => setCatFiltro('')} style={{ flexShrink: 0 }}>Todos</Boton>
+                      {categoriasEquipos.map((cat) => (
+                        <Boton key={cat} chico activo={catFiltro === cat} onClick={() => setCatFiltro((p) => (p === cat ? '' : cat))} style={{ flexShrink: 0 }}>{cat}</Boton>
+                      ))}
+                    </div>
+                  )}
                   <div style={{ display: 'flex', gap: 6, overflowX: 'auto', maxWidth: '100%', paddingBottom: 4 }}>
                     <Boton chico activo={!estadoFiltro} onClick={() => setEstadoFiltro('')} style={{ flexShrink: 0 }}>Todos los estados</Boton>
                     {ESTADOS_FILTRO.map(([k, label]) => (
@@ -235,7 +246,7 @@ export default function Mantenimiento() {
                           <span style={{ fontSize: 24 }}>{RUBRO[e.rubro]?.emoji || '🔧'}</span>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text }}>{e.nombre}</div>
-                            <div style={{ fontSize: 12, color: T.text3 }}>{[e.marca, e.modelo].filter(Boolean).join(' ') || RUBRO[e.rubro]?.label}{e.ubicacion ? ` · ${e.ubicacion}` : ''}</div>
+                            <div style={{ fontSize: 12, color: T.text3 }}>{[e.categoria, [e.marca, e.modelo].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || RUBRO[e.rubro]?.label}{e.ubicacion ? ` · ${e.ubicacion}` : ''}{e.alias && e.alias !== e.nombre ? ` · «${e.alias}»` : ''}</div>
                           </div>
                           <Pastilla color={est.color} fondo={est.fondo}>{est.label}</Pastilla>
                         </div>
