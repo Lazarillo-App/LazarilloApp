@@ -306,7 +306,8 @@ export default function RecetaServicio({ businessId, articulo, allArticulos = []
         <Typography sx={{ ...gris, fontSize: 11.5, gridColumn: '1 / -1', mb: 0.75 }}>
           {config.reparto === 'manual'
             ? `Escribí en cada gasto qué parte le toca a ${nom}.`
-            : `${conAtados ? `${nom} y los ${conAtados} que salen de ella facturan` : `${nom} factura`} el ${pesoTxt} de todo lo que vende el local en los últimos 12 meses: ese es su peso, y por eso se lleva el ${pesoTxt} de cada gasto (el mismo % en los tres). Si un gasto le toca distinto, elegí «a mano».`}
+            // Diego 23/11/2026: se nombra al grupo («las canchas»), no a Cancha 3 sola, y dónde se mide.
+            : `${conAtados ? `${nom} y los ${conAtados} artículos atados a ella, juntos, facturan` : `${nom} factura`} el ${pesoTxt} de lo que vende ${c?.sucursal === 'all' ? 'el local, sumando las sucursales,' : (c?.sucursalNombre || 'el local')} en los últimos 12 meses: ese es su peso, y por eso se lleva el ${pesoTxt} de cada gasto (el mismo % en los tres). Si un gasto le toca distinto, elegí «a mano».`}
           {' '}Los gastos son el promedio de {mesesTxt(c?.mesesCosto)}.
         </Typography>
 
