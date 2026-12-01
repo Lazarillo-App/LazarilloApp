@@ -170,7 +170,7 @@ export default function RecetaModal({
   // Selector previo: null = mostrar selector (solo en modoInsumo), true = ya eligió, mostrar modal
   const [entradaElegida, setEntradaElegida] = useState(!modoInsumo || saltarSelector);
   // Celular: también la receta de un elaborado se ve en modo consulta (Diego 30/11/2026).
-  const consultaCel = celular && !verFicha && (!modoInsumo || ((tab === 'receta' || tab === 'compras') && entradaElegida));
+  const consultaCel = celular && (verFicha || !modoInsumo || ((tab === 'receta' || tab === 'compras') && entradaElegida));
   // Rango de la pestaña Compras: por defecto los últimos 5 años, pero el botón
   // "📅 Fechas" del detalle puede pisarlo con un rango puntual — se mantiene
   // mientras el modal sigue abierto (incluso saltando de insumo vía el ranking
@@ -2811,7 +2811,9 @@ export default function RecetaModal({
           {consultaCel && (
             <RecetaConsultaCelular
               tipo={modoInsumo ? (tab === 'compras' ? 'INSUMO · COMPRAS' : 'ELABORADO') : promoMode ? 'PROMOCIÓN' : 'ARTÍCULO'} id={articulo?.id} nombre={artNombre} loading={loading}
-              cuerpo={modoInsumo && tab === 'compras' ? (() => {
+              cuerpo={verFicha ? (
+                <EditarItemModal open embebido consultaCelular tipo="articulo" itemId={articulo.id} {...fichaArticulo} />
+              ) : modoInsumo && tab === 'compras' ? (() => {
                 const insC = insumos.find(i => String(i.id) === String(articulo?.id));
                 return (
                   <ComprasInsumoCelular insumoId={articulo?.id} bizId={comprasBizId} rango={comprasRango}
@@ -2819,7 +2821,7 @@ export default function RecetaModal({
                     manualDesde={insC?.precio_manual_at || null} />
                 );
               })() : null}
-              pie={modoInsumo && tab === 'compras' ? 'Solo consulta. Las compras se cargan desde la compu.' : undefined}
+              pie={verFicha ? 'Solo consulta. La ficha se edita desde la compu.' : modoInsumo && tab === 'compras' ? 'Solo consulta. Las compras se cargan desde la compu.' : undefined}
               elaborado={modoInsumo ? {
                 costoLote: costoTotalMostrado, porUnidad: costoXRendimiento, rinde: Number(rendimiento) || 1,
                 unidad: ({ porcion: 'porción', media_porcion: 'media porción', u: 'unidad', lt: 'litro', kg: 'kilo' })[unidadCanonicaRend] || 'porción',
@@ -2856,14 +2858,15 @@ export default function RecetaModal({
               precioObjetivo={precioSugerido} promo={promoMode} ventaSinPromo={ventaSinPromo} comensales={comensales}
               onComensales={isStaff || modoInsumo ? null : (n) => { setComensales(n); setGuardarCelTick(t => t + 1); }}
               canNavigate={canNavigate} onNavigate={onNavigate} onClose={handleClose}
-              conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')}
+              conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')} onReceta={() => setTabArt('receta')}
+              tabActiva={verFicha ? 'ficha' : 'receta'}
             />
           )}
           {/* ── BODY ── */}
           {/* minHeight 0: el cuerpo es lo que cede si no entra todo, así el pie y los botones
               siempre quedan a la vista. El alto mínimo de antes (cuerpo 60vh, que incluía el pie)
               ahora lo pone el Paper, para que el modal no cambie de alto entre recetas. */}
-          {verFicha && (
+          {verFicha && !consultaCel && (
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
               <EditarItemModal open embebido tipo="articulo" itemId={articulo.id}
                 {...fichaArticulo} onSucio={onFichaSucio} onEstado={setFichaCtl} />
