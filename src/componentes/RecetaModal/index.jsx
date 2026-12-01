@@ -2307,8 +2307,8 @@ export default function RecetaModal({
       const uPeso = canonicalUnit(ins.receta_unidad_peso || '');
       if (ins.receta_rend_unidad) {
         if (['kg', 'gr', 'lt', 'ml', 'l'].includes(rendU)) medida = rendU;
-        else if (peso > 0 && uPeso) { medida = uPeso; costoUnidad = precioRef / peso; }
-        else medida = 'u';
+        else if (peso > 0 && uPeso && canonicalUnit(unidad) !== 'u') { medida = uPeso; costoUnidad = precioRef / peso; }
+        else medida = 'u';   // por unidad: el costo es el de una porción (precio_ref)
       }
       nuevo = { ...base, supplyId: ins.id, supplyNombre: ins.nombre, supplyMedida: medida, precioRefDB: costoUnidad,
         codigoMaxi: ins.codigo_maxi || ins.codigo_mostrar || '',
