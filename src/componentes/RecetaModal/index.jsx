@@ -1858,6 +1858,7 @@ export default function RecetaModal({
             componentes: comps,
             insumos: insus,
             porcentajeVenta: pctCostoIdeal,
+            comensales,
           }),
         });
         if (!res.ok) {
