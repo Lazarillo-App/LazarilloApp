@@ -477,7 +477,6 @@ export default function RecetaModal({
   const pushElaborado = useCallback((item) => {
     setElaboradosStack(prev => [...prev, item]);
   }, []);
-
   const popElaborado = useCallback(() => {
     setElaboradosStack(prev => prev.slice(0, -1));
   }, []);
@@ -997,7 +996,6 @@ export default function RecetaModal({
     const idx = (priceLists || []).findIndex(l => String(l.id) === String(listaSinPromo));
     return idx >= 0 ? colorForList(priceLists[idx], idx) : '#7c3aed';
   }, [listaSinPromo, priceLists]);
-
   // Grid de la tabla de ingredientes: en promo suma la columna "$ sin promo"
   const gridIngredientes = promoMode
     ? '20px 1.8fr 68px 66px 80px 90px 28px 1fr 28px 28px'   // +90px para $ sin promo
@@ -2283,6 +2281,13 @@ export default function RecetaModal({
     }
   }, [saving, deleting, modoInsumo, tab, items, notas, foto, hasDuplicates, handleSave, modoPromoNueva]);
 
+  // Lo que se edita desde el celular (comensales y cantidades, Diego 30/11/2026) se guarda solo, sin
+  // botón Guardar: el tick cambia en el mismo render que el dato, así autoSave ya lo ve.
+  const [guardarCelTick, setGuardarCelTick] = useState(0);
+  useEffect(() => {
+    if (guardarCelTick) autoSave();
+  }, [guardarCelTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Merma creada desde una fila y aplicada al volver: se guarda sola (si no, la recarga de la
   // receta desde el servidor la pisaba y la fila volvía a "No").
   useEffect(() => {
@@ -2833,6 +2838,12 @@ export default function RecetaModal({
                   pushElaborado({ id: it.supplyId, nombre: it.supplyNombre, precio: ins?.precio_ref || 0, initialTab: esElab ? 'receta' : 'compras' });
                 },
                 destino: it.articleRefId ? 'receta' : (localRecetasElaborados?.[String(it.supplyId)] ? 'receta' : 'compras'),
+                onCantidad: isStaff ? null : (n) => {
+                  const idx = items.indexOf(it);
+                  if (idx < 0 || !(Number(n) > 0)) return;
+                  changeItem(idx, { cantidad: Number(n) });
+                  setGuardarCelTick(t => t + 1);
+                },
                 nombre: it.supplyNombre, cantidad: it.cantidad, unidad: it.unidad,
                 costo: itemsConUnidadRota.includes(it) ? 0 : calcCostoItem(it),
                 sinPromo: promoMode && it.articleRefId ? (Number(getPrecioSinPromo(it.articleRefId)) || 0) * (Number(it.cantidad) || 0) : 0,
@@ -2840,6 +2851,7 @@ export default function RecetaModal({
               costoTotal={costoTotal} costoPorcion={costoXRendimiento}
               precioActual={precioActual} pctCostoActual={pctCostoActual} pctObjetivo={Number(pctCostoIdeal) || 0}
               precioObjetivo={precioSugerido} promo={promoMode} ventaSinPromo={ventaSinPromo} comensales={comensales}
+              onComensales={isStaff || modoInsumo ? null : (n) => { setComensales(n); setGuardarCelTick(t => t + 1); }}
               canNavigate={canNavigate} onNavigate={onNavigate} onClose={handleClose}
               conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')}
             />
