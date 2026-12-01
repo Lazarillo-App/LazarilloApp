@@ -7,6 +7,7 @@ import { MantenimientoAPI } from '@/servicios/apiMantenimiento';
 import { Modal, Boton, Campo, Entrada, Selector, Pastilla, Texto } from '@/componentes/produccion/ui';
 import { diaLargo, isoHoy, textoError } from '@/componentes/produccion/util';
 import { RUBRO, ESTADO_EQUIPO } from './datos';
+import { crearSector } from '@/servicios/apiSectores';
 
 const DIAS = [[1, 'L'], [2, 'M'], [3, 'X'], [4, 'J'], [5, 'V'], [6, 'S'], [0, 'D']];
 const sxFecha = {
@@ -263,7 +264,7 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
   );
 }
 
-export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio, ctx, cel, onFalla, onOrden }) {
+export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio, onAviso, ctx, cel, onFalla, onOrden }) {
   const [d, setD] = useState(null);
   const [solapa, setSolapa] = useState('mant');
   const [v, setV] = useState(null);
@@ -275,6 +276,10 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
   const [ultService, setUltService] = useState('');
   const [alerta, setAlerta] = useState({ on: true, nombre: 'Service', cada_n: '6', unidad: 'meses', proxima: '' });
   const proximaSugerida = alerta.proxima || (ultService ? sumarIntervalo(ultService, Number(alerta.cada_n) || 1, alerta.unidad) : isoHoy());
+  // Áreas a gusto del negocio (usuaria 01/12/2026: «no todos los lugares son iguales»): se crean desde acá.
+  const [areasExtra, setAreasExtra] = useState([]);
+  const [nuevaArea, setNuevaArea] = useState(null); // null = cerrado; texto = escribiendo
+  const [creandoArea, setCreandoArea] = useState(false);
   const cargar = useCallback(async () => {
     if (!equipoId) return;
     try { const r = await MantenimientoAPI.equipo(businessId, equipoId); setD(r); setV({ ...r.equipo }); } catch (e) { setError(textoError(e)); }
@@ -289,6 +294,7 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
   const puede = !!ctx?.planifica;
   const guardar = async () => {
     setError('');
+    let errMant = null;
     try {
       let r = await MantenimientoAPI.guardarEquipo(businessId, { ...v, precio: v.precio === '' || v.precio == null ? null : v.precio });
       if (nuevo && conMant && r?.equipo?.id) {
@@ -309,11 +315,28 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
             });
             r = await MantenimientoAPI.equipo(businessId, eqId);
           }
-        } catch (e) { setError(`El equipo se creó, pero no se pudo guardar el mantenimiento: ${textoError(e)}`); }
+        } catch (e) { errMant = `El equipo se creó, pero no se pudo guardar el mantenimiento: ${textoError(e)}`; setError(errMant); }
       }
       setD(r); setV({ ...r.equipo }); onCambio?.();
-      if (nuevo) setSolapa('mant');
+      // Si algo del mantenimiento falló, la ventana queda abierta para ver el aviso.
+      if (errMant) { if (nuevo) setSolapa('mant'); return; }
+      // Guardado: avisa y cierra (usuaria 01/12/2026: «lo guarda pero ni avisa ni cierra»).
+      onAviso?.(nuevo ? `Equipo «${r?.equipo?.nombre || v.nombre}» creado ✓` : 'Cambios guardados ✓');
+      onCerrar?.();
     } catch (e) { setError(textoError(e)); }
+  };
+  const crearArea = async () => {
+    const nombre = String(nuevaArea || '').trim();
+    if (!nombre) return;
+    setCreandoArea(true); setError('');
+    try {
+      const s = await crearSector(businessId, { nombre, scope: [] });
+      setAreasExtra((xs) => [...xs, { id: s.id, nombre: s.nombre || nombre }]);
+      set('sector_id')(Number(s.id));
+      setNuevaArea(null);
+      onAviso?.(`Área «${nombre}» creada ✓`);
+    } catch (e) { setError(textoError(e)); }
+    finally { setCreandoArea(false); }
   };
   const guardarPlan = async (p) => {
     try { const r = await MantenimientoAPI.guardarPlan(businessId, d.equipo.id, p); setD(r); setPlanEdit(null); onCambio?.(); } catch (e) { setError(textoError(e)); }
@@ -351,7 +374,24 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
           <Campo label="Marca"><Entrada disabled={!puede} value={v.marca || ''} onChange={(x) => set('marca')(x.target.value)} /></Campo>
           <Campo label="Modelo"><Entrada disabled={!puede} value={v.modelo || ''} onChange={(x) => set('modelo')(x.target.value)} /></Campo>
           <Campo label="Dónde está"><Entrada disabled={!puede} value={v.ubicacion || ''} onChange={(x) => set('ubicacion')(x.target.value)} placeholder="Ej.: Cocina, al lado de la bacha" /></Campo>
-          <Campo label="Área"><Selector value={v.sector_id ? String(v.sector_id) : ''} onChange={(x) => set('sector_id')(Number(x) || null)} vacio="—" opciones={(ctx?.sectores || []).map((s) => ({ value: String(s.id), label: s.nombre }))} /></Campo>
+          <Campo label="Área" ayuda={nuevaArea !== null ? 'Es la misma lista de áreas del equipo de trabajo (Configuración › Áreas).' : undefined}>
+            {nuevaArea === null ? (
+              <Selector value={v.sector_id ? String(v.sector_id) : ''} vacio="—"
+                onChange={(x) => { if (x === '__nueva') { setNuevaArea(''); return; } set('sector_id')(Number(x) || null); }}
+                opciones={[
+                  ...[...(ctx?.sectores || []), ...areasExtra.filter((a) => !(ctx?.sectores || []).some((s) => Number(s.id) === Number(a.id)))]
+                    .map((s) => ({ value: String(s.id), label: s.nombre })),
+                  ...(ctx?.gestor ? [{ value: '__nueva', label: '+ Nueva área…' }] : []),
+                ]} />
+            ) : (
+              <div style={{ display: 'flex', gap: 6 }}>
+                <Entrada autoFocus value={nuevaArea} maxLength={60} placeholder="Ej.: Pastelería, Depósito, Terraza"
+                  onChange={(e) => setNuevaArea(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') crearArea(); if (e.key === 'Escape') setNuevaArea(null); }} />
+                <Boton chico primario deshabilitado={!nuevaArea.trim() || creandoArea} onClick={crearArea}>{creandoArea ? '…' : 'Crear'}</Boton>
+                <Boton chico onClick={() => setNuevaArea(null)}>✕</Boton>
+              </div>
+            )}
+          </Campo>
           <Campo label="Responsable"><Selector value={v.responsable_user_id ? String(v.responsable_user_id) : ''} onChange={(x) => set('responsable_user_id')(Number(x) || null)} vacio="—" opciones={(ctx?.equipo || []).map((u) => ({ value: String(u.id), label: u.nombre }))} /></Campo>
           <Campo label="Proveedor / service"><Entrada disabled={!puede} value={v.proveedor || ''} onChange={(x) => set('proveedor')(x.target.value)} /></Campo>
           <Campo label="Código interno"><Entrada disabled={!puede} value={v.codigo || ''} onChange={(x) => set('codigo')(x.target.value)} /></Campo>

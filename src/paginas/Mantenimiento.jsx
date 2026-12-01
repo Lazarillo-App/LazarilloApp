@@ -55,6 +55,9 @@ export default function Mantenimiento() {
   const [cargado, setCargado] = useState(false);
   const [errorCtx, setErrorCtx] = useState('');
   const [vista, setVista] = useState('agenda');
+  // Aviso corto abajo (guardado, área creada…), se va solo.
+  const [aviso, setAviso] = useState('');
+  const mostrarAviso = useCallback((t) => { setAviso(t); setTimeout(() => setAviso((x) => (x === t ? '' : x)), 3200); }, []);
   const [ordenes, setOrdenes] = useState([]);
   const [hoy, setHoy] = useState(isoHoy());
   const [equipos, setEquipos] = useState([]);
@@ -261,9 +264,15 @@ export default function Mantenimiento() {
       <OrdenModal businessId={bid} orden={orden} abierto={!!orden} onCerrar={() => setOrden(null)} onCambio={cargarTodo} ctx={ctx} cel={cel} />
       <FallaModal businessId={bid} abierto={!!falla} equipoInicial={falla?.equipoId} equipos={equipos} onCerrar={() => setFalla(null)} onListo={cargarTodo} cel={cel} />
       <NuevaOrdenModal businessId={bid} abierto={!!nuevaOrden} equipoInicial={nuevaOrden?.equipoId} equipos={equipos} ctx={ctx} onCerrar={() => setNuevaOrden(null)} onListo={cargarTodo} cel={cel} />
-      <EquipoModal businessId={bid} equipoId={equipo?.id} abierto={!!equipo} onCerrar={() => setEquipo(null)} onCambio={cargarTodo} ctx={ctx} cel={cel}
+      <EquipoModal businessId={bid} equipoId={equipo?.id} abierto={!!equipo} onCerrar={() => setEquipo(null)} onCambio={cargarTodo} onAviso={mostrarAviso} ctx={ctx} cel={cel}
         onFalla={(id) => setFalla({ equipoId: id })}
         onOrden={(id, o) => (o ? setOrden(o) : setNuevaOrden({ equipoId: id }))} />
+      {aviso && (
+        <div role="status" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 1500, background: T.ink, color: '#fff',
+          fontFamily: FB, fontSize: 14, fontWeight: 600, padding: '11px 18px', borderRadius: 12, boxShadow: T.sombra, maxWidth: 'calc(100vw - 32px)' }}>
+          {aviso}
+        </div>
+      )}
     </div>
   );
 }
