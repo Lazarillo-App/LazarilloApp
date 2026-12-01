@@ -146,6 +146,8 @@ export default function EditarItemModal({
   embebido = false,
   onSucio,                    // (bool) => void — avisa si hay cambios sin guardar
   onEstado,                   // embebido: ({sucio, faltan, guardando, puedeBorrar, guardar, descartar, borrar}) => void
+  // Celular (Diego 01/12/2026): la ficha solo se consulta; se edita desde la compu.
+  consultaCelular = false,
 }) {
   const cfg = CFG[tipo] ?? CFG.articulo;
 
@@ -343,6 +345,61 @@ export default function EditarItemModal({
     const url = await onSubirFoto(f);
     if (url) set('foto', url);
   };
+
+  if (consultaCelular) {
+    const fila = (titulo, valor) => (valor == null || String(valor).trim() === '') ? null : (
+      <Stack direction="row" alignItems="baseline" spacing={1.5} key={titulo}
+        sx={{ py: 1.1, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
+        <Typography sx={{ fontSize: 13, color: 'text.secondary', flex: '0 0 112px' }}>{titulo}</Typography>
+        <Typography sx={{ fontSize: 15, fontWeight: 600, flex: 1, minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{valor}</Typography>
+      </Stack>
+    );
+    const tarjeta = { bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' };
+    const codPos = esManual ? (d.codigoPos || '') : (item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? item.id : ''));
+    const nombreOrig = item.nombreOriginal ?? null;
+    const preciosVisibles = tipo === 'articulo' ? listas.map((l) => ({ l, v: precioDe(l) })).filter((x) => x.v != null) : [];
+    return (
+      <Stack spacing={1.5}>
+        {d.foto && (
+          <Box component="img" src={d.foto} alt=""
+            sx={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 3, display: 'block' }} />
+        )}
+        {preciosVisibles.length > 0 && (
+          <Box sx={tarjeta}>
+            <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'text.secondary', mb: 0.5 }}>Precios por lista</Typography>
+            {preciosVisibles.map(({ l, v }) => (
+              <Stack key={l.id} direction="row" alignItems="center" spacing={1}
+                sx={{ py: 1.1, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
+                <Box sx={{ width: 10, height: 10, borderRadius: '50%', flex: '0 0 10px', bgcolor: l.color || 'grey.400' }} />
+                <Typography noWrap sx={{ fontSize: 15, flex: 1, minWidth: 0, textTransform: 'capitalize' }}>{String(l.nombre || '').toLowerCase()}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.disabled', fontWeight: 700 }}>
+                  {l.tipo === 'base' ? 'base' : `${l.tipo === 'descuento' ? '−' : '+'}${l.valor} %`}
+                </Typography>
+                <Typography sx={{ fontSize: 16, fontWeight: 700, minWidth: 96, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                  {`$ ${Math.round(v).toLocaleString('es-AR')}`}
+                </Typography>
+              </Stack>
+            ))}
+          </Box>
+        )}
+        <Box sx={tarjeta}>
+          <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'text.secondary', mb: 0.25 }}>Datos</Typography>
+          {fila('Agrupación', d.agrupacion)}
+          {fila('Rubro', d.rubro)}
+          {tipo === 'articulo' ? fila('Subrubro', d.subrubro) : fila('Unidad', d.unidad)}
+          {fila('Cód. del POS', codPos ? String(codPos) : null)}
+          {fila('Cód. Lazarillo', codigoLazarilloMostrar ? String(codigoLazarilloMostrar) : null)}
+          {nombreOrig && String(nombreOrig).trim() !== String(d.nombre ?? '').trim() ? fila('Nombre en el POS', nombreOrig) : null}
+        </Box>
+        {String(d.descripcion ?? '').trim() && (
+          <Box sx={tarjeta}>
+            <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'text.secondary', mb: 0.5 }}>Descripción para el menú</Typography>
+            <Typography sx={{ fontSize: 15, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{d.descripcion}</Typography>
+          </Box>
+        )}
+      </Stack>
+    );
+  }
 
   const Envoltorio = embebido ? EnvoltorioFicha : Dialog;
   const propsEnvoltorio = embebido ? {} : {
