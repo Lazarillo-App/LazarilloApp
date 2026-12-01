@@ -1,6 +1,7 @@
 // src/componentes/RecetaModal/RecetaConsultaCelular.jsx
 //
-// Receta en el celular: SOLO CONSULTA (Diego 20/11/2026: «no quiero editar nada desde el celular»).
+// Receta en el celular: consulta (Diego 20/11/2026). Se cambian solo comensales, cantidades y, desde el
+// 01/12/2026, se agregan o quitan ingredientes; el resto, en la compu.
 // Arriba lo que sirve para decidir (precio, costo, % costo, lo que queda y el precio para llegar al
 // objetivo); abajo los ingredientes en tarjetas, con cuánto pesa cada uno en el costo. Sin campos ni
 // Guardar/Borrar: para editar, la receta se abre en la compu. Los números llegan calculados del modal
@@ -37,7 +38,9 @@ export default function RecetaConsultaCelular({
   // Elaborado (Diego 30/11/2026): { costoLote, porUnidad, rinde, unidad } — sin precio de venta.
   elaborado = null,
   // Cuerpo propio (ej. las compras de un insumo): reemplaza el resumen y los ingredientes.
-  cuerpo = null, pie = 'Desde el celu cambiás comensales y cantidades; el resto, en la compu.',
+  cuerpo = null, pie = 'Desde el celu cambiás comensales e ingredientes; el resto, en la compu.',
+  // Agregar un ingrediente (Diego 01/12/2026): abre el buscador del celular. null = no se puede.
+  onAgregar = null,
   canNavigate = { prev: false, next: false }, onNavigate, onClose,
   conFicha = false, onFicha, onReceta, tabActiva = 'receta',
 }) {
@@ -55,6 +58,14 @@ export default function RecetaConsultaCelular({
     if (n > 0) it.onCantidad?.(n);
     setEditando(null);
   };
+
+  const botonAgregar = onAgregar ? (
+    <Box component="button" type="button" onClick={onAgregar}
+      sx={{ width: '100%', height: 48, mt: 1.5, border: '1.5px dashed #5BC2EA', borderRadius: 2.5, bgcolor: 'rgba(91,194,234,.06)',
+        color: '#2492C8', font: 'inherit', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>
+      + Agregar ingrediente
+    </Box>
+  ) : null;
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: '#f4f6f8' }}>
@@ -93,7 +104,10 @@ export default function RecetaConsultaCelular({
         ) : !lista.length ? (
           <Box sx={{ bgcolor: '#fff', borderRadius: 3, p: 2.5, textAlign: 'center' }}>
             <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Todavía no tiene receta</Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Se arma desde la compu: ahí cargás los ingredientes y acá ves cuánto te cuesta.</Typography>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {onAgregar ? 'Agregá los ingredientes y acá ves cuánto te cuesta.' : 'Se arma desde la compu: ahí cargás los ingredientes y acá ves cuánto te cuesta.'}
+            </Typography>
+            {botonAgregar}
           </Box>
         ) : (<>
           {elaborado ? (
@@ -185,20 +199,30 @@ export default function RecetaConsultaCelular({
                   </Box>
                 </Box>
                 {editando && editando.key === (it.key ?? i) && (
-                  <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 1 }}>
-                    <TextField autoFocus size="small" value={editando.val} label="Cantidad"
+                  <Box onClick={(e) => e.stopPropagation()} sx={{ mt: 1 }}>
+                    <TextField autoFocus fullWidth size="small" value={editando.val} label="Cantidad"
+                      onFocus={(e) => e.target.select()}
                       onChange={(e) => setEditando({ ...editando, val: e.target.value.replace(/[^0-9.,]/g, '') })}
                       onKeyDown={(e) => { if (e.key === 'Enter') guardarCantidad(it); if (e.key === 'Escape') setEditando(null); }}
                       inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }}
                       InputProps={{ endAdornment: <Typography sx={{ fontSize: 13, color: 'text.secondary', ml: 0.5 }}>{it.unidad || ''}</Typography> }}
-                      sx={{ flex: 1, '& .MuiOutlinedInput-root': { height: 44 } }} />
-                    <Box component="button" type="button" onClick={() => setEditando(null)}
-                      sx={{ height: 44, px: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: '#fff', font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
-                      Cancelar
-                    </Box>
-                    <Box component="button" type="button" onClick={() => guardarCantidad(it)}
-                      sx={{ height: 44, px: 1.75, border: 0, borderRadius: 2, bgcolor: PRIMARY, color: ON_PRIMARY, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                      Guardar
+                      sx={{ '& .MuiOutlinedInput-root': { height: 44 } }} />
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 1 }}>
+                      {it.onQuitar && (
+                        <Box component="button" type="button" onClick={() => { setEditando(null); it.onQuitar(); }}
+                          sx={{ height: 44, px: 1, border: 0, bgcolor: 'transparent', color: '#dc2626', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                          Quitar
+                        </Box>
+                      )}
+                      <Box sx={{ flex: 1 }} />
+                      <Box component="button" type="button" onClick={() => setEditando(null)}
+                        sx={{ height: 44, px: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: '#fff', font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+                        Cancelar
+                      </Box>
+                      <Box component="button" type="button" onClick={() => guardarCantidad(it)}
+                        sx={{ height: 44, px: 1.75, border: 0, borderRadius: 2, bgcolor: PRIMARY, color: ON_PRIMARY, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                        Guardar
+                      </Box>
                     </Box>
                   </Box>
                 )}
@@ -208,6 +232,7 @@ export default function RecetaConsultaCelular({
               </Box>
             );
           })}
+          {botonAgregar}
         </>)}
       </Box>
 
