@@ -88,6 +88,7 @@ import { downwardMenuProps } from '@/utils/menuProps';
 import EditarItemModal from '@/componentes/EditarItemModal';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
+import AgregarIngredienteCelular from './AgregarIngredienteCelular';
 import RecetaConsultaCelular from './RecetaConsultaCelular';
 import ComprasInsumoCelular from './ComprasInsumoCelular';
 import RecetaServicio from './RecetaServicio';
@@ -2287,6 +2288,42 @@ export default function RecetaModal({
   // Lo que se edita desde el celular (comensales y cantidades, Diego 30/11/2026) se guarda solo, sin
   // botón Guardar: el tick cambia en el mismo render que el dato, así autoSave ya lo ve.
   const [guardarCelTick, setGuardarCelTick] = useState(0);
+  // Agregar o quitar ingredientes desde el celular (Diego 01/12/2026). El ingrediente se arma con la misma
+  // cuenta que el buscador de la compu (ItemRow.selectInsumo): costo por unidad, unidad y la merma default.
+  const [agregarCelOpen, setAgregarCelOpen] = useState(false);
+  const agregarIngredienteCel = async ({ ins, cantidad, unidad }) => {
+    const base = { merma: true, pedido: true, tipoCosto: 'total', observaciones: '', updatedAt: null, cantidad, unidad };
+    let nuevo;
+    if (ins._tipo === 'articulo') {
+      nuevo = { ...base, esArticulo: true, articleRefId: Number(ins.id), supplyId: null, supplyNombre: ins.nombre, supplyMedida: 'u',
+        precioRefDB: Number(ins.costoTotal) || Number(ins.precio) || 0, codigoMaxi: ins.codigo || ins.codigo_maxi || '', ultimaCompra: null };
+    } else {
+      const precioRef = Number(ins.precio_ref) || Number(ins.precio_promedio_periodo) || Number(ins.precio_promedio)
+        || Number(ins.precio_ultima_compra) || Number(ins.precio_ultimo) || Number(ins.precio) || 0;
+      let medida = canonicalUnit(ins.unidad_med || ins.medida || 'u');
+      let costoUnidad = precioRef;
+      const rendU = canonicalUnit(ins.receta_rend_unidad || '');
+      const peso = Number(ins.receta_rend_peso) || 0;
+      const uPeso = canonicalUnit(ins.receta_unidad_peso || '');
+      if (ins.receta_rend_unidad) {
+        if (['kg', 'gr', 'lt', 'ml', 'l'].includes(rendU)) medida = rendU;
+        else if (peso > 0 && uPeso) { medida = uPeso; costoUnidad = precioRef / peso; }
+        else medida = 'u';
+      }
+      nuevo = { ...base, supplyId: ins.id, supplyNombre: ins.nombre, supplyMedida: medida, precioRefDB: costoUnidad,
+        codigoMaxi: ins.codigo_maxi || ins.codigo_mostrar || '',
+        ultimaCompra: ins.fecha_ultima_compra ? { precio: ins.precio_ultima_compra, fecha: ins.fecha_ultima_compra } : null };
+      try {
+        const r = await insumoMermasList(ins.id, insumoBizId);
+        const mermas = Array.isArray(r?.data) ? r.data : [];
+        const def = mermas.find(m => m.es_default);
+        nuevo = { ...nuevo, mermas, mermaIds: def ? [def.id] : [],
+          desperdicioPct: ins.desperdicio_pct_override != null ? Number(ins.desperdicio_pct_override) : null };
+      } catch { /* sin mermas: queda como en la compu si falla */ }
+    }
+    setItems(prev => [...prev.filter(it => it.supplyId || it.articleRefId), nuevo]);
+    setGuardarCelTick(t => t + 1);
+  };
   useEffect(() => {
     if (guardarCelTick) autoSave();
   }, [guardarCelTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2843,6 +2880,10 @@ export default function RecetaModal({
                   pushElaborado({ id: it.supplyId, nombre: it.supplyNombre, precio: ins?.precio_ref || 0, initialTab: esElab ? 'receta' : 'compras' });
                 },
                 destino: it.articleRefId ? 'receta' : (localRecetasElaborados?.[String(it.supplyId)] ? 'receta' : 'compras'),
+                onQuitar: isStaff || items.filter(x => x.supplyId || x.articleRefId).length < 2 ? null : () => {
+                  setItems(prev => prev.filter(x => x !== it));
+                  setGuardarCelTick(t => t + 1);
+                },
                 onCantidad: isStaff ? null : (n) => {
                   const idx = items.indexOf(it);
                   if (idx < 0 || !(Number(n) > 0)) return;
@@ -2858,9 +2899,14 @@ export default function RecetaModal({
               precioObjetivo={precioSugerido} promo={promoMode} ventaSinPromo={ventaSinPromo} comensales={comensales}
               onComensales={isStaff || modoInsumo ? null : (n) => { setComensales(n); setGuardarCelTick(t => t + 1); }}
               canNavigate={canNavigate} onNavigate={onNavigate} onClose={handleClose}
+              onAgregar={isStaff ? null : () => setAgregarCelOpen(true)}
               conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')} onReceta={() => setTabArt('receta')}
               tabActiva={verFicha ? 'ficha' : 'receta'}
             />
+          )}
+          {consultaCel && agregarCelOpen && (
+            <AgregarIngredienteCelular open onClose={() => setAgregarCelOpen(false)} onAgregar={agregarIngredienteCel}
+              insumos={insumos} articulos={allArticulos} conArticulos={promoMode || modoPromoNueva} excluirArticuloId={articulo?.id} />
           )}
           {/* ── BODY ── */}
           {/* minHeight 0: el cuerpo es lo que cede si no entra todo, así el pie y los botones
