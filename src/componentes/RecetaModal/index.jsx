@@ -1495,6 +1495,7 @@ export default function RecetaModal({
     if (rendimientoUnidad === 'ml' || rendimientoUnidad === 'gr') return raw / 1000;
     return raw;
   }, [rendimiento, rendimientoUnidad]);
+
   // Label para el cuadro "Costo / unidad" según el rendimiento del lote
   const labelPorUnidad = useMemo(() => {
     const unidadStr = {
