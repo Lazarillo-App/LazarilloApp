@@ -21,11 +21,12 @@ import { showConfirm } from '@/servicios/appConfirm';
 import { BusinessesAPI } from '@/servicios/apiBusinesses';
 import { useBusiness } from '@/context/BusinessContext';
 import { abrirChatAnthony } from '@/componentes/asistente/chatEvento';
-import { POS_BASE, POS_OTRO, POS_NINGUNO, tieneActualizador, conectaPorApi, esWona } from '@/componentes/asistente/posLista';
+import { POS_BASE, POS_OTRO, POS_NINGUNO, tieneActualizador, conectaPorApi, esWona, esCucina } from '@/componentes/asistente/posLista';
 import MercadoPagoCaja from './MercadoPagoCaja';
 import MercadoLibreCaja from './MercadoLibreCaja';
 import FudoConexion from './FudoConexion';
 import WonaConexion from './WonaConexion';
+import CucinaConexion from './CucinaConexion';
 import ArcaCaja from './ArcaCaja';
 import { downwardMenuProps } from '@/utils/menuProps';
 
@@ -210,7 +211,9 @@ export default function ConexionesTab({ businessId, themeColor = '#2492C8' }) {
 
       {modo === 'api' && (esWona(elegido)
         ? <WonaConexion businessId={businessId} themeColor={themeColor} />
-        : <FudoConexion businessId={businessId} themeColor={themeColor} />)}
+        : esCucina(elegido)
+          ? <CucinaConexion businessId={businessId} themeColor={themeColor} />
+          : <FudoConexion businessId={businessId} themeColor={themeColor} />)}
 
       {modo === 'ninguno' && (
         <Alert severity="info">

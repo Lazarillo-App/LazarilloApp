@@ -241,7 +241,7 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
   // recargan solas (usuaria 25/11/2026: «llegaron los datos pero la tabla no los mostró»).
   const syncVistos = React.useRef(null);
   useEffect(() => {
-    const deSync = (notifications || []).filter((n) => !n.read && /^(wona_sincronizado|fudo_maestros|fudo_conectado|wona_conectado)$/.test(n.type || n.metadata?.kind || ''));
+    const deSync = (notifications || []).filter((n) => !n.read && /^(wona_sincronizado|fudo_maestros|fudo_conectado|wona_conectado|cucina_sincronizado|cucina_conectado)$/.test(n.type || n.metadata?.kind || ''));
     if (syncVistos.current === null) { syncVistos.current = new Set(deSync.map((n) => n.id)); return; }
     const nuevos = deSync.filter((n) => !syncVistos.current.has(n.id));
     nuevos.forEach((n) => syncVistos.current.add(n.id));
