@@ -30,6 +30,10 @@ export default function RecetaConsultaCelular({
   items = [], costoTotal = 0, costoPorcion = 0,
   precioActual = 0, pctCostoActual = null, pctObjetivo = 0, precioObjetivo = 0,
   promo = false, ventaSinPromo = 0, comensales = 1,
+  // Elaborado (Diego 30/11/2026): { costoLote, porUnidad, rinde, unidad } — sin precio de venta.
+  elaborado = null,
+  // Cuerpo propio (ej. las compras de un insumo): reemplaza el resumen y los ingredientes.
+  cuerpo = null, pie = 'Solo consulta. Para editar la receta, abrila en la compu.',
   canNavigate = { prev: false, next: false }, onNavigate, onClose,
   conFicha = false, onFicha,
 }) {
@@ -62,7 +66,7 @@ export default function RecetaConsultaCelular({
               <Box key={k} component="button" type="button" onClick={k === 'ficha' ? onFicha : undefined}
                 sx={{ flex: 1, height: 36, border: 0, borderRadius: 2, font: 'inherit', fontWeight: 700, fontSize: 13, letterSpacing: '.05em',
                   cursor: k === 'ficha' ? 'pointer' : 'default',
-                  bgcolor: k === 'receta' ? '#fff' : 'rgba(255,255,255,.14)', color: k === 'receta' ? PRIMARY : 'inherit' }}>
+                  bgcolor: k === 'receta' ? '#fff' : 'rgba(255,255,255,.14)', color: k === 'receta' ? '#15213E' : 'inherit' }}>
                 {l}
               </Box>
             ))}
@@ -72,7 +76,7 @@ export default function RecetaConsultaCelular({
 
       {/* Cuerpo */}
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, py: 1.75 }}>
-        {loading ? (
+        {cuerpo ? cuerpo : loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
         ) : !lista.length ? (
           <Box sx={{ bgcolor: '#fff', borderRadius: 3, p: 2.5, textAlign: 'center' }}>
@@ -80,6 +84,16 @@ export default function RecetaConsultaCelular({
             <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Se arma desde la compu: ahí cargás los ingredientes y acá ves cuánto te cuesta.</Typography>
           </Box>
         ) : (<>
+          {elaborado ? (
+            <Box sx={{ bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' }}>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>{`Costo por ${elaborado.unidad}`}</Typography>
+              <Typography sx={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, ...NUM }}>{pesos(elaborado.porUnidad)}</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
+                <Kpi titulo="Costo del lote" valor={pesos(elaborado.costoLote)} />
+                <Kpi titulo="Rinde" valor={`${cant(elaborado.rinde)} ${elaborado.rinde === 1 ? elaborado.unidad : elaborado.unidad.replace(/ón$/, 'ones').replace(/^(media )porciónes$/, '$1porciones').replace(/(unidad)$/, '$1es').replace(/(litro|kilo)$/, '$1s')}`} />
+              </Box>
+            </Box>
+          ) : (
           <Box sx={{ bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 1 }}>
               <Box sx={{ minWidth: 0 }}>
@@ -107,6 +121,7 @@ export default function RecetaConsultaCelular({
               </Box>
             )}
           </Box>
+          )}
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2.25, mb: 1, px: 0.25 }}>
             <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{`Ingredientes (${lista.length})`}</Typography>
@@ -115,12 +130,15 @@ export default function RecetaConsultaCelular({
           {lista.map((it, i) => {
             const share = costoTotal > 0 ? (it.costo / costoTotal) * 100 : 0;
             return (
-              <Box key={it.key ?? i} sx={{ bgcolor: '#fff', borderRadius: 2.5, px: 1.75, py: 1.5, mb: 1, boxShadow: '0 1px 2px rgba(15,23,42,.06)' }}>
+              <Box key={it.key ?? i} role={it.onClick ? 'button' : undefined} onClick={it.onClick}
+                sx={{ bgcolor: '#fff', borderRadius: 2.5, px: 1.75, py: 1.5, mb: 1, boxShadow: '0 1px 2px rgba(15,23,42,.06)',
+                  cursor: it.onClick ? 'pointer' : 'default', '&:active': it.onClick ? { bgcolor: '#f1f5f9' } : {} }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5 }}>
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{it.nombre || 'Sin nombre'}</Typography>
                     <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.25 }}>
                       {`${cant(it.cantidad)} ${it.unidad || ''} · ${share > 0 && share < 1 ? '< 1' : Math.round(share)} %`}
+                      {it.destino && <Box component="span" sx={{ color: '#2492C8', fontWeight: 600 }}>{it.destino === 'receta' ? ' · ver receta ›' : ' · ver compras ›'}</Box>}
                     </Typography>
                   </Box>
                   <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
@@ -143,7 +161,7 @@ export default function RecetaConsultaCelular({
       <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1.25, px: 2, pt: 1.25,
         pb: 'calc(14px + env(safe-area-inset-bottom))', bgcolor: '#fff', borderTop: '1px solid', borderColor: 'divider' }}>
         <Typography sx={{ flex: 1, fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>
-          Solo consulta. Para editar la receta, abrila en la compu.
+          {pie}
         </Typography>
         <Box component="button" type="button" onClick={onClose}
           sx={{ height: 44, px: 2.75, border: 0, borderRadius: 2, bgcolor: PRIMARY, color: ON_PRIMARY, font: 'inherit', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
