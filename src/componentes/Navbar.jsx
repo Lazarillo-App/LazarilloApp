@@ -356,20 +356,34 @@ export default function Navbar() {
                 }
                 if (path.startsWith('/rrhh')) {
                   const proxSx = { color: 'inherit', opacity: 0.45, cursor: 'default' };
-                  return (
+                  const cronogramas = (
+                    <Button color="inherit" sx={{ color: 'inherit', position: 'relative', ...activeSx(path.startsWith('/rrhh/cronogramas')) }}
+                      component={NavLink} to="/rrhh/cronogramas">
+                      Cronogramas
+                    </Button>
+                  );
+                  const nomina = (
+                    <Button color="inherit" sx={{ color: 'inherit', position: 'relative', ...activeSx(path.startsWith('/rrhh/nomina')) }}
+                      component={NavLink} to="/rrhh/nomina">
+                      Nómina
+                    </Button>
+                  );
+                  const proximamente = (
                     <>
-                      <Button color="inherit" sx={{ color: 'inherit', position: 'relative', ...activeSx(path.startsWith('/rrhh/cronogramas')) }}
-                        component={NavLink} to="/rrhh/cronogramas">
-                        Cronogramas
-                      </Button>
                       <Tooltip title="Próximamente"><Button color="inherit" disableRipple sx={proxSx}>Liquidación</Button></Tooltip>
                       <Tooltip title="Próximamente"><Button color="inherit" disableRipple sx={proxSx}>Fichaje</Button></Tooltip>
+                    </>
+                  );
+                  // Celular (Diego 01/12/2026): las dos que se usan primero, sin divisor, así Nómina no queda
+                  // fuera de la pantalla; las de «Próximamente» al final.
+                  if (celu) return <>{cronogramas}{nomina}{proximamente}</>;
+                  return (
+                    <>
+                      {cronogramas}
+                      {proximamente}
                       <Box component="span" aria-hidden
                         sx={{ width: '1px', alignSelf: 'center', height: 22, background: 'currentColor', opacity: 0.35, mx: 0.5 }} />
-                      <Button color="inherit" sx={{ color: 'inherit', position: 'relative', ...activeSx(path.startsWith('/rrhh/nomina')) }}
-                        component={NavLink} to="/rrhh/nomina">
-                        Nómina
-                      </Button>
+                      {nomina}
                     </>
                   );
                 }
