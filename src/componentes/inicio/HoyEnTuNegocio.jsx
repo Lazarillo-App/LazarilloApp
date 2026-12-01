@@ -17,7 +17,7 @@ const C = {
   rev: '#92400e', revBg: '#fbbf2426', revBorde: '#f59e0b66',
 };
 const SORA = "'Sora',sans-serif";
-const NB = ' ';
+const NB = ' ';
 
 const pesos = (n, dec = 0) => `$${NB}${Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
 const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
