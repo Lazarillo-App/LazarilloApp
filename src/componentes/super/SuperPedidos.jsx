@@ -3,10 +3,7 @@
 // captura. Se cambia el estado, el tipo, el alcance y a quién está asignado; se responde al cliente
 // (lo ve en el chat y le llega por mail) o se deja una nota interna; y se crean ajustes a medida.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Box, Stack, Typography, Chip, TextField, MenuItem, Drawer, IconButton, Button,
-  Switch, FormControlLabel, CircularProgress, Alert, Divider,
-} from '@mui/material';
+import { Box, Stack, Drawer, IconButton, CircularProgress, Alert } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { SuperAPI } from '@/servicios/apiSoporte';
@@ -45,10 +42,6 @@ export const tituloPedido = (p) => {
   return extra ? `${motivo} · ${extra}` : motivo;
 };
 const fecha = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
-
-const ChipColor = ({ label, color, ...p }) => (
-  <Chip size="small" label={label} sx={{ bgcolor: `${color}1a`, color, fontWeight: 700, height: 22, ...p.sx }} />
-);
 
 export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, catalogo = [] }) {
   const [filtro, setFiltro] = useState('abiertos');
@@ -111,6 +104,9 @@ export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, ca
             }}
               onMouseEnter={(e) => { e.currentTarget.style.background = T.head; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = T.band; }}>
+              {!p.captura_url && p.captura_respaldo && (
+                <div style={{ width: 64, height: 42, borderRadius: 8, border: `1px solid ${T.border}`, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: T.card }}>📷</div>
+              )}
               {p.captura_url && (
                 <img src={p.captura_url} alt="" style={{ width: 64, height: 42, objectFit: 'cover', borderRadius: 8, border: `1px solid ${T.border}`, flexShrink: 0 }} />
               )}
@@ -219,108 +215,147 @@ function DetallePedido({ id, onCerrar, catalogo }) {
   if (error) return <Box sx={{ p: 3 }}><Alert severity="error">{error}</Alert></Box>;
   if (!p) return <Stack alignItems="center" sx={{ py: 8 }}><CircularProgress /></Stack>;
   const ctx = p.contexto || {};
+  const campo = { height: 40, boxSizing: 'border-box', fontFamily: FB, fontSize: 14, color: T.text, border: `1px solid ${T.border2}`,
+    borderRadius: 10, padding: '0 10px', background: T.band, outline: 'none', width: '100%', cursor: 'pointer' };
+  const rotulo = { fontFamily: FB, fontSize: 11.5, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 5 };
+  const seccion = { fontFamily: FT, fontSize: 14, fontWeight: 700, color: T.text, margin: '18px 0 8px' };
+  const boton = (primario) => ({ height: 36, padding: '0 14px', borderRadius: 10, fontFamily: FB, fontWeight: 600, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
+    border: primario ? 'none' : `1px solid ${T.border2}`, background: primario ? T.ink : T.band, color: primario ? '#fff' : T.text, textDecoration: 'none',
+    display: 'inline-flex', alignItems: 'center' });
+  const chip = (label, color) => (
+    <span style={{ fontFamily: FB, fontSize: 11.5, fontWeight: 700, color, background: `${color}18`, borderRadius: 7, padding: '3px 9px', whiteSpace: 'nowrap' }}>{label}</span>
+  );
+  const selector = ({ label, value, onChange, opciones, flex = 1 }) => (
+    <div style={{ flex, minWidth: 140 }}>
+      <div style={rotulo}>{label}</div>
+      <select value={value} onChange={(e) => onChange(e.target.value)} style={campo}>
+        {opciones.map(([k, l]) => <option key={k || 'nada'} value={k}>{l}</option>)}
+      </select>
+    </div>
+  );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Typography variant="h6" fontWeight={800} sx={{ flex: 1, minWidth: 0 }} noWrap>#{p.id} · {tituloPedido(p)}</Typography>
-        <ChipColor label={nombreDe(TIPOS, p.tipo)} color={colorDe(TIPOS, p.tipo)} />
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: T.bg, fontFamily: FB, color: T.text }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', background: T.band, borderBottom: `1px solid ${T.border}` }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 3 }}>
+            <span style={{ fontFamily: FT, fontSize: 12.5, fontWeight: 700, color: T.text3 }}>#{p.id}</span>
+            {chip(nombreDe(TIPOS, p.tipo), colorDe(TIPOS, p.tipo))}
+            {chip(nombreDe(ESTADOS, p.estado), colorDe(ESTADOS, p.estado))}
+          </div>
+          <div style={{ fontFamily: FT, fontSize: 17, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tituloPedido(p)}</div>
+        </div>
         {p.tarea_id
-          ? <Button size="small" component={Link} to={`/super?tab=tareas&tarea=${p.tarea_id}`} sx={{ textTransform: 'none', fontWeight: 700 }}>Ver pendiente #{p.tarea_id}</Button>
-          : <Button size="small" variant="outlined" onClick={pasarAPendientes} sx={{ textTransform: 'none', fontWeight: 700 }}>Pasar a pendientes</Button>}
-        <IconButton onClick={onCerrar}><CloseIcon /></IconButton>
-      </Stack>
+          ? <Link to={`/super?tab=tareas&tarea=${p.tarea_id}`} style={boton(false)}>📋 Ver pendiente #{p.tarea_id}</Link>
+          : <button type="button" onClick={pasarAPendientes} style={boton(false)}>📋 Pasar a pendientes</button>}
+        <IconButton onClick={onCerrar} size="small"><CloseIcon /></IconButton>
+      </div>
 
-      <Box sx={{ flex: 1, overflowY: 'auto', px: 2.5, py: 2 }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
         {/* Quién y dónde */}
-        <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'action.hover', mb: 2 }}>
-          <Typography variant="body2"><b>Usuario:</b> {p.usuario_nombre || '—'} · <b>Correo:</b> {p.usuario_email || '—'} · <b>Id:</b> {p.user_id || '—'}</Typography>
-          <Typography variant="body2"><b>Negocio:</b> {p.negocio ? `${p.negocio} (#${p.business_id})` : '—'}{p.organizacion ? ` · Organización: ${p.organizacion}` : ''}</Typography>
-          <Typography variant="caption" color="text.secondary" component="div">
-            {fecha(p.created_at)}{p.pantalla ? ` · Pantalla: ${p.pantalla}` : ''}{p.respuesta ? ` · Eligió: ${p.respuesta}` : ''}
-            {ctx.pantalla_ancho ? ` · Pantalla ${ctx.pantalla_ancho}×${ctx.pantalla_alto}` : ''}
-          </Typography>
-          {(p.negocios || []).length > 1 && (
-            <Typography variant="caption" color="text.secondary" component="div">Sus negocios: {p.negocios.map((n) => n.name).join(', ')}</Typography>
-          )}
-        </Box>
+        <div style={{ background: T.band, border: `1px solid ${T.border}`, borderRadius: 14, padding: '12px 14px', boxShadow: T.sombraSuave }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14.5 }}>{p.usuario_nombre || p.usuario_email || 'Sin usuario'}</div>
+              <div style={{ fontSize: 12.5, color: T.text2 }}>{p.usuario_email || '—'}{p.user_id ? ` · id ${p.user_id}` : ''}</div>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 700, borderRadius: 7, padding: '3px 9px', color: p.negocio ? T.accentTxt : T.text3, background: p.negocio ? `${T.accent}1c` : T.card }}>
+              {p.negocio ? `${p.negocio} (#${p.business_id})` : 'Sin negocio'}
+            </span>
+          </div>
+          <div style={{ fontSize: 12, color: T.text3, marginTop: 6 }}>
+            {fecha(p.created_at)}{p.organizacion ? ` · Organización: ${p.organizacion}` : ''}{p.pantalla ? ` · Pantalla ${nombrePantalla(p.pantalla) || p.pantalla}` : ''}
+            {p.respuesta ? ` · Eligió: ${p.respuesta}` : ''}{ctx.pantalla_ancho ? ` · ${ctx.pantalla_ancho}×${ctx.pantalla_alto}` : ''}
+          </div>
+          {(p.negocios || []).length > 1 && <div style={{ fontSize: 12, color: T.text3, marginTop: 2 }}>Sus negocios: {p.negocios.map((n) => n.name).join(', ')}</div>}
+        </div>
 
-        <Typography sx={{ whiteSpace: 'pre-wrap', fontSize: 15, mb: 2 }}>{p.mensaje}</Typography>
-
-        {p.captura_url && (
-          <Box component="img" src={p.captura_url} alt="Captura del cliente" onClick={() => setZoom(true)}
-            sx={{ width: '100%', borderRadius: 2, border: '1px solid', borderColor: 'divider', cursor: 'zoom-in', mb: 2 }} />
+        {/* Lo que mandó: mensaje y captura */}
+        <div style={seccion}>Lo que mandó</div>
+        <div style={{ background: T.band, border: `1px solid ${T.border}`, borderLeft: `3px solid ${T.accent}`, borderRadius: 12, padding: '10px 14px', fontSize: 14.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          {p.mensaje || 'Sin mensaje'}
+        </div>
+        {p.captura_url ? (
+          <div style={{ marginTop: 10 }}>
+            <img src={p.captura_url} alt="Captura del cliente" onClick={() => setZoom(true)}
+              style={{ width: '100%', display: 'block', borderRadius: 12, border: `1px solid ${T.border2}`, cursor: 'zoom-in', background: '#fff' }} />
+            <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 12.5 }}>
+              <span onClick={() => setZoom(true)} style={{ color: T.accentTxt, fontWeight: 600, cursor: 'pointer' }}>🔍 Ver grande</span>
+              {/^https?:/.test(p.captura_url) && <a href={p.captura_url} target="_blank" rel="noreferrer" style={{ color: T.accentTxt, fontWeight: 600 }}>Abrir en otra pestaña</a>}
+            </div>
+          </div>
+        ) : (
+          <div style={{ marginTop: 10, background: T.card, borderRadius: 12, padding: '12px 14px', fontSize: 13, color: T.text2 }}>
+            {p.captura_error ? `📷 El cliente mandó una captura pero no se pudo guardar (${p.captura_error}).` : '📷 Este pedido vino sin captura.'}
+          </div>
         )}
 
         {/* Manejo */}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ mb: 2 }}>
-          <TextField select size="small" label="Estado" value={p.estado} onChange={(e) => cambiar({ estado: e.target.value })} sx={{ flex: 1 }}>
-            {ESTADOS.map(([k, l]) => <MenuItem key={k} value={k}>{l}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Tipo" value={p.tipo || 'consulta'} onChange={(e) => cambiar({ tipo: e.target.value })} sx={{ flex: 1 }}>
-            {TIPOS.map(([k, l]) => <MenuItem key={k} value={k}>{l}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Alcance" value={p.alcance || ''} onChange={(e) => cambiar({ alcance: e.target.value || null })} sx={{ flex: 1.3 }}>
-            {ALCANCES.map(([k, l]) => <MenuItem key={k || 'nada'} value={k}>{l}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Asignado" value={p.asignado_a || ''} onChange={(e) => cambiar({ asignado_a: e.target.value || null })} sx={{ flex: 1 }}>
-            <MenuItem value="">Nadie</MenuItem>
-            {supers.map((u) => <MenuItem key={u.id} value={u.id}>{u.display_name || u.name || u.email}</MenuItem>)}
-          </TextField>
-        </Stack>
+        <div style={seccion}>Seguimiento</div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {selector({ label: 'Estado', value: p.estado, onChange: (v) => cambiar({ estado: v }), opciones: ESTADOS.map(([k, l]) => [k, l]) })}
+          {selector({ label: 'Tipo', value: p.tipo || 'consulta', onChange: (v) => cambiar({ tipo: v }), opciones: TIPOS.map(([k, l]) => [k, l]) })}
+          {selector({ label: 'Alcance', value: p.alcance || '', onChange: (v) => cambiar({ alcance: v || null }), opciones: ALCANCES, flex: 1.3 })}
+          {selector({ label: 'Lo atiende', value: p.asignado_a ? String(p.asignado_a) : '', onChange: (v) => cambiar({ asignado_a: v || null }),
+            opciones: [['', 'Nadie'], ...supers.map((u) => [String(u.id), u.display_name || u.name || u.email])] })}
+        </div>
 
         {/* Ajustes a medida de este pedido */}
-        <Box sx={{ mb: 2 }}>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-            <Typography fontWeight={700} sx={{ flex: 1, fontSize: 14 }}>Ajustes a medida de este pedido</Typography>
-            <Button size="small" onClick={nuevoAjuste}>+ Crear ajuste</Button>
-          </Stack>
-          {!(p.ajustes || []).length && <Typography variant="caption" color="text.secondary">Ninguno. Si lo resolvés solo para este cliente (o para todos), creá un ajuste.</Typography>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ ...seccion, flex: 1 }}>Ajustes a medida</div>
+          <button type="button" onClick={nuevoAjuste} style={{ ...boton(false), height: 30, fontSize: 12.5 }}>+ Crear ajuste</button>
+        </div>
+        {!(p.ajustes || []).length && <div style={{ fontSize: 12.5, color: T.text3 }}>Ninguno. Si lo resolvés solo para este cliente (o para todos), creá un ajuste.</div>}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {(p.ajustes || []).map((a) => (
-            <Chip key={a.id} sx={{ mr: 0.75, mb: 0.75 }} label={`${a.clave} · ${a.alcance}${a.activo ? '' : ' (apagado)'}`}
-              onClick={() => setAjusteAbierto({ ...a, scope_nombre: rapidas.find((r) => r.id === a.scope_id)?.nombre })} />
+            <button key={a.id} type="button" onClick={() => setAjusteAbierto({ ...a, scope_nombre: rapidas.find((r) => r.id === a.scope_id)?.nombre })}
+              style={{ ...boton(false), height: 28, fontSize: 12, opacity: a.activo ? 1 : 0.6 }}>{a.clave} · {a.alcance}{a.activo ? '' : ' (apagado)'}</button>
           ))}
-        </Box>
+        </div>
 
-        <Divider sx={{ mb: 1.5 }} />
         {/* Charla */}
-        <Typography fontWeight={700} sx={{ fontSize: 14, mb: 1 }}>Conversación</Typography>
-        <Stack spacing={1}>
-          {(p.respuestas || []).length === 0 && <Typography variant="caption" color="text.secondary">Todavía nadie respondió.</Typography>}
+        <div style={seccion}>Conversación</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {(p.respuestas || []).length === 0 && <div style={{ fontSize: 12.5, color: T.text3 }}>Todavía nadie respondió.</div>}
           {(p.respuestas || []).map((r) => (
-            <Box key={r.id} sx={{
-              alignSelf: r.de_equipo ? 'flex-end' : 'flex-start', maxWidth: '88%', px: 1.5, py: 1, borderRadius: 2,
-              bgcolor: r.interna ? '#fef9c3' : r.de_equipo ? 'primary.main' : 'action.hover',
-              color: r.de_equipo && !r.interna ? 'primary.contrastText' : 'text.primary',
+            <div key={r.id} style={{
+              alignSelf: r.de_equipo ? 'flex-end' : 'flex-start', maxWidth: '88%', padding: '8px 12px', borderRadius: 12,
+              background: r.interna ? '#FEF6D8' : r.de_equipo ? T.ink : T.band, color: r.de_equipo && !r.interna ? '#fff' : T.text,
+              border: r.de_equipo && !r.interna ? 'none' : `1px solid ${T.border}`,
             }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, opacity: 0.85 }} component="div">
+              <div style={{ fontSize: 11.5, fontWeight: 700, opacity: 0.8 }}>
                 {r.interna ? '🔒 Nota interna · ' : ''}{r.de_equipo ? (r.autor || 'Equipo') : 'Cliente'} · {fecha(r.created_at)}
-              </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{r.texto}</Typography>
-            </Box>
+              </div>
+              <div style={{ fontSize: 13.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{r.texto}</div>
+            </div>
           ))}
-        </Stack>
-      </Box>
+        </div>
+      </div>
 
-      <Box sx={{ px: 2.5, py: 1.5, borderTop: '1px solid', borderColor: 'divider', bgcolor: interna ? '#fffbeb' : 'background.paper' }}>
-        <TextField fullWidth multiline minRows={2} maxRows={8} size="small" value={texto} onChange={(e) => setTexto(e.target.value)}
-          placeholder={interna ? 'Nota para el equipo (el cliente no la ve)…' : 'Respuesta al cliente (la ve en el chat y le llega por mail)…'} />
-        <Stack direction="row" alignItems="center" sx={{ mt: 1 }}>
-          <FormControlLabel control={<Switch size="small" checked={interna} onChange={(e) => setInterna(e.target.checked)} />} label="Nota interna" sx={{ flex: 1 }} />
-          <Button variant="contained" disabled={mandando || !texto.trim()} onClick={responder}>
+      <div style={{ padding: '12px 18px', borderTop: `1px solid ${T.border}`, background: interna ? '#FFFBEB' : T.band }}>
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) responder(); }}
+          placeholder={interna ? 'Nota para el equipo (el cliente no la ve)…' : 'Respuesta al cliente (la ve en el chat y le llega por mail)…'}
+          style={{ width: '100%', boxSizing: 'border-box', fontFamily: FB, fontSize: 14, color: T.text, border: `1px solid ${T.border2}`, borderRadius: 10, padding: '8px 10px', resize: 'vertical', outline: 'none', background: '#fff' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, fontSize: 13, color: T.text2, cursor: 'pointer' }}>
+            <input type="checkbox" checked={interna} onChange={(e) => setInterna(e.target.checked)} /> 🔒 Nota interna (no la ve el cliente)
+          </label>
+          <button type="button" disabled={mandando || !texto.trim()} onClick={responder}
+            style={{ ...boton(true), opacity: mandando || !texto.trim() ? 0.45 : 1, cursor: mandando || !texto.trim() ? 'default' : 'pointer' }}>
             {mandando ? 'Enviando…' : interna ? 'Guardar nota' : 'Responder'}
-          </Button>
-        </Stack>
-      </Box>
+          </button>
+        </div>
+      </div>
 
       <AjusteDialog open={!!ajusteAbierto} inicial={ajusteAbierto} catalogo={catalogo} opcionesRapidas={rapidas}
         onClose={() => setAjusteAbierto(null)} onGuardado={() => { cargar(); showAlert('Ajuste guardado. Se aplica la próxima vez que el cliente cargue la app.', 'success'); }} />
 
       {zoom && (
-        <Box onClick={() => setZoom(false)} sx={{ position: 'fixed', inset: 0, zIndex: 2000, bgcolor: 'rgba(0,0,0,.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', p: 2 }}>
-          <Box component="img" src={p.captura_url} alt="" sx={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 1 }} />
-        </Box>
+        <div onClick={() => setZoom(false)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(21,33,62,.88)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: 16 }}>
+          <img src={p.captura_url} alt="" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />
+        </div>
       )}
-    </Box>
+    </div>
   );
 }

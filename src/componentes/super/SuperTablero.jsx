@@ -3,6 +3,7 @@
 // la guía de trabajo de Diego, Mairene y Claude. Cada pendiente tiene módulo, negocio de donde
 // viene (o «Todos»), prioridad en estrellas (★ a ★★★), quién lo hace, estado y un hilo de notas.
 // Se ve como lista agrupada por módulo (el tablero de 3 columnas no escalaba con 50+ pendientes).
+import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, useMediaQuery } from '@mui/material';
 import { SuperAPI } from '@/servicios/apiSoporte';
@@ -251,6 +252,7 @@ function Detalle({ id, equipo, yo, negocios, onCerrar, onCambio, onBorrada }) {
   const [tituloTxt, setTitulo] = useState('');
   const [detalle, setDetalle] = useState('');
   const [nota, setNota] = useState('');
+  const [zoomCaptura, setZoomCaptura] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
@@ -297,6 +299,22 @@ function Detalle({ id, equipo, yo, negocios, onCerrar, onCambio, onBorrada }) {
               <Boton onClick={() => { setTitulo(t.titulo); setDetalle(t.detalle || ''); }}>Descartar</Boton>
               <Boton primario deshabilitado={guardando || !tituloTxt.trim()} onClick={() => cambiar({ titulo: tituloTxt, detalle })}>Guardar</Boton>
             </div>
+          )}
+
+          {/* Pedido del cliente (01/12/2026): el mensaje y la captura, para ver el problema desde el pendiente */}
+          {t.pedido && (
+            <>
+              <div style={seccion}>Lo que mandó el cliente · <Link to={`/super?pedido=${t.pedido.id}`} style={{ color: T.accentTxt }}>pedido #{t.pedido.id}</Link></div>
+              {t.pedido.captura_url
+                ? <img src={t.pedido.captura_url} alt="Captura del cliente" onClick={() => setZoomCaptura(true)}
+                    style={{ width: '100%', display: 'block', borderRadius: 12, border: `1px solid ${T.border2}`, cursor: 'zoom-in', background: '#fff' }} />
+                : <div style={{ fontFamily: FB, fontSize: 12.5, color: T.text3 }}>📷 Vino sin captura.</div>}
+              {zoomCaptura && (
+                <div onClick={() => setZoomCaptura(false)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(21,33,62,.88)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: 16 }}>
+                  <img src={t.pedido.captura_url} alt="" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />
+                </div>
+              )}
+            </>
           )}
 
           <CamposClasificacion modulo={t.modulo} negocio={t.business_id} prioridad={t.prioridad} negocios={negocios}
