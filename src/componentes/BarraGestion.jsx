@@ -208,4 +208,10 @@ const CSS_CEL = `
 .lz-barra-cel .kfc-ti{font-size:10px;}
 .lz-barra-cel .kfc-ti b{font-size:11px;}
 .lz-barra-cel .kfc-pill{font-size:26px;font-weight:800;margin-left:auto;}
+/* 360-390 px: el % no se sale de la caja — las fechas bajan a su renglón (Diego 30/11/2026). */
+.lz-barra-cel .kfc-chip{white-space:normal;gap:8px;}
+.lz-barra-cel .kfc-chip > svg,.lz-barra-cel .kfc-rev,.lz-barra-cel .kfc-arrow{flex-shrink:0;}
+.lz-barra-cel .kfc-ti{flex:1;min-width:0;}
+.lz-barra-cel .kfc-ti em{display:block;margin-left:0;}
+.lz-barra-cel .kfc-pill{font-size:24px;white-space:nowrap;flex-shrink:0;margin-left:0;}
 `;
