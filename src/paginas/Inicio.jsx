@@ -26,7 +26,16 @@ const GROUPS = [
       // Tareas operativas: la producción de elaborados de la cocina (usuaria 21/11/2026).
       { id: 'produccion', label: 'Producción', emoji: '🍳', desc: 'Programá, delegá y medí la producción de la cocina.', to: '/produccion' },
       { id: 'mantenimiento', label: 'Mantenimiento', emoji: '🧰', desc: 'Equipos, preventivos, fallas y registros del día.', to: '/mantenimiento' },
-      { id: 'rrhh', label: 'RRHH', emoji: '👥', desc: 'Cronogramas, nómina y altas de tu equipo.', to: '/rrhh/cronogramas' },
+    ],
+  },
+  {
+    // RRHH es un área propia (Diego 01/12/2026).
+    id: 'rrhh', label: 'RRHH', icon: '👥',
+    modules: [
+      { id: 'rrhh-cronogramas', label: 'Cronogramas', emoji: '📅', desc: 'Los turnos de la semana y la imagen para WhatsApp.', to: '/rrhh/cronogramas' },
+      { id: 'rrhh-nomina', label: 'Nómina', emoji: '🪪', desc: 'Tu equipo: altas, bajas y datos de cada uno.', to: '/rrhh/nomina' },
+      { id: 'rrhh-liquidacion', label: 'Liquidación', emoji: '💵', desc: 'Sueldos, jornales y SAC.', to: null },
+      { id: 'rrhh-fichaje', label: 'Fichaje', emoji: '⏱️', desc: 'Entradas, salidas y llegadas tarde.', to: null },
     ],
   },
   {
@@ -53,6 +62,7 @@ const AREA_TINTS = {
   operacion: { bg: '#5BC2EA1a', border: '#5BC2EA55', fg: '#2492C8' },
   rentabilidad: { bg: '#34d3991a', border: '#34d39955', fg: '#1a9c6e' },
   administracion: { bg: '#6366f11a', border: '#6366f155', fg: '#4f46e5' },
+  rrhh: { bg: '#f59e0b1a', border: '#f59e0b55', fg: '#b45309' },
 };
 
 const C = {
@@ -68,7 +78,10 @@ function getUserName() {
 }
 
 // Módulo → sección de los roles a medida.
-const SECCION_DE_MODULO = { resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas' };
+const SECCION_DE_MODULO = {
+  resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas',
+  'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
+};
 
 export default function Inicio() {
   const navigate = useNavigate();

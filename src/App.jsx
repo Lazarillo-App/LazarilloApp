@@ -340,8 +340,8 @@ export default function App() {
                   element={<AgrupacionesList agrupaciones={agrupaciones} />}
                 />
                 {/* ── RRHH › Cronogramas (Etapa 1) ── */}
-                <Route path="/rrhh/cronogramas" element={<FuncionVisible id="rrhh"><RequireAdminOrOwner><RequireSeccion seccion="rrhh"><RrhhCronogramas /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
-                <Route path="/rrhh/nomina" element={<FuncionVisible id="rrhh"><RequireAdminOrOwner><RequireSeccion seccion="rrhh"><RrhhNomina /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
+                <Route path="/rrhh/cronogramas" element={<FuncionVisible id="rrhh-cronogramas"><RequireAdminOrOwner><RequireSeccion seccion="rrhh"><RrhhCronogramas /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
+                <Route path="/rrhh/nomina" element={<FuncionVisible id="rrhh-nomina"><RequireAdminOrOwner><RequireSeccion seccion="rrhh"><RrhhNomina /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 {/* ── Panel de Gestión (port de lazarillo_gestion; solo owner/admin) ── */}
                 <Route path="/m" element={<RequireAdminOrOwner><RequireSeccion seccion="resultados"><GestionMovil /></RequireSeccion></RequireAdminOrOwner>} />
                 <Route path="/mercadopago/vuelta" element={<RequireAdminOrOwner><MercadoPagoVuelta /></RequireAdminOrOwner>} />
