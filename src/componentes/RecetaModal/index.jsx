@@ -477,6 +477,7 @@ export default function RecetaModal({
   const pushElaborado = useCallback((item) => {
     setElaboradosStack(prev => [...prev, item]);
   }, []);
+
   const popElaborado = useCallback(() => {
     setElaboradosStack(prev => prev.slice(0, -1));
   }, []);
@@ -996,6 +997,7 @@ export default function RecetaModal({
     const idx = (priceLists || []).findIndex(l => String(l.id) === String(listaSinPromo));
     return idx >= 0 ? colorForList(priceLists[idx], idx) : '#7c3aed';
   }, [listaSinPromo, priceLists]);
+
   // Grid de la tabla de ingredientes: en promo suma la columna "$ sin promo"
   const gridIngredientes = promoMode
     ? '20px 1.8fr 68px 66px 80px 90px 28px 1fr 28px 28px'   // +90px para $ sin promo
