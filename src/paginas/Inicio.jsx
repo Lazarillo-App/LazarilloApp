@@ -5,6 +5,7 @@ import anthonyImg from '@/assets/brand/anthony.png';
 import { useBusiness } from '@/context/BusinessContext';
 import { useAccess } from '@/context/AccessContext';
 import { useFuncionesOcultas, estaOculta } from '@/funciones';
+import HoyEnTuNegocio from '@/componentes/inicio/HoyEnTuNegocio';
 
 /**
  * Inicio — Home de la app (a donde se entra al iniciar sesión): muestra todos los módulos operativos agrupados
@@ -89,11 +90,11 @@ export default function Inicio() {
   if (!isStaff && altaEnCurso(active)) return <Navigate to="/alta" replace />;
   // Staff no tiene Inicio: entra directo a Recetas › Insumos (Diego 11/11).
   if (isStaff) return <Navigate to="/insumos" replace />;
-  if (celular) return <InicioCelular grupos={grupos} userName={userName} onSelect={(to) => navigate(to)} />;
+  if (celular) return <InicioCelular grupos={grupos} userName={userName} onSelect={(to) => navigate(to)} businessId={active?.id} />;
 
   return (
     <div style={{ fontFamily: "'Archivo',sans-serif", background: C.paper, minHeight: '100vh', color: C.txt }}>
-      <main style={{ maxWidth: 1080, margin: '0 auto', padding: '26px 30px 30px' }}>
+      <main style={{ maxWidth: 1440, margin: '0 auto', padding: '26px 30px 30px' }}>
         <div style={{ marginBottom: 22 }}>
           <h1 style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 26, color: C.tinta, letterSpacing: '-0.3px', margin: 0 }}>
             Hola{userName ? `, ${userName}` : ''} 👋
@@ -103,10 +104,15 @@ export default function Inicio() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(grupos.length, 1)}, 1fr)`, gap: 16, alignItems: 'start' }}>
-          {grupos.map((g) => (
-            <AreaColumn key={g.id} group={g} tint={AREA_TINTS[g.id]} onSelect={(to) => navigate(to)} />
-          ))}
+        {/* Hoy en tu negocio (#168, opción B): columna a la derecha de los módulos; si no entra al
+            lado (pantallas angostas) baja ARRIBA de los módulos (row-reverse + wrap). */}
+        <div style={{ display: 'flex', flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
+          <HoyEnTuNegocio businessId={active?.id} style={{ flex: '1 1 340px' }} />
+          <div style={{ flex: '999 1 860px', minWidth: 0, display: 'grid', gridTemplateColumns: `repeat(${Math.max(grupos.length, 1)}, minmax(0, 1fr))`, gap: 16, alignItems: 'start' }}>
+            {grupos.map((g) => (
+              <AreaColumn key={g.id} group={g} tint={AREA_TINTS[g.id]} onSelect={(to) => navigate(to)} />
+            ))}
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 15, background: 'linear-gradient(90deg,#5BC2EA16,#5BC2EA06)', border: '1px solid #5BC2EA3a', borderRadius: 15, padding: '13px 20px', marginTop: 20 }}>
@@ -140,7 +146,7 @@ function useAngosto(max = 760) {
 // Rentabilidad primero: ahí está Resultados, lo más usado desde el celular (Diego 15/11/2026).
 const ORDEN_CELULAR = ['rentabilidad', 'administracion', 'operacion'];
 
-function InicioCelular({ grupos, userName, onSelect }) {
+function InicioCelular({ grupos, userName, onSelect, businessId }) {
   const orden = [...grupos].sort((a, b) => ORDEN_CELULAR.indexOf(a.id) - ORDEN_CELULAR.indexOf(b.id));
   const proximos = orden.flatMap((g) => g.modules.filter((m) => !m.to));
   return (
@@ -150,6 +156,7 @@ function InicioCelular({ grupos, userName, onSelect }) {
           Hola{userName ? `, ${userName}` : ''} 👋
         </h1>
         <p style={{ fontSize: 13, color: C.txt2, margin: '3px 0 0' }}>¿En qué trabajamos hoy?</p>
+        <HoyEnTuNegocio businessId={businessId} celular />
         {orden.map((g) => {
           const disponibles = g.modules.filter((m) => m.to);
           if (!disponibles.length) return null;
