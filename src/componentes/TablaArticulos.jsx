@@ -1638,6 +1638,7 @@ export default function TablaArticulos({
   useEffect(() => { setAgrupSelView(agrupacionSeleccionada); }, [agrupacionSeleccionada]);
 
   const isTodo = agrupSelView ? esTodoGroup(agrupSelView) : false;
+
   // Al cambiar de agrupación, arrancar siempre desde arriba — antes quedaba en el
   // mismo scroll (nivel de píxeles) de la agrupación anterior, así que si estabas
   // mirando el final de una lista larga y cambiabas a otra agrupación más corta,
