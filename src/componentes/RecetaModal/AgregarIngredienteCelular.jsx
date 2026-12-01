@@ -9,18 +9,22 @@ import { Box, Dialog, IconButton, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import SearchIcon from '@mui/icons-material/Search';
-import { PRIMARY, ON_PRIMARY, canonicalUnit, ordenarInsumosBusqueda } from './helpers';
+import { PRIMARY, ON_PRIMARY, canonicalUnit, ordenarInsumosBusqueda, unidadesParaInsumo, unidadesValidasElaborado } from './helpers';
 
 const NUM = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const pesos = (v) => `$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const precioDe = (x) => Number(x.precio_ref) || Number(x.precio_promedio) || Number(x.precio_ultima_compra) || Number(x.precio) || 0;
 
-// Unidades entre las que se puede elegir según la del insumo (el costo se convierte solo).
-export function unidadesPara(u) {
-  const c = canonicalUnit(u || 'u');
-  if (c === 'kg' || c === 'gr') return ['kg', 'gr'];
-  if (c === 'lt' || c === 'ml') return ['lt', 'ml'];
-  return [c];
+// Unidades entre las que se puede elegir: las mismas que el desplegable de la compu (helpers). Un elaborado
+// que rinde en porciones con peso equivalente se carga por unidad o por peso (Diego 01/12/2026: «debo poder
+// por unidad también»); un insumo con envase cargado, por unidad o por su contenido. Sin onzas en el celu.
+export function unidadesPara(ins) {
+  if (ins._tipo === 'articulo') return ['u'];
+  const lista = ins.receta_rend_unidad
+    ? unidadesValidasElaborado({ rendimientoPeso: ins.receta_rend_peso, rendimientoUnidad: ins.receta_rend_unidad, unidadPeso: ins.receta_unidad_peso })
+    : unidadesParaInsumo(ins);
+  const orden = ['u', 'kg', 'gr', 'lt', 'ml'];
+  return [...new Set(lista.map((u) => canonicalUnit(u)).filter((u) => orden.includes(u)))].sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
 }
 
 // Unidad y cantidad con que arranca: la misma regla que la compu (elaborado que rinde en porción con
@@ -55,6 +59,23 @@ export default function AgregarIngredienteCelular({ open, onClose, onAgregar, in
     return [...arts, ...ins];
   }, [q, insumos, articulos, conArticulos, excluirArticuloId]);
 
+  // Al pasar entre unidad y peso, la cantidad se lleva a la nueva unidad si se puede (1 u de 80 gr ↔ 80 gr);
+  // entre kg y gr, igual. Si no hay cómo, queda lo escrito.
+  const cambioDeUnidad = (el, u) => {
+    const r = String(el.val ?? '').trim();
+    const n = Number(r.includes(',') ? r.replace(/\./g, '').replace(',', '.') : r);
+    if (!(n > 0) || el.unidad === u) return el.val;
+    const G = { gr: 1, kg: 1000, ml: 1, lt: 1000 };
+    const peso = Number(el.ins.receta_rend_peso) || 0;
+    const uPeso = canonicalUnit(el.ins.receta_unidad_peso || '');
+    const aBase = (v, de) => (de === 'u' ? (peso > 0 && G[uPeso] ? v * peso * G[uPeso] : null) : G[de] ? v * G[de] : null);
+    const base = aBase(n, el.unidad);
+    if (base == null) return el.val;
+    const nuevo = u === 'u' ? (peso > 0 && G[uPeso] ? base / (peso * G[uPeso]) : null) : G[u] ? base / G[u] : null;
+    if (nuevo == null) return el.val;
+    return String(Math.round(nuevo * 1000) / 1000).replace('.', ',');
+  };
+
   const elegir = (ins) => {
     const ini = unidadInicial(ins);
     setElegido({ ins, unidad: ini.unidad, val: String(ini.cantidad).replace('.', ',') });
@@ -71,7 +92,7 @@ export default function AgregarIngredienteCelular({ open, onClose, onAgregar, in
     finally { setGuardando(false); }
   };
 
-  const unidadBase = elegido ? unidadInicial(elegido.ins).unidad : 'u';
+  const opciones = elegido ? unidadesPara(elegido.ins) : [];
 
   return (
     <Dialog open={!!open} onClose={cerrar} fullScreen>
@@ -140,10 +161,11 @@ export default function AgregarIngredienteCelular({ open, onClose, onAgregar, in
                 inputProps={{ inputMode: 'decimal', style: { textAlign: 'right', fontSize: 18 } }}
                 InputProps={{ endAdornment: <Typography sx={{ fontSize: 15, color: 'text.secondary', ml: 1 }}>{elegido.unidad}</Typography> }}
                 sx={{ '& .MuiOutlinedInput-root': { height: 52 } }} />
-              {unidadesPara(unidadBase).length > 1 && (
+              {opciones.length > 1 && (
                 <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
-                  {unidadesPara(unidadBase).map((u) => (
-                    <Box key={u} component="button" type="button" onClick={() => setElegido({ ...elegido, unidad: u })}
+                  {opciones.map((u) => (
+                    <Box key={u} component="button" type="button"
+                      onClick={() => setElegido({ ...elegido, unidad: u, val: cambioDeUnidad(elegido, u) })}
                       sx={{ flex: 1, height: 44, borderRadius: 2, font: 'inherit', fontWeight: 700, fontSize: 14, cursor: 'pointer',
                         border: '1px solid', borderColor: elegido.unidad === u ? '#5BC2EA' : 'divider',
                         bgcolor: elegido.unidad === u ? 'rgba(91,194,234,.12)' : '#fff', color: 'text.primary' }}>
