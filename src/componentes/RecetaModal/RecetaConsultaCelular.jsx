@@ -39,7 +39,7 @@ export default function RecetaConsultaCelular({
   // Cuerpo propio (ej. las compras de un insumo): reemplaza el resumen y los ingredientes.
   cuerpo = null, pie = 'Desde el celu cambiás comensales y cantidades; el resto, en la compu.',
   canNavigate = { prev: false, next: false }, onNavigate, onClose,
-  conFicha = false, onFicha,
+  conFicha = false, onFicha, onReceta, tabActiva = 'receta',
 }) {
   const nCom = Math.min(10, Math.max(1, Number(comensales) || 1));
   // Te queda por comensal (Diego 20/11/2026): la ganancia se mide por comensal, no por plato.
@@ -75,10 +75,10 @@ export default function RecetaConsultaCelular({
         {conFicha && (
           <Box sx={{ display: 'flex', gap: 0.75, px: 2, pb: 1.25 }}>
             {[['ficha', 'FICHA'], ['receta', 'RECETA']].map(([k, l]) => (
-              <Box key={k} component="button" type="button" onClick={k === 'ficha' ? onFicha : undefined}
+              <Box key={k} component="button" type="button" onClick={k === tabActiva ? undefined : (k === 'ficha' ? onFicha : onReceta)}
                 sx={{ flex: 1, height: 36, border: 0, borderRadius: 2, font: 'inherit', fontWeight: 700, fontSize: 13, letterSpacing: '.05em',
-                  cursor: k === 'ficha' ? 'pointer' : 'default',
-                  bgcolor: k === 'receta' ? '#fff' : 'rgba(255,255,255,.14)', color: k === 'receta' ? '#15213E' : 'inherit' }}>
+                  cursor: k === tabActiva ? 'default' : 'pointer',
+                  bgcolor: k === tabActiva ? '#fff' : 'rgba(255,255,255,.14)', color: k === tabActiva ? '#15213E' : 'inherit' }}>
                 {l}
               </Box>
             ))}
@@ -101,7 +101,7 @@ export default function RecetaConsultaCelular({
               <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>{`Costo por ${elaborado.unidad}`}</Typography>
               <Typography sx={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, ...NUM }}>{pesos(elaborado.porUnidad)}</Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
-                <Kpi titulo="Costo del lote" valor={pesos(elaborado.costoLote)} />
+                <Kpi titulo="Costo del lote" valor={pesos(elaborado.costoLote, 0)} />
                 <Kpi titulo="Rinde" valor={`${cant(elaborado.rinde)} ${elaborado.rinde === 1 ? elaborado.unidad : elaborado.unidad.replace(/ón$/, 'ones').replace(/^(media )porciónes$/, '$1porciones').replace(/(unidad)$/, '$1es').replace(/(litro|kilo)$/, '$1s')}`} />
               </Box>
             </Box>
@@ -137,7 +137,7 @@ export default function RecetaConsultaCelular({
               </Box>
             )}
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, mt: 1.5 }}>
-              <Kpi titulo="Costo" valor={pesos(costoPorcion)} />
+              <Kpi titulo="Costo" valor={pesos(costoPorcion, 0)} />
               <Kpi titulo="% costo" valor={pctCostoActual != null ? pct(pctCostoActual) : '—'} color={pasado ? '#dc2626' : pctCostoActual != null ? '#15803d' : undefined} />
               <Kpi titulo={nCom > 1 ? 'Por comensal' : 'Te queda'} valor={queda != null ? pesos(queda, 0) : '—'} color={queda != null ? (queda >= 0 ? '#15803d' : '#dc2626') : undefined} />
             </Box>
