@@ -15,6 +15,7 @@ export const GUIAS = [
   { id: 'menu_accion', grupo: 'Recetas', titulo: 'Acciones de un artículo', detalle: 'Editar, mover, armar una promo o discontinuar', ruta: '/menu', claves: 'editar mover promo promoción combo discontinuar menú tres puntos' },
   { id: 'crear_articulo', grupo: 'Recetas', titulo: 'Crear un artículo', detalle: 'Dar de alta un artículo a mano', ruta: '/menu', claves: 'alta artículo nuevo producto a mano' },
   { id: 'receta', grupo: 'Recetas', titulo: 'Receta de un artículo', detalle: 'Ingredientes, rendimiento, promo, vincular, foto y paso a paso', ruta: '/menu', sectores: ['datos', 'ingredientes', 'encabezado', 'pie'], claves: 'ingredientes rendimiento merma promo vincular foto paso a paso cocina costo receta elaborado' },
+  { id: 'hoy_negocio', grupo: 'Recetas', titulo: 'Hoy en tu negocio', detalle: 'Cambios de precio de tus insumos y cargas para revisar', ruta: '/inicio', claves: 'inicio avisos noticias suba aumento precio insumo compras revisar carga unidad top 20' },
   { id: 'tableros', grupo: 'Operación', titulo: 'Tableros de la cocina', detalle: 'Plazas, la lámina de cada producto y la TV', ruta: '/tableros', sectores: ['tablero', 'header'], claves: 'plaza despacho cocina barra lámina tv pantalla armado' },
   { id: 'produccion', grupo: 'Operación', titulo: 'Producción', detalle: 'Programar la semana, cronómetro de tareas, cambios de ingredientes, mermas y novedades', ruta: '/produccion', claves: 'cocina elaborados tandas semana turno plaza cronómetro receta cambio ingrediente mermas desperdicios etiquetas estimados novedades limpieza sucio dañado foto' },
   { id: 'mantenimiento', grupo: 'Operación', titulo: 'Mantenimiento', detalle: 'Equipos, mantenimientos preventivos, fallas y registros del día', ruta: '/mantenimiento', claves: 'equipos heladera freidora horno máquina falla orden preventivo agenda temperatura aceite limpieza reparación' },
@@ -42,7 +43,7 @@ export function linkGuia(g, sector = null) {
   return `${window.location.origin}/guia/${g.id}${sector ? `/${sector}` : ''}`;
 }
 
-const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 /** Busca guías por título, detalle, módulo, sectores y palabras clave. Todas las palabras
  *  tienen que aparecer (en cualquier orden). */
 export function buscarGuias(q, lista = GUIAS) {
