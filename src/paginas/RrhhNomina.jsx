@@ -7,6 +7,7 @@
 // pisa la sync. Los empleados no se borran: se desactivan (tienen historia).
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import CampoFecha from '@/componentes/CampoFecha';
 import { RrhhAPI } from '../servicios/apiRrhh';
 import { useBusiness } from '../context/BusinessContext';
 import ListaNegociosNomina, { useNominaParaUsar } from '../componentes/RrhhNominaCompartida';
@@ -160,6 +161,8 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
   const setFechaBaja = (v) => { setFechaBajaRaw(v); setActivo(!v); };
   const proponerBaja = () => { if (!fechaBaja && fechaAlta) setFechaBaja(hoyIso()); };
   const [dni, setDni] = useState(empleado?.dni || '');
+  // Fecha de nacimiento (Diego 30/11/2026, idea de Martín): para «Hoy cumple años» en el Inicio. Opcional.
+  const [fechaNac, setFechaNac] = useState(empleado?.fechaNacimiento || '');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const input = { width: '100%', height: 40, boxSizing: 'border-box', fontFamily: FB, fontSize: 13, padding: '0 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head };
@@ -173,6 +176,7 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
         nombre: nombre.trim(), apellido: apellido.trim(), sector: sector.trim(), activo,
         ...(!activo && fechaBaja ? { fechaBaja } : {}),
         fechaAlta,
+        ...(fechaNac !== (empleado?.fechaNacimiento || '') ? { fechaNacimiento: fechaNac } : {}),
         // Solo si cambió: el servidor controla que no se repita en la nómina.
         ...(dniLimpio !== (empleado?.dni || '') ? { dni: dniLimpio } : {}),
       });
@@ -224,11 +228,24 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
             </div>
           )}
         </div>
-        {!nuevo && (
+        {!nuevo ? (
           <div style={{ display: 'flex', gap: 10 }}>
             <div style={{ flex: 1 }}>
               <div style={rotulo}>DNI</div>
               <input value={dni} inputMode="numeric" onChange={(e) => { setDni(e.target.value.replace(/[^\d.\s]/g, '')); setError(''); }} placeholder="Opcional" style={input} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={rotulo}>Fecha de nacimiento</div>
+              <CampoFecha size="small" fullWidth value={fechaNac} onChange={setFechaNac} placeholder="Opcional"
+                sx={{ '& .MuiInputBase-root': { height: 40, borderRadius: '10px', background: T.head, fontFamily: FB, fontSize: 13 } }} />
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ flex: 1 }}>
+              <div style={rotulo}>Fecha de nacimiento</div>
+              <CampoFecha size="small" fullWidth value={fechaNac} onChange={setFechaNac} placeholder="Opcional"
+                sx={{ '& .MuiInputBase-root': { height: 40, borderRadius: '10px', background: T.head, fontFamily: FB, fontSize: 13 } }} />
             </div>
             <div style={{ flex: 1 }} />
           </div>
@@ -398,7 +415,7 @@ export default function RrhhNomina() {
 
   const guardar = async (datos) => {
     if (editando === 'nuevo') {
-      const r = await RrhhAPI.crearEmpleado({ nombre: datos.nombre, apellido: datos.apellido, sector: datos.sector || null, fechaAlta: datos.fechaAlta || null, dni: datos.dni || null });
+      const r = await RrhhAPI.crearEmpleado({ nombre: datos.nombre, apellido: datos.apellido, sector: datos.sector || null, fechaAlta: datos.fechaAlta || null, dni: datos.dni || null, fechaNacimiento: datos.fechaNacimiento || null });
       let emp = r.empleado;
       if (!datos.activo && emp) emp = (await RrhhAPI.editarEmpleado(emp.id, { activo: false })).empleado;
       setConfig((c) => ({ ...c, empleados: [...c.empleados, emp] }));

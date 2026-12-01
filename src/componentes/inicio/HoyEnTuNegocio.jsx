@@ -1,29 +1,47 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { http } from '@/servicios/apiBusinesses';
+import { Dialog, IconButton } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import { http, BusinessesAPI } from '@/servicios/apiBusinesses';
+import { BASE } from '@/servicios/apiBase';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasosHeader';
 import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
+import ComprasMiniDetalleModal from '@/componentes/ComprasMiniDetalleModal';
+import ComprasInsumoCelular from '@/componentes/RecetaModal/ComprasInsumoCelular';
 
 // «Hoy en tu negocio» (Inicio, pendiente #168 — Diego 30/11/2026). Avisos que salen de datos reales
-// y dicen de dónde salen. El cálculo vive en el servidor (services/hoyEnTuNegocio.js del back).
-// Esta tanda: cambios de precio de insumos de recetas y cargas para revisar.
+// y dicen de dónde salen; el cálculo vive en el servidor (services/hoyEnTuNegocio.js del back).
+// Compu: formato «noticia» (idea de Martín, adaptada a Lazarillo): titular, dos líneas y una acción,
+// en una fila arriba de los módulos. Celular: lista corta que se puede minimizar.
+// Cada noticia tiene su área (Compras, Ventas, Equipo): se arman por área (#169).
+// Tocar un insumo abre su historial de compras (el mismo modal de Insumos; en el celular, a pantalla completa).
 
 const C = {
-  tinta: '#15213E', white: '#ffffff', cel: '#5BC2EA', celP: '#2492C8',
+  tinta: '#15213E', noche: '#12111F', white: '#ffffff', paper: '#F2F4F7', cel: '#5BC2EA', celP: '#2492C8',
   line2: 'rgba(21,33,62,.16)', txt2: '#5b6577', txt3: '#8a93a3',
   sube: '#c2410c', subeBg: '#fb923c1f', baja: '#1a7f5a', bajaBg: '#34d3991f',
-  rev: '#92400e', revBg: '#fbbf2426', revBorde: '#f59e0b66',
+  rev: '#92400e', revBg: '#fffbeb', revBorde: '#f59e0b66',
+};
+const AREA = {
+  compras: { label: 'Compras', fg: '#1B6F99', bg: '#DCEFF8', icono: '🧾' },
+  ventas: { label: 'Ventas', fg: '#1a7f5a', bg: '#dff5ec', icono: '📈' },
+  equipo: { label: 'Equipo', fg: '#9a4d0b', bg: '#F4EAD2', icono: '🎂' },
 };
 const SORA = "'Sora',sans-serif";
 const NB = ' ';
+const DIAS_HISTORIAL = 63;
 
 const pesos = (n, dec = 0) => `$${NB}${Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
 const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 const UNIDAD = { k: 'el kilo', kg: 'el kilo', l: 'el litro', lt: 'el litro', u: 'la unidad', un: 'la unidad' };
 const porUnidad = (u) => UNIDAD[String(u || '').trim().toLowerCase()] || (u ? `por ${String(u).toLowerCase()}` : '');
 const cant = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+const lindo = (s) => { const t = String(s || '').trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
+const pct = (p) => `${Math.abs(p).toLocaleString('es-AR', { maximumFractionDigits: 0 })}%`;
+const hoyISO = (menosDias = 0) => { const d = new Date(Date.now() - menosDias * 864e5); return d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }); };
+const recetasTxt = (n) => (n === 1 ? '1 receta' : `${n} recetas`);
 
 export function useHoyEnTuNegocio(businessId) {
   return useQuery({
@@ -36,78 +54,176 @@ export function useHoyEnTuNegocio(businessId) {
   });
 }
 
-function Titulo({ children }) {
-  return <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 11, letterSpacing: '.8px', textTransform: 'uppercase', color: C.txt3, margin: '0 2px 6px' }}>{children}</div>;
+// ── Noticias: un solo armado de textos para la compu y el celular ────────────────────────────────
+function noticias(data) {
+  if (!data) return [];
+  const out = [];
+  const grupos = { revisar: [], ventas: [], precio: [], equipo: [] };
+  for (const c of data.cargas || []) {
+    grupos.revisar.push({
+      key: `carga-${c.insumoId}`, area: 'compras', etiqueta: 'Para revisar', tour: 'hoy-revisar', revisar: true,
+      titulo: `Revisá la carga de ${lindo(c.nombre)}`,
+      cuerpo: <>La misma plata (<b style={{ whiteSpace: 'nowrap' }}>{pesos(c.total, 2)}</b>) cargada como {cant(c.cantidades[0])} y como {cant(c.cantidades[1])} el {fecha(c.fechas[0])} y el {fecha(c.fechas[1])}. Así el precio por unidad sale mal{c.recetas > 0 ? `, y con él el costo de ${recetasTxt(c.recetas)}` : ''}.</>,
+      accion: 'Ver sus compras', insumo: { id: c.insumoId, nombre: c.nombre, unidad: '' },
+    });
+  }
+  for (const c of data.cambios || []) {
+    const sube = c.pct > 0;
+    grupos.precio.push({
+      key: `precio-${c.insumoId}`, area: 'compras', etiqueta: sube ? 'Subió' : 'Bajó', tour: 'hoy-cambios',
+      titulo: `${lindo(c.nombre)} ${sube ? 'subió' : 'bajó'} ${pct(c.pct)}`, sube,
+      linea: <span style={{ whiteSpace: 'nowrap' }}>{pesos(c.antes)} → <b>{pesos(c.ahora)}</b> {porUnidad(c.unidad)}</span>,
+      cuerpo: <>Lo usan {recetasTxt(c.recetas)}{c.top?.length ? <>, entre ellas {c.top.map((t) => `${lindo(t.nombre)} (#${t.pos} en ventas)`).join(' y ')}</> : null}.</>,
+      accion: 'Ver sus compras', insumo: { id: c.insumoId, nombre: c.nombre, unidad: c.unidad || '' },
+    });
+  }
+  for (const v of data.ventas || []) {
+    const nada = v.ahora === 0;
+    const sube = v.pct > 0;
+    grupos.ventas.push({
+      key: `ventas-${v.articleId}`, area: 'ventas', etiqueta: `#${v.pos} en ventas`, tour: 'hoy-ventas', foto: v.foto, sube,
+      titulo: nada ? `${lindo(v.nombre)} no se vendió la semana pasada` : `${lindo(v.nombre)} vendió ${pct(v.pct)} ${sube ? 'más' : 'menos'}`,
+      cuerpo: <>{nada ? `La semana anterior fueron ${cant(v.antes)}.` : `${cant(v.ahora)} unidades del ${fecha(v.desde)} al ${fecha(v.hasta)}, contra ${cant(v.antes)} la semana anterior.`}</>,
+    });
+  }
+  for (const e of data.cumples || []) {
+    grupos.equipo.push({
+      key: `cumple-${e.empleadoId}`, area: 'equipo', etiqueta: 'Celebramos', tour: 'hoy-equipo',
+      titulo: `¡Hoy cumple años ${lindo(e.nombre)}!`,
+      cuerpo: <>Sumate al saludo en el turno{e.sector ? ` · ${lindo(e.sector)}` : ''}.</>,
+    });
+  }
+  // Intercaladas por tipo (como en la idea de Martín): la primera fila muestra un poco de cada área.
+  const orden = [grupos.revisar, grupos.ventas, grupos.precio, grupos.equipo];
+  for (let i = 0; orden.some((g) => g.length > i); i += 1) orden.forEach((g) => { if (g[i]) out.push(g[i]); });
+  return out;
 }
 
-function Caja({ children, borde = C.line2, fondo = C.white }) {
-  return <div style={{ background: fondo, border: `1px solid ${borde}`, borderRadius: 14, overflow: 'hidden' }}>{children}</div>;
-}
+// ── Historial de compras de un insumo (compu: el modal de Insumos; celular: pantalla completa) ──
+function ComprasDeInsumo({ insumo, businessId, celular, onClose }) {
+  const rango = React.useMemo(() => ({ from: hoyISO(DIAS_HISTORIAL), to: hoyISO(0) }), []);
+  const [activo, setActivo] = React.useState(insumo);
+  const [r, setR] = React.useState(rango);
+  const [items, setItems] = React.useState([]);
+  const [loading, setLoading] = React.useState(false);
+  const [porMes, setPorMes] = React.useState(null);
+  React.useEffect(() => {
+    if (celular || !activo?.id) return undefined;
+    let vivo = true;
+    setLoading(true);
+    fetch(`${BASE}/purchases?insumo_id=${activo.id}&from=${r.from}&to=${r.to}&limit=500`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}`, 'X-Business-Id': String(businessId) },
+    }).then((x) => x.json()).then((d) => { if (vivo) setItems(Array.isArray(d?.data) ? d.data : []); })
+      .catch(() => { if (vivo) setItems([]); }).finally(() => { if (vivo) setLoading(false); });
+    BusinessesAPI.salesMonthly(businessId, r).then((x) => { if (vivo) setPorMes(x?.porMes || null); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [celular, activo?.id, r.from, r.to, businessId]);
 
-function Fila({ primera, children }) {
-  return <div style={{ padding: '11px 14px', borderTop: primera ? 'none' : `1px solid ${C.line2}`, minHeight: 44, boxSizing: 'border-box' }}>{children}</div>;
-}
-
-function Cambio({ c, primera }) {
-  const sube = c.pct > 0;
+  if (celular) {
+    return (
+      <Dialog open fullScreen onClose={onClose} PaperProps={{ sx: { bgcolor: C.paper } }}>
+        <div style={{ height: 56, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px 0 16px', background: C.white, borderBottom: `1px solid ${C.line2}`, position: 'sticky', top: 0, zIndex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11, color: C.txt3, fontWeight: 700, letterSpacing: '.6px', textTransform: 'uppercase' }}>Compras</div>
+            <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 15, color: C.tinta, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(insumo.nombre)}</div>
+          </div>
+          <IconButton onClick={onClose} aria-label="Cerrar" sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>
+        </div>
+        <div style={{ padding: 16 }}>
+          <ComprasInsumoCelular insumoId={insumo.id} bizId={businessId} rango={rango} unidad={insumo.unidad || ''} costoActual={null} />
+        </div>
+      </Dialog>
+    );
+  }
   return (
-    <Fila primera={primera}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontFamily: SORA, fontWeight: 700, fontSize: 13.5, color: C.tinta, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.nombre}>{c.nombre}</span>
-        <span style={{ fontFamily: SORA, fontWeight: 700, fontSize: 12, color: sube ? C.sube : C.baja, background: sube ? C.subeBg : C.bajaBg, borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>
-          {sube ? '▲' : '▼'}{NB}{sube ? '+' : '−'}{Math.abs(c.pct).toLocaleString('es-AR', { maximumFractionDigits: 0 })}%
-        </span>
-      </div>
-      <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-        <span style={{ whiteSpace: 'nowrap' }}>{pesos(c.antes)} → <b style={{ color: C.tinta }}>{pesos(c.ahora)}</b></span> {porUnidad(c.unidad)}
-      </div>
-      <div style={{ fontSize: 12, color: C.txt3, marginTop: 2 }}>
-        Lo {c.recetas === 1 ? 'usa 1 receta' : `usan ${c.recetas} recetas`}
-        {c.top?.length > 0 && <> · {c.top.map((t) => `${t.nombre} (#${t.pos} en ventas)`).join(', ')}</>}
-      </div>
-    </Fila>
+    <ComprasMiniDetalleModal open onClose={onClose}
+      insumoId={activo.id} insumoNombre={activo.nombre} insumoUnidad={activo.unidad || ''}
+      rango={r} items={items} loading={loading} businessId={businessId} businesses={[]} facturacionPorMes={porMes}
+      onCambiarInsumo={(it) => it?.id && setActivo({ id: Number(it.id), nombre: it.nombre, unidad: it.unidad_med || '' })}
+      onCambiarRango={(nr) => nr?.from && nr?.to && setR(nr)} />
   );
 }
 
-function Carga({ c, primera }) {
+// ── Compu: tarjetas de noticia ──────────────────────────────────────────────────────────────────
+function Noticia({ n, onAccion }) {
+  const a = AREA[n.area];
+  const tono = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
   return (
-    <Fila primera={primera}>
-      <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 13.5, color: C.tinta }}>{c.nombre}</div>
-      <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 3, lineHeight: 1.4 }}>
-        La misma plata (<b style={{ color: C.tinta, whiteSpace: 'nowrap' }}>{pesos(c.total, 2)}</b>) cargada como {cant(c.cantidades[0])} y como {cant(c.cantidades[1])} el {fecha(c.fechas[0])} y el {fecha(c.fechas[1])}. Revisá la unidad en esas facturas: así el precio por unidad sale mal{c.recetas > 0 ? `, y con él el costo de ${c.recetas === 1 ? '1 receta' : `${c.recetas} recetas`}` : ''}.
+    <article data-tour={n.tourAqui ? n.tour : undefined}
+      style={{ background: n.revisar ? C.revBg : C.white, border: `1px solid ${n.revisar ? C.revBorde : C.line2}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      {n.foto
+        ? <img src={n.foto} alt="" style={{ width: '100%', height: 116, objectFit: 'cover', display: 'block' }} />
+        : <div aria-hidden style={{ height: 6, background: n.revisar ? '#f59e0b' : a.fg, opacity: 0.85 }} />}
+      <div style={{ padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+        <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 10.5, letterSpacing: '.8px', textTransform: 'uppercase', color: a.fg }}>
+          {a.label} · <span style={{ color: tono }}>{n.etiqueta}</span>
+        </div>
+        <h3 style={{ fontFamily: SORA, fontWeight: 800, fontSize: 16.5, lineHeight: 1.2, color: C.tinta, margin: 0, letterSpacing: '-0.2px' }}>{n.titulo}</h3>
+        {n.linea && <div style={{ fontSize: 13, color: C.tinta, fontVariantNumeric: 'tabular-nums' }}>{n.linea}</div>}
+        <p style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.45, margin: 0, flex: 1 }}>{n.cuerpo}</p>
+        {n.accion && (
+          <button type="button" onClick={() => onAccion(n)}
+            style={{ alignSelf: 'stretch', marginTop: 6, height: 36, borderRadius: 10, border: 'none', background: C.tinta, color: C.white, fontFamily: SORA, fontWeight: 600, fontSize: 12.5, cursor: 'pointer' }}>
+            {n.accion}
+          </button>
+        )}
       </div>
-    </Fila>
+    </article>
+  );
+}
+
+// ── Celular: lista corta ────────────────────────────────────────────────────────────────────────
+function FilaCelular({ n, primera, onAccion }) {
+  const a = AREA[n.area];
+  const color = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
+  const tocable = !!n.accion;
+  return (
+    <div data-tour={n.tourAqui ? n.tour : undefined} role={tocable ? 'button' : undefined} tabIndex={tocable ? 0 : undefined}
+      onClick={tocable ? () => onAccion(n) : undefined} onKeyDown={tocable ? (e) => { if (e.key === 'Enter') onAccion(n); } : undefined}
+      style={{ display: 'flex', gap: 10, padding: '11px 14px', borderTop: primera ? 'none' : `1px solid ${C.line2}`, minHeight: 44, boxSizing: 'border-box', cursor: tocable ? 'pointer' : 'default', background: n.revisar ? C.revBg : 'transparent' }}>
+      <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, background: color, flexShrink: 0, marginTop: 6 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 13.5, color: C.tinta, lineHeight: 1.3 }}>{n.titulo}</div>
+        {n.linea && <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{n.linea}</div>}
+        <div style={{ fontSize: 12, color: C.txt3, marginTop: 2, lineHeight: 1.4 }}>{n.cuerpo}</div>
+      </div>
+      {tocable && <span aria-hidden style={{ color: C.txt3, fontSize: 18, alignSelf: 'center' }}>›</span>}
+    </div>
   );
 }
 
 // Sin compras o sin recetas: ejemplo atenuado que no se guarda, con el primer paso real.
-function Vacio({ base }) {
-  const ej = [
-    { nombre: 'Tomate', pct: 42, antes: 2716, ahora: 3854, unidad: 'K', recetas: 12, top: [{ nombre: 'Milanesa napolitana', pos: 1 }] },
-    { nombre: 'Limón', pct: 18, antes: 1352, ahora: 1591, unidad: 'K', recetas: 14, top: [] },
-  ];
+function Vacio({ base, celular }) {
+  const ej = noticias({
+    cambios: [
+      { insumoId: -1, nombre: 'Tomate', pct: 42, antes: 2716, ahora: 3854, unidad: 'K', recetas: 12, top: [{ nombre: 'Milanesa napolitana', pos: 1 }] },
+      { insumoId: -2, nombre: 'Limón', pct: 18, antes: 1352, ahora: 1591, unidad: 'K', recetas: 14, top: [] },
+    ],
+  }).map((n) => ({ ...n, accion: celular ? null : n.accion }));
   const paso = base?.recetas > 0
     ? `Ya tenés ${base.recetas} recetas. Cuando entren tus compras, acá vas a ver qué insumo cambió de precio.`
     : 'Cuando cargues tus recetas y entren tus compras, acá vas a ver qué insumo cambió de precio y qué carga conviene revisar.';
   return (
     <>
       <div data-tour="hoy-cambios" style={{ opacity: 0.45, pointerEvents: 'none' }} aria-hidden>
-        <Titulo>Cambios de precio · ejemplo</Titulo>
-        <Caja>{ej.map((c, i) => <Cambio key={c.nombre} c={c} primera={i === 0} />)}</Caja>
+        {celular
+          ? <div style={{ background: C.white, border: `1px solid ${C.line2}`, borderRadius: 14, overflow: 'hidden' }}>{ej.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={() => {}} />)}</div>
+          : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>{ej.map((n) => <Noticia key={n.key} n={n} onAccion={() => {}} />)}</div>}
       </div>
       <div style={{ fontSize: 12.5, color: C.tinta, background: '#5BC2EA14', border: '1px solid #5BC2EA3a', borderRadius: 12, padding: '10px 12px', lineHeight: 1.45 }}>{paso}</div>
     </>
   );
 }
 
-
 // Paso a paso de Anthony (guía «hoy_negocio»): arranca sola mientras el negocio no tiene compras o
 // recetas; si no, se ve desde el chat de Anthony › Guías.
 const PASOS_GUIA = [
-  { k: 'hoy-titulo', t: <><b>Hoy en tu negocio</b> te cuenta lo que cambió en tus compras. Cada aviso sale de tus facturas y de tus recetas, nunca de un promedio de afuera.</> },
-  { k: 'hoy-revisar', t: <>En <b>Para revisar</b> aparecen las cargas raras: la misma plata cargada con cantidades distintas. Corregí la unidad en esa factura y el costo de tus recetas vuelve a estar bien.</> },
-  { k: 'hoy-cambios', t: <>En <b>Cambios de precio</b> ves qué insumo de tus recetas subió o bajó 10% o más, cuántas recetas lo usan y si toca algún plato de tu Top 20 en ventas.</> },
-  { k: 'hoy-fuente', t: <>Abajo siempre dice <b>de dónde sale</b> el número: el precio del medio de tus compras de las últimas 3 semanas contra las 6 anteriores. Así un pico de un día no te asusta.</> },
+  { k: 'hoy-titulo', t: <><b>Hoy en tu negocio</b> te cuenta lo que cambió, por área. Cada noticia sale de tus facturas, tus recetas, tus ventas o tu equipo, nunca de un promedio de afuera.</> },
+  { k: 'hoy-revisar', t: <><b>Para revisar</b> son las cargas raras: la misma plata cargada con cantidades distintas. Corregí la unidad en esa factura y el costo de tus recetas vuelve a estar bien.</> },
+  { k: 'hoy-cambios', t: <>Los <b>cambios de precio</b> son insumos de tus recetas que subieron o bajaron 10% o más. Tocalo y ves todas sus compras.</> },
+  { k: 'hoy-ventas', t: <>En <b>Ventas</b> aparecen los platos de tu Top 20 que vendieron 20% más o menos la semana pasada que la anterior.</> },
+  { k: 'hoy-equipo', t: <>En <b>Equipo</b> te avisa los cumpleaños, si cargaste la fecha de nacimiento en la Nómina.</> },
+  { k: 'hoy-fuente', t: <>Abajo siempre dice <b>de dónde sale</b> cada número. Así un pico de un día no te asusta.</> },
 ];
 function GuiaHoy({ activo, sinDatos, clave }) {
   const pasosHeader = usePasosHeader();
@@ -121,58 +237,97 @@ function GuiaHoy({ activo, sinDatos, clave }) {
     placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
 }
 
+const CLAVE_MIN = 'lz-hoy-minimizado';
+const leerMin = () => { try { return localStorage.getItem(CLAVE_MIN) === '1'; } catch { return false; } };
+
 export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const { data, isLoading, isError } = useHoyEnTuNegocio(businessId);
-  // En el celular se ven 3 cambios y el resto con «Ver más», para no empujar los módulos muy abajo.
   const [todos, setTodos] = React.useState(false);
+  const [min, setMin] = React.useState(leerMin);
+  const [insumo, setInsumo] = React.useState(null);
   if (!businessId || isError) return null;
 
-  const cambios = data?.cambios || [];
-  const cargas = data?.cargas || [];
   const base = data?.base;
   const sinDatos = data && (!base?.compras || !base?.recetas);
-  const regla = data?.regla;
+  const lista = noticias(data);
+  // El primer elemento de cada tipo es el que señala la guía.
+  const vistos = new Set();
+  for (const n of lista) { if (!vistos.has(n.tour)) { vistos.add(n.tour); n.tourAqui = true; } }
+  const onAccion = (n) => { if (n.insumo) setInsumo(n.insumo); };
+  const toggleMin = () => { setMin((m) => { try { localStorage.setItem(CLAVE_MIN, m ? '0' : '1'); } catch { /* sin almacenamiento */ } return !m; }); };
+
+  const LIM = celular ? 3 : 4;
+  const visibles = todos ? lista : lista.slice(0, LIM);
+  const resumen = [
+    data?.cargas?.length ? `${data.cargas.length} para revisar` : null,
+    data?.cambios?.length ? `${data.cambios.length} ${data.cambios.length === 1 ? 'cambio' : 'cambios'} de precio` : null,
+    data?.ventas?.length ? `${data.ventas.length} de ventas` : null,
+    data?.cumples?.length ? `${data.cumples.length === 1 ? '1 cumpleaños' : `${data.cumples.length} cumpleaños`}` : null,
+  ].filter(Boolean).join(' · ');
 
   return (
-    <aside style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: celular ? 16 : 0, minWidth: 0, ...style }} data-guia="hoy-en-tu-negocio">
-      <h2 data-tour="hoy-titulo" style={{ fontFamily: SORA, fontWeight: 800, fontSize: 16, color: C.tinta, margin: 0, letterSpacing: '-0.2px' }}>Hoy en tu negocio</h2>
-      <GuiaHoy activo={!!data} sinDatos={!!sinDatos} clave={`${!!sinDatos}:${cargas.length}:${cambios.length}`} />
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: celular ? 16 : 0, marginBottom: celular ? 0 : 24, minWidth: 0, ...style }} data-guia="hoy-en-tu-negocio">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: celular ? 44 : undefined }}>
+        <h2 data-tour="hoy-titulo" style={{ fontFamily: SORA, fontWeight: 800, fontSize: celular ? 16 : 20, color: C.tinta, margin: 0, letterSpacing: '-0.2px', flex: 1 }}>
+          {celular ? 'Hoy en tu negocio' : 'Las noticias de tu negocio'}
+        </h2>
+        {celular && data && !sinDatos && (
+          <button type="button" onClick={toggleMin} aria-expanded={!min}
+            style={{ height: 44, minWidth: 44, padding: '0 10px', border: 'none', background: 'transparent', color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+            {min ? 'Ver ▾' : 'Minimizar ▴'}
+          </button>
+        )}
+      </div>
+      <GuiaHoy activo={!!data && !(celular && min)} sinDatos={!!sinDatos} clave={`${!!sinDatos}:${lista.length}:${min}`} />
 
-      {isLoading && !data && <Caja><Fila primera><span style={{ fontSize: 12.5, color: C.txt3 }}>Mirando tus compras…</span></Fila></Caja>}
+      {isLoading && !data && <div style={{ fontSize: 12.5, color: C.txt3 }}>Mirando tus compras y tus ventas…</div>}
 
-      {sinDatos && <Vacio base={base} />}
+      {sinDatos && <Vacio base={base} celular={celular} />}
 
-      {data && !sinDatos && cargas.length > 0 && (
-        <div data-tour="hoy-revisar">
-          <Titulo>Para revisar</Titulo>
-          <Caja borde={C.revBorde} fondo="#fffbeb">{cargas.map((c, i) => <Carga key={c.insumoId} c={c} primera={i === 0} />)}</Caja>
+      {data && !sinDatos && celular && min && (
+        <button type="button" onClick={toggleMin}
+          style={{ textAlign: 'left', minHeight: 44, border: `1px solid ${C.line2}`, borderRadius: 12, background: C.white, padding: '10px 14px', fontSize: 13, color: lista.length ? C.tinta : C.txt2, cursor: 'pointer' }}>
+          {lista.length ? resumen : 'Todo en orden.'}
+        </button>
+      )}
+
+      {data && !sinDatos && !(celular && min) && lista.length > 0 && (celular ? (
+        <div style={{ background: C.white, border: `1px solid ${C.line2}`, borderRadius: 14, overflow: 'hidden' }}>
+          {visibles.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={onAccion} />)}
+          {!todos && lista.length > LIM && (
+            <button type="button" onClick={() => setTodos(true)}
+              style={{ width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${C.line2}`, background: C.white, color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+              Ver {lista.length - LIM} más
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12, alignItems: 'stretch' }}>
+            {visibles.map((n) => <Noticia key={n.key} n={n} onAccion={onAccion} />)}
+          </div>
+          {lista.length > LIM && (
+            <button type="button" onClick={() => setTodos((t) => !t)}
+              style={{ alignSelf: 'flex-start', height: 32, border: 'none', background: 'transparent', color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer', padding: 0 }}>
+              {todos ? 'Ver menos' : `Ver todas (${lista.length})`}
+            </button>
+          )}
+        </>
+      ))}
+
+      {data && !sinDatos && !(celular && min) && lista.length === 0 && (
+        <div style={{ background: C.white, border: `1px solid ${C.line2}`, borderRadius: 14, padding: '12px 14px', fontSize: 12.5, color: C.txt2 }}>
+          Todo en orden: ningún insumo de tus recetas cambió {data.regla?.umbralPct ?? 10}% o más en las últimas 3 semanas y tus platos más vendidos venden parecido.
         </div>
       )}
 
-      {data && !sinDatos && cambios.length > 0 && (
-        <div data-tour="hoy-cambios">
-          <Titulo>Cambios de precio</Titulo>
-          <Caja>
-            {(celular && !todos ? cambios.slice(0, 3) : cambios).map((c, i) => <Cambio key={c.insumoId} c={c} primera={i === 0} />)}
-            {celular && !todos && cambios.length > 3 && (
-              <button type="button" onClick={() => setTodos(true)}
-                style={{ width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${C.line2}`, background: C.white, color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
-                Ver {cambios.length - 3} más
-              </button>
-            )}
-          </Caja>
-        </div>
-      )}
-
-      {data && !sinDatos && cambios.length === 0 && cargas.length === 0 && (
-        <Caja><Fila primera><span style={{ fontSize: 12.5, color: C.txt2 }}>Todo en orden: ningún insumo de tus recetas cambió {regla?.umbralPct ?? 10}% o más en las últimas 3 semanas.</span></Fila></Caja>
-      )}
-
-      {data && !sinDatos && regla && (
+      {data && !sinDatos && !(celular && min) && (
         <div data-tour="hoy-fuente" style={{ fontSize: 11.5, color: C.txt3, lineHeight: 1.4, padding: '0 2px' }}>
-          Según tus compras: el precio del medio de las últimas 3 semanas contra el de las 6 anteriores, con impuestos y al menos {regla.minCompras} compras de cada lado.
+          Precios: el del medio de tus compras de las últimas 3 semanas contra las 6 anteriores, con impuestos. Ventas: la última semana cerrada (lunes a domingo) contra la anterior, en tu Top 20.
         </div>
       )}
-    </aside>
+
+      {insumo && <ComprasDeInsumo insumo={insumo} businessId={businessId} celular={celular} onClose={() => setInsumo(null)} />}
+    </section>
   );
 }

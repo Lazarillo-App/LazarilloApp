@@ -2,6 +2,7 @@
 // Compras de un insumo en el celular, solo consulta (Diego 30/11/2026: «si es un insumo tiene que
 // abrir el modal de compras adaptado al celular»). Mismo pedido que la pestaña Compras de la compu
 // (TabComprasInsumo: /purchases del insumo en el período), en tarjetas: lo último arriba.
+// costoActual={null} oculta «Costo que usan las recetas» (lo usa «Hoy en tu negocio», que no lo tiene).
 import { useEffect, useState } from 'react';
 import { Box, Typography, CircularProgress } from '@mui/material';
 import { BASE } from '@/servicios/apiBase';
@@ -36,10 +37,12 @@ export default function ComprasInsumoCelular({ insumoId, bizId, rango, unidad = 
   return (
     <>
       <Box sx={{ bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' }}>
+        {costoActual !== null && (<>
         <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>Costo que usan las recetas</Typography>
         <Typography sx={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, ...NUM }}>{costoActual > 0 ? `${pesos(costoActual)} /${u}` : 'Sin precio'}</Typography>
+        </>)}
         {manualDesde && <Typography sx={{ fontSize: 12, color: '#b45309', mt: 0.25 }}>{`✎ Cargado a mano el ${fecha(manualDesde)} · lo reemplaza la próxima compra`}</Typography>}
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: costoActual !== null ? 1.5 : 0 }}>
           <Box sx={{ bgcolor: '#f8fafc', borderRadius: 2, p: 1 }}>
             <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>Última compra</Typography>
             <Typography sx={{ fontSize: 15, fontWeight: 700, ...NUM }}>{ult ? `${pesos(ult.precio)} /${u}` : '—'}</Typography>
