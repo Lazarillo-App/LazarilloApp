@@ -5,13 +5,15 @@
 // objetivo); abajo los ingredientes en tarjetas, con cuánto pesa cada uno en el costo. Sin campos ni
 // Guardar/Borrar: para editar, la receta se abre en la compu. Los números llegan calculados del modal
 // (index.jsx), con la misma lógica que la vista de escritorio (calcCosto).
-import { Box, Typography, IconButton, CircularProgress } from '@mui/material';
+import { useState } from 'react';
+import { Box, Typography, IconButton, CircularProgress, TextField } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { PRIMARY, ON_PRIMARY } from './helpers';
 
-const pesos = (v, d = 2) => `$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+// Negativos con menos adelante: «−$ 435» (regla Importes).
+const pesos = (v, d = 2) => `${Number(v) < 0 ? '−' : ''}$ ${Math.abs(Number(v || 0)).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 const pct = (v) => `${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const cant = (v) => Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 3 });
 const NUM = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
@@ -30,10 +32,12 @@ export default function RecetaConsultaCelular({
   items = [], costoTotal = 0, costoPorcion = 0,
   precioActual = 0, pctCostoActual = null, pctObjetivo = 0, precioObjetivo = 0,
   promo = false, ventaSinPromo = 0, comensales = 1,
+  // Lo único que se edita en el celular (Diego 30/11/2026): para cuántos comensales es el plato.
+  onComensales = null,
   // Elaborado (Diego 30/11/2026): { costoLote, porUnidad, rinde, unidad } — sin precio de venta.
   elaborado = null,
   // Cuerpo propio (ej. las compras de un insumo): reemplaza el resumen y los ingredientes.
-  cuerpo = null, pie = 'Solo consulta. Para editar la receta, abrila en la compu.',
+  cuerpo = null, pie = 'Desde el celu cambiás comensales y cantidades; el resto, en la compu.',
   canNavigate = { prev: false, next: false }, onNavigate, onClose,
   conFicha = false, onFicha,
 }) {
@@ -43,6 +47,14 @@ export default function RecetaConsultaCelular({
   const pasado = pctCostoActual != null && pctObjetivo > 0 && pctCostoActual > pctObjetivo + 0.05;
   const diferencia = precioObjetivo > 0 && precioActual > 0 ? precioObjetivo - precioActual : 0;
   const lista = items.filter((it) => it.nombre || it.costo > 0);
+  // Cantidad de un ingrediente: lo único de la receta que se corrige desde el celular (Diego 30/11/2026).
+  const [editando, setEditando] = useState(null);   // { key, val }
+  const guardarCantidad = (it) => {
+    const raw = String(editando?.val ?? '').trim();
+    const n = Number(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw);
+    if (n > 0) it.onCantidad?.(n);
+    setEditando(null);
+  };
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: '#f4f6f8' }}>
@@ -97,7 +109,7 @@ export default function RecetaConsultaCelular({
           <Box sx={{ bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 1 }}>
               <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>{`Precio actual · para ${nCom} comensal${nCom > 1 ? 'es' : ''}`}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>{onComensales ? 'Precio actual' : `Precio actual · para ${nCom} comensal${nCom > 1 ? 'es' : ''}`}</Typography>
                 <Typography sx={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, ...NUM }}>{precioActual > 0 ? pesos(precioActual) : 'Sin precio'}</Typography>
               </Box>
               {promo && ventaSinPromo > 0 && (
@@ -107,6 +119,23 @@ export default function RecetaConsultaCelular({
                 </Box>
               )}
             </Box>
+            {onComensales && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.25 }}>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 600, flex: 1 }}>Para cuántos comensales</Typography>
+                {[['−', -1], [null, 0], ['+', 1]].map(([t, d]) => d === 0 ? (
+                  <Typography key="n" sx={{ minWidth: 28, textAlign: 'center', fontSize: 18, fontWeight: 700, ...NUM }}>{nCom}</Typography>
+                ) : (
+                  <Box key={t} component="button" type="button" aria-label={d < 0 ? 'Menos comensales' : 'Más comensales'}
+                    disabled={(d < 0 && nCom <= 1) || (d > 0 && nCom >= 10)}
+                    onClick={() => onComensales(Math.min(10, Math.max(1, nCom + d)))}
+                    sx={{ width: 44, height: 44, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: '#fff',
+                      font: 'inherit', fontSize: 22, fontWeight: 700, color: 'text.primary', cursor: 'pointer',
+                      '&:disabled': { opacity: 0.35, cursor: 'default' } }}>
+                    {t}
+                  </Box>
+                ))}
+              </Box>
+            )}
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, mt: 1.5 }}>
               <Kpi titulo="Costo" valor={pesos(costoPorcion)} />
               <Kpi titulo="% costo" valor={pctCostoActual != null ? pct(pctCostoActual) : '—'} color={pasado ? '#dc2626' : pctCostoActual != null ? '#15803d' : undefined} />
@@ -137,7 +166,14 @@ export default function RecetaConsultaCelular({
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{it.nombre || 'Sin nombre'}</Typography>
                     <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.25 }}>
-                      {`${cant(it.cantidad)} ${it.unidad || ''} · ${share > 0 && share < 1 ? '< 1' : Math.round(share)} %`}
+                      {it.onCantidad ? (
+                        <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); setEditando({ key: it.key ?? i, val: String(it.cantidad ?? '').replace('.', ',') }); }}
+                          sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: '#f8fafc', font: 'inherit', fontSize: 12.5,
+                            fontWeight: 700, color: 'text.primary', px: 0.75, py: '1px', mr: 0.5, cursor: 'pointer' }}>
+                          {`${cant(it.cantidad)} ${it.unidad || ''} ✎`}
+                        </Box>
+                      ) : `${cant(it.cantidad)} ${it.unidad || ''}`}
+                      {` · ${share > 0 && share < 1 ? '< 1' : Math.round(share)} %`}
                       {it.destino && <Box component="span" sx={{ color: '#2492C8', fontWeight: 600 }}>{it.destino === 'receta' ? ' · ver receta ›' : ' · ver compras ›'}</Box>}
                     </Typography>
                   </Box>
@@ -148,6 +184,24 @@ export default function RecetaConsultaCelular({
                     )}
                   </Box>
                 </Box>
+                {editando && editando.key === (it.key ?? i) && (
+                  <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 1 }}>
+                    <TextField autoFocus size="small" value={editando.val} label="Cantidad"
+                      onChange={(e) => setEditando({ ...editando, val: e.target.value.replace(/[^0-9.,]/g, '') })}
+                      onKeyDown={(e) => { if (e.key === 'Enter') guardarCantidad(it); if (e.key === 'Escape') setEditando(null); }}
+                      inputProps={{ inputMode: 'decimal', style: { textAlign: 'right' } }}
+                      InputProps={{ endAdornment: <Typography sx={{ fontSize: 13, color: 'text.secondary', ml: 0.5 }}>{it.unidad || ''}</Typography> }}
+                      sx={{ flex: 1, '& .MuiOutlinedInput-root': { height: 44 } }} />
+                    <Box component="button" type="button" onClick={() => setEditando(null)}
+                      sx={{ height: 44, px: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: '#fff', font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+                      Cancelar
+                    </Box>
+                    <Box component="button" type="button" onClick={() => guardarCantidad(it)}
+                      sx={{ height: 44, px: 1.75, border: 0, borderRadius: 2, bgcolor: PRIMARY, color: ON_PRIMARY, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                      Guardar
+                    </Box>
+                  </Box>
+                )}
                 <Box sx={{ height: 5, bgcolor: '#eef2f6', borderRadius: 1, mt: 1.1, overflow: 'hidden' }}>
                   <Box sx={{ height: '100%', width: `${Math.min(100, Math.max(0, share))}%`, bgcolor: '#5BC2EA' }} />
                 </Box>
