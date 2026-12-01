@@ -71,11 +71,14 @@ function Adjuntar({ businessId, valor, onCambio, pdf = false, onError }) {
 
 /** Tarjeta de una orden (agenda y equipo). */
 export function TarjetaOrden({ o, onAbrir, hoy }) {
+  // Atrasada = pendiente con la fecha pasada (todavía en su ciclo). Vencida = no se hizo y pasó el ciclo
+  // (la marca el sistema sola, como el «Vencimiento automático» de Tareas Operativas).
   const vencida = o.estado === 'pendiente' && o.fecha < hoy;
-  const color = o.estado === 'hecha' ? T.ok : o.tipo === 'correctivo' ? T.bad : vencida ? T.warn : T.accent;
+  const vencidaSola = o.estado === 'vencida';
+  const color = o.estado === 'hecha' ? T.ok : vencidaSola ? T.text3 : o.tipo === 'correctivo' ? T.bad : vencida ? T.warn : T.accent;
   return (
     <div onClick={() => onAbrir(o)} style={{ background: '#fff', border: `1px solid ${T.border}`, borderLeft: `4px solid ${color}`, borderRadius: 10,
-      padding: '9px 11px', cursor: 'pointer', fontFamily: FB, boxShadow: T.sombraSuave, opacity: o.estado === 'cancelada' ? 0.5 : 1 }}>
+      padding: '9px 11px', cursor: 'pointer', fontFamily: FB, boxShadow: T.sombraSuave, opacity: o.estado === 'cancelada' || vencidaSola ? 0.6 : 1 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
         <span style={{ fontSize: 16 }}>{RUBRO[o.rubro]?.emoji || '🔧'}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -88,7 +91,10 @@ export function TarjetaOrden({ o, onAbrir, hoy }) {
       <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5 }}>
         <Pastilla color={o.tipo === 'correctivo' ? T.bad : T.accentTxt} fondo={o.tipo === 'correctivo' ? '#FBE9E9' : '#E3F4FB'}>{o.tipo === 'correctivo' ? 'Falla' : o.frecuencia || 'Preventivo'}</Pastilla>
         <span style={{ color: vencida ? T.warn : T.text3, fontWeight: vencida ? 700 : 400 }}>
-          {o.estado === 'hecha' ? `Hecha ${fechaHora(o.hecha_at)}${o.hizo ? ` · ${o.hizo}` : ''}` : `${vencida ? 'Vencida · ' : ''}${diaLargo(o.fecha)}`}
+          {o.estado === 'hecha' ? `Hecha ${fechaHora(o.hecha_at)}${o.hizo ? ` · ${o.hizo}` : ''}`
+            : vencidaSola ? `Vencida, no se hizo · ${diaLargo(o.fecha)}`
+            : o.estado === 'cancelada' ? `Cancelada · ${diaLargo(o.fecha)}`
+            : `${vencida ? 'Atrasada · ' : ''}${diaLargo(o.fecha)}`}
         </span>
         <span style={{ flex: 1 }} />
         <span style={{ color: T.text2 }}>{o.estado === 'pendiente' ? (o.responsable || 'Sin asignar') : ''}</span>
@@ -125,7 +131,7 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <Pastilla color={o.tipo === 'correctivo' ? T.bad : T.accentTxt} fondo={o.tipo === 'correctivo' ? '#FBE9E9' : '#E3F4FB'}>{o.tipo === 'correctivo' ? 'Falla' : `Preventivo${o.frecuencia ? ` · ${o.frecuencia}` : ''}`}</Pastilla>
           {o.urgente && <Pastilla color="#fff" fondo={T.bad}>Urgente</Pastilla>}
-          <Pastilla>{o.estado === 'hecha' ? 'Hecha' : o.estado === 'cancelada' ? 'Cancelada' : diaLargo(o.fecha)}</Pastilla>
+          <Pastilla>{o.estado === 'hecha' ? 'Hecha' : o.estado === 'cancelada' ? 'Cancelada' : o.estado === 'vencida' ? `Vencida, no se hizo · ${diaLargo(o.fecha)}` : diaLargo(o.fecha)}</Pastilla>
           <Pastilla>{o.responsable || 'Sin asignar'}</Pastilla>
         </div>
         {o.descripcion && <Texto style={{ whiteSpace: 'pre-wrap' }}>{o.descripcion}</Texto>}
@@ -216,6 +222,7 @@ export function FallaModal({ businessId, abierto, onCerrar, onListo, equipos, eq
 }
 
 // Unidades de la frecuencia: también años (Tareas Operativas de Diego, 01/12/2026).
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const UNIDADES = [{ value: 'dias', label: 'días' }, { value: 'semanas', label: 'semanas' }, { value: 'meses', label: 'meses' }, { value: 'anios', label: 'años' }];
 // Fecha + N días/semanas/meses/años (para la primera alerta a partir del último service).
 const sumarIntervalo = (iso, n, unidad) => {
@@ -234,6 +241,7 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
     // Responsable: 'u:<persona>' o 'p:<puesto>' (subrol de Staff, ej. «Mantenimiento general»).
     resp: plan?.responsable_puesto_id ? `p:${plan.responsable_puesto_id}` : plan?.responsable_user_id ? `u:${plan.responsable_user_id}` : '',
     nota_obligatoria: !!plan?.nota_obligatoria, proxima: plan?.proxima || isoHoy(), activo: plan?.activo !== false,
+    semana_mes: plan?.semana_mes ? String(plan.semana_mes) : '', mes_anio: plan?.mes_anio ? String(plan.mes_anio) : '',
   }));
   const set = (k) => (x) => setV((o) => ({ ...o, [k]: x }));
   const toggleDia = (d) => setV((o) => ({ ...o, dias_semana: o.dias_semana.includes(d) ? o.dias_semana.filter((x) => x !== d) : [...o.dias_semana, d] }));
@@ -246,6 +254,20 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
         <Campo label=" " style={{ width: 130 }}><Selector value={v.unidad} onChange={set('unidad')} opciones={UNIDADES} /></Campo>
         <Campo label={plan ? 'Próxima vez' : 'Primera vez'} style={{ width: 160 }}><CampoFecha sx={sxFecha} value={v.proxima} onChange={set('proxima')} /></Campo>
       </div>
+      {(v.unidad === 'meses' || v.unidad === 'anios') && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <Campo label="Semana del mes" style={{ width: 170 }} ayuda="Ej.: la 4.ª semana de cada mes.">
+            <Selector value={v.semana_mes} onChange={set('semana_mes')} vacio="El mismo día"
+              opciones={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n}.ª semana` }))} />
+          </Campo>
+          {v.unidad === 'anios' && (
+            <Campo label="Mes del año" style={{ width: 170 }}>
+              <Selector value={v.mes_anio} onChange={set('mes_anio')} vacio="El mismo mes"
+                opciones={MESES.map((m, i) => ({ value: String(i + 1), label: m }))} />
+            </Campo>
+          )}
+        </div>
+      )}
       <Campo label="Días en que se puede hacer" ayuda={v.dias_semana.length ? 'Si la fecha cae otro día, pasa al siguiente permitido.' : 'Cualquier día.'}>
         <div style={{ display: 'flex', gap: 4 }}>{DIAS.map(([d, l]) => <Boton key={d} chico activo={v.dias_semana.includes(d)} onClick={() => toggleDia(d)} style={{ minWidth: 34 }}>{l}</Boton>)}</div>
       </Campo>
@@ -267,7 +289,8 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
         <Boton onClick={onCancelar}>Cancelar</Boton>
         <Boton primario deshabilitado={!v.nombre.trim()} onClick={() => onGuardar({ ...v, id: plan?.id, cada_n: Number(v.cada_n) || 1,
           responsable_user_id: v.resp.startsWith('u:') ? Number(v.resp.slice(2)) : null,
-          responsable_puesto_id: v.resp.startsWith('p:') ? Number(v.resp.slice(2)) : null })}>Guardar</Boton>
+          responsable_puesto_id: v.resp.startsWith('p:') ? Number(v.resp.slice(2)) : null,
+          semana_mes: Number(v.semana_mes) || null, mes_anio: Number(v.mes_anio) || null })}>Guardar</Boton>
       </div>
     </div>
   );

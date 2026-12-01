@@ -20,6 +20,8 @@ export const MantenimientoAPI = {
     : http(`${base(bid)}/equipos/${equipoId}/planes`, { method: 'POST', body: p })),
   borrarPlan: (bid, equipoId, planId) => http(`${base(bid)}/equipos/${equipoId}/planes/${planId}`, { method: 'DELETE' }),
   ordenes: (bid) => http(`${base(bid)}/ordenes`, sin),
+  // Calendario semanal (Tareas Operativas): todas las órdenes de esos días, en cualquier estado.
+  ordenesSemana: (bid, desde, hasta) => http(`${base(bid)}/ordenes?vista=semana&desde=${desde}&hasta=${hasta}`, sin),
   crearOrden: (bid, body) => http(`${base(bid)}/ordenes`, { method: 'POST', body }),
   reportarFalla: (bid, body) => http(`${base(bid)}/fallas`, { method: 'POST', body }),
   accion: (bid, id, accion, body = {}) => http(`${base(bid)}/ordenes/${id}/${accion}`, { method: 'POST', body }),

@@ -16,6 +16,7 @@ import { Boton, Pastilla, Vacio, Texto, Campo, Entrada, Selector } from '@/compo
 import { diaLargo, isoHoy, textoError } from '@/componentes/produccion/util';
 import { RUBRO, ESTADO_EQUIPO, TIPOS_POR_RUBRO } from '@/componentes/mantenimiento/datos';
 import { TarjetaOrden, OrdenModal, FallaModal, EquipoModal, NuevaOrdenModal } from '@/componentes/mantenimiento/Modales';
+import CalendarioSemana from '@/componentes/mantenimiento/CalendarioSemana';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { usePasosPresentes } from '@/componentes/asistente/pasosHeader';
 import { useRecorrido } from '@/hooks/useRecorrido';
@@ -55,6 +56,7 @@ export default function Mantenimiento() {
   const [cargado, setCargado] = useState(false);
   const [errorCtx, setErrorCtx] = useState('');
   const [vista, setVista] = useState('agenda');
+  const [modoAgenda, setModoAgenda] = useState('lista'); // lista | semana (calendario Dom–Sáb, como Tareas Operativas)
   // Aviso corto abajo (guardado, área creada…), se va solo.
   const [aviso, setAviso] = useState('');
   const mostrarAviso = useCallback((t) => { setAviso(t); setTimeout(() => setAviso((x) => (x === t ? '' : x)), 3200); }, []);
@@ -100,6 +102,7 @@ export default function Mantenimiento() {
     return {
       fallas: pend.filter((o) => o.tipo === 'correctivo'),
       vencidas: pend.filter((o) => o.tipo !== 'correctivo' && o.fecha < hoy),
+      vencidasSolas: ordenes.filter((o) => o.estado === 'vencida'),
       hoy: pend.filter((o) => o.tipo !== 'correctivo' && o.fecha === hoy),
       proximas: pend.filter((o) => o.tipo !== 'correctivo' && o.fecha > hoy),
       hechas: ordenes.filter((o) => o.estado === 'hecha'),
@@ -175,15 +178,24 @@ export default function Mantenimiento() {
         {vista === 'agenda' && (
           !equipos.length ? (
             <MantenimientoEjemplo vista="agenda" cel={cel} planifica={ctx.planifica} hoy={hoy} onNuevoEquipo={() => setEquipo({ nuevo: true })} />
-          ) : !ordenes.length ? <Vacio emoji="✅" titulo="Nada pendiente">No hay mantenimientos para las próximas dos semanas.</Vacio> : (
+          ) : (<>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+              <Boton chico activo={modoAgenda === 'lista'} onClick={() => setModoAgenda('lista')}>Lista</Boton>
+              <Boton chico activo={modoAgenda === 'semana'} onClick={() => setModoAgenda('semana')}>📅 Semana</Boton>
+            </div>
+            {modoAgenda === 'semana' ? (
+              <CalendarioSemana businessId={bid} hoy={hoy} cel={cel} onAbrir={setOrden} recarga={ordenes} />
+            ) : !ordenes.length ? <Vacio emoji="✅" titulo="Nada pendiente">No hay mantenimientos para las próximas dos semanas.</Vacio> : (
             <>
               <Seccion titulo="🔴 Fallas abiertas" color={T.bad} cuenta={grupos.fallas.length}>{lista(grupos.fallas)}</Seccion>
-              <Seccion titulo="Vencidas" color={T.warn} cuenta={grupos.vencidas.length}>{lista(grupos.vencidas)}</Seccion>
+              <Seccion titulo="Atrasadas" color={T.warn} cuenta={grupos.vencidas.length}>{lista(grupos.vencidas)}</Seccion>
               <Seccion titulo="Hoy" cuenta={grupos.hoy.length}>{lista(grupos.hoy)}</Seccion>
               <Seccion titulo="Próximos días" cuenta={grupos.proximas.length}>{lista(grupos.proximas)}</Seccion>
               <Seccion titulo="Hechas (últimos 14 días)" color={T.ok} cuenta={grupos.hechas.length}>{lista(grupos.hechas)}</Seccion>
+              <Seccion titulo="Vencidas, no se hicieron (últimos 14 días)" color={T.text3} cuenta={grupos.vencidasSolas.length}>{lista(grupos.vencidasSolas)}</Seccion>
             </>
-          )
+            )}
+          </>)
         )}
 
         {vista === 'equipos' && (
@@ -255,6 +267,10 @@ export default function Mantenimiento() {
                           <span>{e.planes ? `${e.planes} mantenimiento${e.planes > 1 ? 's' : ''}` : 'Sin mantenimientos'}</span>
                           {e.proxima && <span>· próximo {diaLargo(e.proxima)}</span>}
                         </div>
+                        {e.ultima_limpieza && (() => {
+                          const dias = Math.max(0, Math.floor((Date.now() - new Date(e.ultima_limpieza).getTime()) / 86400000));
+                          return <div style={{ marginTop: 4, fontSize: 12, color: dias > 30 ? T.warn : T.text3 }}>🧽 Última limpieza: {dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`}</div>;
+                        })()}
                         {e.estado !== 'baja' && (
                           <div style={{ marginTop: 8 }} onClick={(x) => x.stopPropagation()}>
                             <RegistroRapido businessId={bid} equipo={e} onListo={cargarTodo} onFalla={() => setFalla({ equipoId: e.id })} />
