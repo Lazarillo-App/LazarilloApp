@@ -30,7 +30,7 @@ const AREA = {
   equipo: { label: 'Equipo', fg: '#9a4d0b', bg: '#F4EAD2', icono: '🎂' },
 };
 const SORA = "'Sora',sans-serif";
-const NB = ' ';
+const NB = ' ';
 const DIAS_HISTORIAL = 63;
 
 const pesos = (n, dec = 0) => `$${NB}${Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
