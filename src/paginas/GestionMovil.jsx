@@ -6,9 +6,12 @@ import { useBusiness } from '@/context/BusinessContext';
 import { PanelGestionContext } from '@/gestion/panelContext';
 import { ScopeGestion } from '@/gestion/compat';
 import { AppMovil } from '@/componentes/gestion/movil/app-movil';
+import { elegirVersionCelular } from '@/gestion/vistaCelular';
 
 export default function GestionMovil() {
   const { activeBusinessId } = useBusiness() || {};
+  // Entrar a la versión celular deja de lado el «Panel completo» elegido antes.
+  React.useEffect(() => { elegirVersionCelular(); }, []);
   return (
     <PanelGestionContext.Provider value={{ businessId: activeBusinessId }}>
       <Toaster position="top-center" />
