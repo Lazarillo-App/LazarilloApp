@@ -14,6 +14,7 @@ import { ProduccionAPI, setSucursalOperacion } from '@/servicios/apiProduccion';
 import { showAlert } from '@/servicios/appAlert';
 import GrillaSemana, { TarjetaTarea } from '@/componentes/produccion/GrillaSemana';
 import ProgramarModal from '@/componentes/produccion/ProgramarModal';
+import CalculadoraModal from '@/componentes/produccion/CalculadoraModal';
 import TareaDetalle from '@/componentes/produccion/TareaDetalle';
 import { TurnosModal, Estimados, Cambios, PanelGeneral, EquipoAreas } from '@/componentes/produccion/Paneles';
 import { MiseEnPlace, Registros, Consumos } from '@/componentes/produccion/Registros';
@@ -59,6 +60,7 @@ export default function Produccion() {
   const [vista, setVista] = useState(null);
   const [programar, setProgramar] = useState(null);
   const [turnosOpen, setTurnosOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const [abierta, setAbierta] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [cargado, setCargado] = useState(false);
@@ -224,6 +226,7 @@ export default function Produccion() {
           </div>
         )}
         <div style={{ flex: 1 }} />
+        <Boton onClick={() => setCalcOpen(true)} title="Escalar una receta por lo que querés obtener o por un ingrediente que tenés">🧮 Calculadora</Boton>
         {ctx.planifica && ['turno', 'persona', 'plaza'].includes(vista) && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <Boton onClick={repetir} title="Copia la semana anterior y después ajustás">⟳ Repetir semana anterior</Boton>
@@ -283,6 +286,7 @@ export default function Produccion() {
 
       <ProgramarModal abierto={!!programar} inicial={programar} onCerrar={() => setProgramar(null)} onGuardar={crear}
         ctx={ctx} elaborados={elaborados} dias={dias} cel={cel} sugerencias={sugerencias} />
+      <CalculadoraModal abierto={calcOpen} onCerrar={() => setCalcOpen(false)} businessId={bid} cel={cel} />
       <TurnosModal abierto={turnosOpen} onCerrar={() => setTurnosOpen(false)} businessId={bid} turnos={ctx.turnos} onCambio={() => { cargarCtx(); cargarTareas(); }} cel={cel} />
       <TareaDetalle businessId={bid} tareaId={abierta} abierto={!!abierta} onCerrar={() => setAbierta(null)} onCambio={refrescar} ctx={ctx} cel={cel} />
     </div>

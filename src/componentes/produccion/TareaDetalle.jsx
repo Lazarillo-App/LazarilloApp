@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { T, FT, FB } from '@/componentes/ui/temaDiego';
 import { ProduccionAPI } from '@/servicios/apiProduccion';
 import { Modal, Boton, Campo, Entrada, Selector, Pastilla, Texto } from './ui';
+import CampoFecha from '../CampoFecha';
 import BuscarInsumo from './BuscarInsumo';
 import EtiquetasModal from './EtiquetasModal';
 import { ESTADOS, fmtTandas, textoTandas, fmtCant, fmtMin, fmtReloj, diaLargo, unidadCorta, textoError, sumarDias, lunesDe } from './util';
@@ -220,6 +221,7 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
   const [rinde, setRinde] = useState('');
   const [nota, setNota] = useState('');
   const [editando, setEditando] = useState(false);
+  const [corrigiendo, setCorrigiendo] = useState(false);
   const [etiquetas, setEtiquetas] = useState(false);
   const [ajustar, setAjustar] = useState(null);
 
@@ -348,14 +350,18 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
               </details>
             )}
 
-            {/* Planificación (jefe / dueño / admin) */}
-            {puede.planificar && (
+            {/* Planificación (jefe / dueño / admin) y corrección (también quien la hizo, como en Tareas Operativas) */}
+            {(puede.planificar || puede.corregir) && (
               <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
-                {!editando ? (
+                {corrigiendo ? (
+                  <CorregirHecha t={t} ctx={ctx} onCancelar={() => setCorrigiendo(false)}
+                    onGuardar={async (body) => { const err = await hacer(() => ProduccionAPI.editar(businessId, t.id, body)); if (!err) setCorrigiendo(false); }} />
+                ) : !editando ? (
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {t.estado !== 'hecha' && t.estado !== 'cancelada' && <Boton chico onClick={() => setEditando(true)}>✎ Editar</Boton>}
-                    {(t.estado === 'hecha' || t.estado === 'cancelada') && <Boton chico onClick={() => hacer(() => ProduccionAPI.accion(businessId, t.id, 'reabrir'))}>Reabrir</Boton>}
-                    {t.estado !== 'hecha' && t.estado !== 'cancelada' && <Boton chico peligro onClick={() => {
+                    {puede.planificar && t.estado !== 'hecha' && t.estado !== 'cancelada' && <Boton chico onClick={() => setEditando(true)}>✎ Editar</Boton>}
+                    {(t.estado === 'hecha' || !puede.planificar) && <Boton chico onClick={() => setCorrigiendo(true)}>✎ Corregir fecha o quién la hizo</Boton>}
+                    {puede.planificar && (t.estado === 'hecha' || t.estado === 'cancelada') && <Boton chico onClick={() => hacer(() => ProduccionAPI.accion(businessId, t.id, 'reabrir'))}>Reabrir</Boton>}
+                    {puede.planificar && t.estado !== 'hecha' && t.estado !== 'cancelada' && <Boton chico peligro onClick={() => {
                       const m = window.prompt('¿Por qué se cancela? (opcional)'); if (m === null) return;
                       hacer(() => ProduccionAPI.accion(businessId, t.id, 'cancelar', { motivo: m }));
                     }}>Cancelar tarea</Boton>}
@@ -412,6 +418,22 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
           ? ProduccionAPI.insumo(businessId, t.id, cambio.id, { cambio: body })
           : ProduccionAPI.agregarInsumo(businessId, t.id, body)))} />
     </>
+  );
+}
+
+/** Corregir una producción ya cargada: fecha y quién la hizo (jefe/dueño/admin o quien la hizo). */
+function CorregirHecha({ t, ctx, onGuardar, onCancelar }) {
+  const [fecha, setFecha] = useState(t.fecha);
+  const [resp, setResp] = useState(t.responsable_user_id ? String(t.responsable_user_id) : '');
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <Campo label="Fecha"><CampoFecha size="small" value={fecha} onChange={setFecha} sx={{ minWidth: 150, '& .MuiInputBase-root': { bgcolor: '#fff', borderRadius: '10px' } }} /></Campo>
+      <Campo label="La hizo" style={{ minWidth: 200, flex: 1 }}>
+        <Selector value={resp} onChange={setResp} vacio="Sin asignar" opciones={(ctx?.equipo || []).map((u) => ({ value: String(u.id), label: u.nombre }))} />
+      </Campo>
+      <Boton chico onClick={onCancelar}>Cancelar</Boton>
+      <Boton chico primario deshabilitado={!fecha} onClick={() => onGuardar({ fecha, responsable_user_id: Number(resp) || null })}>Guardar</Boton>
+    </div>
   );
 }
 

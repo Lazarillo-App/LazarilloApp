@@ -21,6 +21,8 @@ export const ProduccionAPI = {
   buscarInsumos: (bid, q) => http(`${base(bid)}/insumos?q=${encodeURIComponent(q)}`, sin),
   asignarAreas: (bid, userId, sectorIds) => http(`${base(bid)}/equipo/${userId}/areas`, { method: 'PUT', body: { sector_ids: sectorIds } }),
   elaborados: (bid) => http(`${base(bid)}/elaborados`, sin),
+  // Calculadora de receta (Tareas Operativas, 01/12/2026): ingredientes con su merma.
+  recetaCalculadora: (bid, insumoId) => http(`${base(bid)}/receta/${insumoId}`, sin),
   guardarElaborado: (bid, insumoId, body) => http(`${base(bid)}/elaborados/${insumoId}`, { method: 'PUT', body }),
   tareas: (bid, desde, hasta) => http(`${base(bid)}/tareas?desde=${desde}&hasta=${hasta}`, sin),
   crear: (bid, tareas) => http(`${base(bid)}/tareas`, { method: 'POST', body: { tareas } }),
