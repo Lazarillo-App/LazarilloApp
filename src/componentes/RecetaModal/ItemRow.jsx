@@ -564,7 +564,13 @@ export default function ItemRow({
 
         {/* ── Selector insumo ── */}
         <Box ref={setSelectorEl} sx={{ position: 'relative', minWidth: 0 }}>
+          {/* Toda la caja abre el insumo (o la receta del artículo), no solo el nombre (usuaria 01/12/2026).
+              El precio (costo manual) y su ventana frenan el click y siguen haciendo lo suyo. */}
           <Box
+            onClick={(item.supplyId || item.articleRefId) ? () => onOpenRecetaElaborado?.(item) : undefined}
+            title={(item.supplyId || item.articleRefId)
+              ? ((item.esArticulo || item.articleRefId) ? 'Ver receta del artículo' : 'Abrir insumo (merma, receta, compras, equivalencias)')
+              : undefined}
             sx={{
               border: '1px solid',
               borderColor: isDuplicate ? 'error.main' : (item.supplyId || item.articleRefId) ? 'success.light' : 'warning.main',
@@ -580,25 +586,11 @@ export default function ItemRow({
                   ? <WarningAmberIcon sx={{ fontSize: 13, color: '#ef4444', flexShrink: 0 }} />
                   : <CheckCircleIcon sx={{ fontSize: 13, color: 'success.main', flexShrink: 0 }} />
                 }
-                {/* Nombre clickeable → ver compras */}
+                {/* Nombre (la caja entera abre el insumo) */}
                 <Typography
                   variant="caption"
                   noWrap
                   sx={{ fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', minWidth: 0 }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    // Item-artículo (promo): abrir la receta del artículo componente
-                    if (item.esArticulo || item.articleRefId) {
-                      onOpenRecetaElaborado?.(item);
-                      return;
-                    }
-                    if (!item.supplyId) return;
-                    // Buscar el insumo para saber si tiene compras y/o receta
-                    // Siempre abrir el modal completo del insumo (4 pestañas).
-                    // El popup rápido de compras queda en el ícono de la derecha.
-                    onOpenRecetaElaborado?.(item);
-                  }}
-                  title={(item.esArticulo || item.articleRefId) ? "Ver receta del artículo" : "Abrir insumo (merma, receta, compras, equivalencias)"}
                 >
                   {item.supplyNombre || `#${item.articleRefId || item.supplyId}`}
                 </Typography>
