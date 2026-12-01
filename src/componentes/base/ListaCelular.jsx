@@ -62,9 +62,10 @@ export default function ListaCelular({ modos = [], modo, onModo, columnas = {}, 
               }}>{f.nombre}</div>
               {f.sub && <div style={{ fontSize: 11, color: C.txt3, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.sub}</div>}
             </div>
-            <div style={{ textAlign: 'right', fontSize: 13, color: C.txt, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{f.medio}</div>
+            {/* Sin valor («—»): gris y fino, para que no parezca un dato (Diego 30/11/2026). */}
+            <div style={{ textAlign: 'right', fontSize: 13, color: f.medio === '—' ? C.txt3 : C.txt, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{f.medio}</div>
             <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: f.pctColor || C.txt, fontVariantNumeric: 'tabular-nums' }}>{f.pct}</div>
+              <div style={{ fontSize: f.pct === '—' ? 13 : 14, fontWeight: f.pct === '—' ? 400 : 800, color: f.pct === '—' ? C.txt3 : (f.pctColor || C.txt), fontVariantNumeric: 'tabular-nums' }}>{f.pct}</div>
               {f.pctSub && <div style={{ fontSize: 10, fontWeight: 600, color: C.txt3 }}>{f.pctSub}</div>}
             </div>
           </div>
