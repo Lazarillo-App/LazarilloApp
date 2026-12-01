@@ -7,6 +7,7 @@
 // pisa la sync. Los empleados no se borran: se desactivan (tienen historia).
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import CampoFecha from '@/componentes/CampoFecha';
 import { RrhhAPI } from '../servicios/apiRrhh';
 import { useBusiness } from '../context/BusinessContext';
 import ListaNegociosNomina, { useNominaParaUsar } from '../componentes/RrhhNominaCompartida';
@@ -14,6 +15,7 @@ import SpotlightTour from '../componentes/SpotlightTour';
 import { usePasosHeader, usePasosPresentes } from '../componentes/asistente/pasosHeader';
 import { useSectorGuia } from '../componentes/asistente/guias';
 import { useRecorrido } from '../hooks/useRecorrido';
+import { useCelular, ListaTarjetas } from '../componentes/base';
 
 /* ───────── tema (el mismo de Cronogramas) ───────── */
 const T = {
@@ -27,9 +29,10 @@ const T = {
 const FT = "'Sora', sans-serif";
 const FB = "'Archivo', sans-serif";
 
-const Boton = ({ children, onClick, activo, peligro, deshabilitado, title }) => (
+const Boton = ({ children, onClick, activo, peligro, deshabilitado, title, grande, ancho }) => (
   <button onClick={deshabilitado ? undefined : onClick} title={title} style={{
-    fontFamily: FB, fontWeight: 700, fontSize: 12.5, padding: '6px 12px', borderRadius: 10,
+    fontFamily: FB, fontWeight: 700, fontSize: grande ? 14 : 12.5, padding: grande ? '0 16px' : '6px 12px', borderRadius: 10,
+    ...(grande ? { minHeight: 44 } : {}), ...(ancho ? { flex: 1 } : {}),
     cursor: deshabilitado ? 'default' : 'pointer', whiteSpace: 'nowrap',
     border: `1px solid ${peligro ? T.bad + '88' : activo ? T.accent : T.border2}`,
     background: activo ? T.accent : 'transparent',
@@ -47,10 +50,12 @@ const ddmmaaaa = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.s
 const nombreDe = (e) => `${e.nombre || ''}${e.apellido ? ` ${e.apellido}` : ''}`.trim();
 const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const bajaDe = (e) => e.fechaBaja || e.bajaMaxi || null;
+// Celular: chips del alto del dedo (44 px, regla «Vista celular»).
+const CHIP_GRANDE = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '0 12px', fontSize: 12.5, borderRadius: 10 };
 
 /* Chip de estado clickeable: Activo → dar de baja · Inactivo → reactivar.
    Al pasar el mouse dice qué va a hacer. */
-function ChipEstado({ empleado, onBaja, onReactivar }) {
+function ChipEstado({ empleado, onBaja, onReactivar, grande }) {
   const [hover, setHover] = useState(false);
   const activo = empleado.activo !== false;
   const baja = bajaDe(empleado);
@@ -61,7 +66,7 @@ function ChipEstado({ empleado, onBaja, onReactivar }) {
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       title={activo ? 'Dar de baja' : 'Reactivar'}
       style={{ display: 'inline-block', cursor: 'pointer', fontFamily: FB, fontSize: 11, fontWeight: 700, color,
-        border: `1px solid ${color}55`, background: color + '12', borderRadius: 7, padding: '1px 7px', whiteSpace: 'nowrap', minWidth: 72, textAlign: 'center', boxSizing: 'border-box' }}>
+        border: `1px solid ${color}55`, background: color + '12', borderRadius: 7, padding: '1px 7px', whiteSpace: 'nowrap', minWidth: 72, textAlign: 'center', boxSizing: 'border-box', ...(grande ? CHIP_GRANDE : {}) }}>
       {hover ? (activo ? 'Dar de baja' : 'Reactivar') : activo ? 'Activo' : `Inactivo${baja ? ` · baja ${ddmmaaaa(baja)}` : ''}`}
     </span>
   );
@@ -70,7 +75,7 @@ function ChipEstado({ empleado, onBaja, onReactivar }) {
 /* Chip de Cronogramas: muestra los espacios APRENDIDOS de los cronogramas (no se
    cargan a mano) y al tocarlo marca/desmarca "No aplica a cronogramas"
    (contador, dueño, usuarios técnicos). Al pasar el mouse dice qué va a hacer. */
-function ChipCrono({ empleado, onCambiar, onBaja }) {
+function ChipCrono({ empleado, onCambiar, onBaja, grande }) {
   // Al tocarlo se abre ahí mismo (sin ventana) con las dos acciones: No aplica y Baja.
   const [abierto, setAbierto] = useState(false);
   const [hover, setHover] = useState(false);
@@ -80,7 +85,7 @@ function ChipCrono({ empleado, onCambiar, onBaja }) {
   const sug = !!empleado.sugerirBaja;
   if (abierto) {
     const accion = (color, borde) => ({ display: 'inline-block', cursor: 'pointer', fontFamily: FB, fontSize: 11, fontWeight: 700, color,
-      border: `1px ${borde} ${color}66`, background: color + '12', borderRadius: 7, padding: '1px 7px', whiteSpace: 'nowrap', verticalAlign: 'middle' });
+      border: `1px ${borde} ${color}66`, background: color + '12', borderRadius: 7, padding: '1px 7px', whiteSpace: 'nowrap', verticalAlign: 'middle', ...(grande ? CHIP_GRANDE : {}) });
     return (
       <span onClick={(ev) => ev.stopPropagation()} onMouseLeave={() => setAbierto(false)} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
         <span onClick={() => { setAbierto(false); onCambiar(empleado, !noAplica); }} style={accion(noAplica ? T.accentTxt : T.text3, noAplica ? 'solid' : 'dashed')}
@@ -90,7 +95,7 @@ function ChipCrono({ empleado, onCambiar, onBaja }) {
         {activo && onBaja && (
           <span onClick={() => { setAbierto(false); onBaja(empleado); }} style={accion(T.bad, 'solid')} title="Dar de baja (fecha opcional)">Baja</span>
         )}
-        <span onClick={() => setAbierto(false)} style={{ cursor: 'pointer', color: T.text3, fontSize: 12, padding: '0 2px' }} title="Cerrar">✕</span>
+        <span onClick={() => setAbierto(false)} style={{ cursor: 'pointer', color: T.text3, fontSize: grande ? 16 : 12, padding: grande ? '0 12px' : '0 2px', ...(grande ? { minHeight: 44, display: 'inline-flex', alignItems: 'center' } : {}) }} title="Cerrar">✕</span>
       </span>
     );
   }
@@ -103,7 +108,7 @@ function ChipCrono({ empleado, onCambiar, onBaja }) {
       title={noAplica ? 'No aparece para asignar en Cronogramas · tocá para cambiar o dar de baja' : 'Se completa solo con los cronogramas de las últimas 8 semanas · tocá para No aplica o Baja'}
       style={{ display: 'inline-block', cursor: 'pointer', fontFamily: FB, fontSize: 11, fontWeight: 700, color,
         border: `1px ${noAplica || (!espacios && !sug && !hover) ? 'dashed' : 'solid'} ${color}66`, background: hover || espacios || sug ? color + '12' : 'transparent',
-        borderRadius: 7, padding: '1px 7px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box', verticalAlign: 'middle' }}>
+        borderRadius: 7, padding: '1px 7px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box', verticalAlign: 'middle', ...(grande ? { ...CHIP_GRANDE, display: 'inline-block', lineHeight: '42px' } : {}) }}>
       {texto}{hover && <span style={{ marginLeft: 4 }}>▾</span>}
     </span>
   );
@@ -117,29 +122,50 @@ const EJEMPLO_NOMINA = [
   ['Estudio contable', '—', 'Manual', 'No aplica'],
 ];
 
+/* Marco de los modales: centrado en la compu; en el celular, pantalla completa con las acciones
+   fijas abajo (regla «Vista celular»). El cuerpo scrollea; título y acciones quedan siempre a la vista.
+   En el celular va por encima del botón de Anthony (1500) para que no tape «Guardar». */
+function MarcoModal({ ancho, titulo, onCerrar, acciones, children }) {
+  const celular = useCelular();
+  return (
+    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: celular ? 1550 : 1300, display: 'flex', alignItems: celular ? 'stretch' : 'center', justifyContent: 'center' }}>
+      <div onClick={(e) => e.stopPropagation()} style={celular
+        ? { width: '100%', height: '100%', background: T.band, display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }
+        : { width: ancho, maxWidth: '94vw', background: T.band, borderRadius: 16, boxShadow: T.sombra, padding: 18, border: `1px solid ${T.border}`, boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, ...(celular ? { minHeight: 56, padding: '0 4px 0 16px', borderBottom: `1px solid ${T.border}`, flexShrink: 0 } : {}) }}>
+          <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 17, color: T.text, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titulo}</div>
+          <span onClick={onCerrar} role="button" aria-label="Cerrar" style={{ cursor: 'pointer', color: T.text3, fontSize: 18, ...(celular ? { width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } : {}) }}>✕</span>
+        </div>
+        <div style={celular ? { flex: 1, overflowY: 'auto', padding: '4px 16px 16px' } : undefined}>{children}</div>
+        <div style={celular
+          ? { display: 'flex', gap: 8, padding: '10px 16px calc(10px + env(safe-area-inset-bottom))', borderTop: `1px solid ${T.border}`, background: T.band, flexShrink: 0 }
+          : { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          {acciones(celular)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ───────── modal chico: fecha de baja ───────── */
 function ModalBaja({ empleado, onConfirmar, onCerrar }) {
   const [fecha, setFecha] = useState('');
   const [guardando, setGuardando] = useState(false);
   const confirmar = async () => { setGuardando(true); try { await onConfirmar(fecha); } finally { setGuardando(false); } };
+  const celular = useCelular();
   return (
-    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 340, maxWidth: '94vw', background: T.band, borderRadius: 16, boxShadow: T.sombra, padding: 18, border: `1px solid ${T.border}`, boxSizing: 'border-box' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 17, color: T.text }}>Dar de baja</div>
-          <span onClick={onCerrar} style={{ cursor: 'pointer', color: T.text3, fontSize: 18 }}>✕</span>
-        </div>
+    <MarcoModal ancho={340} titulo="Dar de baja" onCerrar={onCerrar} acciones={(g) => (
+      <>
+        <Boton grande={g} ancho={g} onClick={onCerrar}>Cancelar</Boton>
+        <Boton grande={g} ancho={g} peligro deshabilitado={guardando} onClick={confirmar}>{guardando ? 'Guardando…' : 'Dar de baja'}</Boton>
+      </>
+    )}>
         <div style={{ fontFamily: FB, fontSize: 12.5, color: T.text2, marginTop: 2 }}>{nombreDe(empleado)} deja de aparecer para asignar en los cronogramas.</div>
         <div style={{ fontFamily: FB, fontSize: 12, color: T.text2, margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: 0.5 }}>Fecha de baja</div>
         <input type="date" value={fecha} max={hoyIso()} onChange={(e) => setFecha(e.target.value)} autoFocus
-          style={{ width: '100%', boxSizing: 'border-box', height: 40, fontFamily: FB, fontSize: 13, padding: '0 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head }} />
+          style={{ width: '100%', boxSizing: 'border-box', height: celular ? 44 : 40, fontFamily: FB, fontSize: celular ? 16 : 13, padding: '0 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head }} />
         <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, marginTop: 6 }}>Si la dejás vacía, queda hoy ({ddmmaaaa(hoyIso())}).</div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
-          <Boton peligro deshabilitado={guardando} onClick={confirmar}>{guardando ? 'Guardando…' : 'Dar de baja'}</Boton>
-        </div>
-      </div>
-    </div>
+    </MarcoModal>
   );
 }
 const normTxt = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -160,9 +186,15 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
   const setFechaBaja = (v) => { setFechaBajaRaw(v); setActivo(!v); };
   const proponerBaja = () => { if (!fechaBaja && fechaAlta) setFechaBaja(hoyIso()); };
   const [dni, setDni] = useState(empleado?.dni || '');
+  // Fecha de nacimiento (Diego 30/11/2026, idea de Martín): para «Hoy cumple años» en el Inicio. Opcional.
+  const [fechaNac, setFechaNac] = useState(empleado?.fechaNacimiento || '');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
-  const input = { width: '100%', height: 40, boxSizing: 'border-box', fontFamily: FB, fontSize: 13, padding: '0 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head };
+  const celular = useCelular();
+  // Celular: un campo por renglón, de 44 px y letra 16 (así el teléfono no hace zoom al escribir).
+  const fila = celular ? { display: 'flex', flexDirection: 'column' } : { display: 'flex', gap: 10 };
+  const altoCampo = celular ? 44 : 40;
+  const input = { width: '100%', height: altoCampo, boxSizing: 'border-box', fontFamily: FB, fontSize: celular ? 16 : 13, padding: '0 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head };
   const rotulo = { fontFamily: FB, fontSize: 12, color: T.text2, margin: '12px 0 6px', textTransform: 'uppercase', letterSpacing: 0.5 };
   const guardar = async () => {
     if (!nombre.trim()) { setError('Poné al menos el nombre.'); return; }
@@ -173,6 +205,7 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
         nombre: nombre.trim(), apellido: apellido.trim(), sector: sector.trim(), activo,
         ...(!activo && fechaBaja ? { fechaBaja } : {}),
         fechaAlta,
+        ...(fechaNac !== (empleado?.fechaNacimiento || '') ? { fechaNacimiento: fechaNac } : {}),
         // Solo si cambió: el servidor controla que no se repita en la nómina.
         ...(dniLimpio !== (empleado?.dni || '') ? { dni: dniLimpio } : {}),
       });
@@ -182,19 +215,19 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
     }
   };
   return (
-    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 420, maxWidth: '94vw', background: T.band, borderRadius: 16, boxShadow: T.sombra, padding: 18, border: `1px solid ${T.border}`, boxSizing: 'border-box' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 17, color: T.text }}>{nuevo ? 'Nuevo empleado' : nombreDe(empleado)}</div>
-          <span onClick={onCerrar} style={{ cursor: 'pointer', color: T.text3, fontSize: 18 }}>✕</span>
-        </div>
+    <MarcoModal ancho={420} titulo={nuevo ? 'Nuevo empleado' : nombreDe(empleado)} onCerrar={onCerrar} acciones={(g) => (
+      <>
+        <Boton grande={g} ancho={g} onClick={onCerrar}>Cancelar</Boton>
+        <Boton grande={g} ancho={g} activo deshabilitado={guardando} onClick={guardar}>{guardando ? 'Guardando…' : nuevo ? 'Crear' : 'Guardar'}</Boton>
+      </>
+    )}>
         <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, marginTop: 2 }}>
           {nuevo ? 'Alta propia de Lazarillo (sin código de tu PDV).'
             : empleado.origen === 'maxirest' ? `Código MaxiRest ${empleado.codigoMaxi} · lo que cambies acá no lo pisa la sincronización.`
               : 'Alta propia de Lazarillo.'}
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={fila}>
           <div style={{ flex: 1 }}>
             <div style={rotulo}>Nombre</div>
             <input autoFocus value={nombre} onChange={(e) => { setNombre(e.target.value); setError(''); }} placeholder="Ej.: Camila" style={input} />
@@ -206,7 +239,7 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
         </div>
         {/* Sin «Sector» (Diego 13/11/2026): el lugar de cada persona sale de los cronogramas
             (espacios aprendidos). El sector que ya tenga se conserva sin tocarlo. */}
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={fila}>
           <div style={{ flex: 1 }}>
             <div style={rotulo}>Fecha de alta</div>
             <input type="date" value={fechaAlta} max={hoyIso()} onChange={(e) => setFechaAlta(e.target.value)} style={input} />
@@ -224,11 +257,24 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
             </div>
           )}
         </div>
-        {!nuevo && (
-          <div style={{ display: 'flex', gap: 10 }}>
+        {!nuevo ? (
+          <div style={fila}>
             <div style={{ flex: 1 }}>
               <div style={rotulo}>DNI</div>
               <input value={dni} inputMode="numeric" onChange={(e) => { setDni(e.target.value.replace(/[^\d.\s]/g, '')); setError(''); }} placeholder="Opcional" style={input} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={rotulo}>Fecha de nacimiento</div>
+              <CampoFecha size="small" fullWidth value={fechaNac} onChange={setFechaNac} placeholder="Opcional"
+                sx={{ '& .MuiInputBase-root': { height: altoCampo, borderRadius: '10px', background: T.head, fontFamily: FB, fontSize: celular ? 16 : 13 } }} />
+            </div>
+          </div>
+        ) : (
+          <div style={fila}>
+            <div style={{ flex: 1 }}>
+              <div style={rotulo}>Fecha de nacimiento</div>
+              <CampoFecha size="small" fullWidth value={fechaNac} onChange={setFechaNac} placeholder="Opcional"
+                sx={{ '& .MuiInputBase-root': { height: altoCampo, borderRadius: '10px', background: T.head, fontFamily: FB, fontSize: celular ? 16 : 13 } }} />
             </div>
             <div style={{ flex: 1 }} />
           </div>
@@ -240,12 +286,12 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
           El DNI no es obligatorio por ahora: más adelante va a ser la clave única de cada persona para entrar al sistema y fichar.
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: FB, fontSize: 13, color: T.text, cursor: 'pointer', marginTop: 14 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: FB, fontSize: 13, color: T.text, cursor: 'pointer', marginTop: 14, ...(celular ? { minHeight: 44, marginTop: 8 } : {}) }}>
           <input type="checkbox" checked={activo} onChange={(e) => {
             const v = e.target.checked; setActivo(v);
             if (v) setFechaBajaRaw('');
             else if (!fechaBaja && fechaAlta) setFechaBajaRaw(hoyIso());
-          }} style={{ accentColor: T.accent }} />
+          }} style={{ accentColor: T.accent, ...(celular ? { width: 20, height: 20 } : {}) }} />
           Activo
         </label>
         <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, margin: '2px 0 0 24px' }}>
@@ -257,13 +303,7 @@ function ModalEmpleado({ empleado, sectores, onGuardar, onCerrar }) {
           </div>
         )}
         {error && <div style={{ fontFamily: FB, fontSize: 12.5, color: T.bad, marginTop: 10 }}>{error}</div>}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <Boton onClick={onCerrar}>Cancelar</Boton>
-          <Boton activo deshabilitado={guardando} onClick={guardar}>{guardando ? 'Guardando…' : nuevo ? 'Crear' : 'Guardar'}</Boton>
-        </div>
-      </div>
-    </div>
+    </MarcoModal>
   );
 }
 
@@ -276,6 +316,7 @@ export default function RrhhNomina() {
   const [filtro, setFiltro] = useState('activos');
   const [q, setQ] = useState('');
   const [editando, setEditando] = useState(null);   // null | 'nuevo' | empleado
+  const celular = useCelular();
   const [toast, setToast] = useState(null);
   const [sync, setSync] = useState(undefined);           // null = el negocio no tiene MaxiRest
   const { activeBusinessId } = useBusiness() || {};
@@ -398,7 +439,7 @@ export default function RrhhNomina() {
 
   const guardar = async (datos) => {
     if (editando === 'nuevo') {
-      const r = await RrhhAPI.crearEmpleado({ nombre: datos.nombre, apellido: datos.apellido, sector: datos.sector || null, fechaAlta: datos.fechaAlta || null, dni: datos.dni || null });
+      const r = await RrhhAPI.crearEmpleado({ nombre: datos.nombre, apellido: datos.apellido, sector: datos.sector || null, fechaAlta: datos.fechaAlta || null, dni: datos.dni || null, fechaNacimiento: datos.fechaNacimiento || null });
       let emp = r.empleado;
       if (!datos.activo && emp) emp = (await RrhhAPI.editarEmpleado(emp.id, { activo: false })).empleado;
       setConfig((c) => ({ ...c, empleados: [...c.empleados, emp] }));
@@ -449,9 +490,30 @@ export default function RrhhNomina() {
   }
 
   return (
-    <div style={{ background: T.bg, minHeight: 'calc(100vh - 64px)', padding: '14px 18px 40px', boxSizing: 'border-box' }}>
+    <div style={{ background: T.bg, minHeight: 'calc(100vh - 64px)', padding: celular ? '12px 12px 32px' : '14px 18px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
         {/* barra: título + filtros + acción principal */}
+        {celular ? (
+          <>
+            {/* Celular: título y «+ Nuevo» arriba; los filtros como control segmentado de 4 partes iguales. */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <div style={{ fontFamily: FT, fontWeight: 800, fontSize: 20, color: T.text, flex: 1 }}>Nómina</div>
+              <span data-tour="nom-nuevo" style={{ display: 'inline-flex' }}><Boton grande activo onClick={() => setEditando('nuevo')}>+ Nuevo</Boton></span>
+            </div>
+            <div data-tour="nom-filtros" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', background: T.band, border: `1px solid ${T.border2}`, borderRadius: 12, padding: 3, gap: 3, marginBottom: 10 }}>
+              {[['activos', 'Activos'], ['noaplica', 'No aplica'], ['bajas', 'Bajas'], ['todos', 'Todos']].map(([k, l]) => {
+                const on = filtro === k;
+                return (
+                  <button key={k} onClick={() => setFiltro(k)} style={{ minHeight: 44, minWidth: 0, border: 'none', borderRadius: 9, cursor: 'pointer', padding: '2px 4px',
+                    background: on ? T.accent : 'transparent', color: on ? T.ink : T.text2, fontFamily: FB, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.15 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{l}</span>
+                    <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{cuenta[k]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <div style={{ fontFamily: FT, fontWeight: 800, fontSize: 20, color: T.text, marginRight: 6 }}>Nómina</div>
           <span data-tour="nom-filtros" style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
@@ -463,6 +525,7 @@ export default function RrhhNomina() {
           <div style={{ flex: 1 }} />
           <span data-tour="nom-nuevo" style={{ display: 'inline-flex' }}><Boton activo onClick={() => setEditando('nuevo')}>+ Nuevo empleado</Boton></span>
         </div>
+        )}
         <div data-tour="nom-origen">
         {compartidaCon ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontFamily: FB, fontSize: 12.5, color: T.accentTxt, background: T.accent + '18', border: `1px solid ${T.accent}66`, borderRadius: 10, padding: '7px 12px', marginBottom: 12 }}>
@@ -518,9 +581,44 @@ export default function RrhhNomina() {
         <div style={{ position: 'relative', background: T.band, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'hidden' }}>
           {/* buscador pegado a la lista (filtra solo esta tabla) */}
           <div data-tour="nom-buscar" style={{ padding: 10, borderBottom: `1px solid ${T.border}` }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, código o sector…"
-              style={{ width: '100%', boxSizing: 'border-box', fontFamily: FB, fontSize: 13, padding: '8px 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head }} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={celular ? 'Buscar nombre, código o sector…' : 'Buscar por nombre, código o sector…'}
+              style={{ width: '100%', boxSizing: 'border-box', fontFamily: FB, fontSize: celular ? 16 : 13, padding: '8px 10px', ...(celular ? { height: 44 } : {}), borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head }} />
           </div>
+          {celular ? (
+            // Celular: tarjetas (regla «Vista celular»). Tocar la tarjeta edita; los chips hacen lo mismo que en la tabla.
+            <div data-tour={empleados.length ? undefined : 'nom-ejemplo'} style={{ background: T.bg }}>
+              {empleados.length ? (
+                <ListaTarjetas
+                  filas={visibles}
+                  clave={(e) => e.id}
+                  alTocar={(e) => setEditando(e)}
+                  titulo={(e) => <span style={{ fontFamily: FB, opacity: e.activo === false ? 0.6 : 1 }}>{nombreDe(e) || '—'}</span>}
+                  subtitulo={(e) => [e.origen === 'maxirest' ? `MaxiRest${e.codigoMaxi ? ` · cód. ${e.codigoMaxi}` : ''}` : 'Manual', e.fechaAlta ? `alta ${ddmmaaaa(e.fechaAlta)}` : null].filter(Boolean).join(' · ')}
+                  marca={(e) => <ChipEstado grande empleado={e} onBaja={setBajaDeQuien} onReactivar={reactivar} />}
+                  datos={[{ l: 'Cronogramas', v: (e) => (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+                      <ChipCrono grande empleado={e} onCambiar={cambiarNoAplica} onBaja={setBajaDeQuien} />
+                      {e.sugerirBaja && (
+                        <span onClick={(ev) => { ev.stopPropagation(); sigueActivo(e); }} style={{ ...CHIP_GRANDE, fontFamily: FB, fontWeight: 700, color: T.warn, cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}>Sigue activo</span>
+                      )}
+                    </span>
+                  ) }]}
+                  vacio="Nadie coincide con el filtro."
+                />
+              ) : (
+                <div aria-hidden style={{ opacity: 0.38, pointerEvents: 'none' }}>
+                  <ListaTarjetas
+                    filas={EJEMPLO_NOMINA}
+                    clave={(f) => f[0]}
+                    titulo={(f) => <span style={{ fontFamily: FB }}>{f[0]}</span>}
+                    subtitulo={(f) => (f[2] === 'MaxiRest' ? `${f[2]} · cód. ${f[1]}` : f[2])}
+                    marca={() => <Etiqueta color={T.ok}>Activo</Etiqueta>}
+                    datos={[{ l: 'Cronogramas', v: (f) => <Etiqueta color={f[3] === 'No aplica' ? T.text3 : T.accentTxt}>{f[3]}</Etiqueta> }]}
+                  />
+                </div>
+              )}
+            </div>
+          ) : (
           <div data-tour={empleados.length ? undefined : 'nom-ejemplo'} style={{ overflow: 'auto', maxHeight: 'calc(100vh - 250px)' }}>
             <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%' }}>
               <thead>
@@ -568,10 +666,11 @@ export default function RrhhNomina() {
               </tbody>
             </table>
           </div>
+          )}
           {!empleados.length && (
             <>
               <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 16px 22px' }}>
-                <div data-tour="nom-primer-paso" style={{ width: 440, maxWidth: '100%', background: T.band, border: `1px solid ${T.border}`, borderRadius: 18, boxShadow: T.sombra, padding: 22, textAlign: 'center', boxSizing: 'border-box' }}>
+                <div data-tour="nom-primer-paso" style={{ width: 440, maxWidth: '100%', background: T.band, border: `1px solid ${T.border}`, borderRadius: 18, boxShadow: T.sombra, padding: celular ? 16 : 22, textAlign: 'center', boxSizing: 'border-box' }}>
                   <span style={{ display: 'inline-block', fontFamily: FB, fontSize: 10.5, fontWeight: 800, letterSpacing: 1.2, color: T.text3, border: `1px solid ${T.border2}`, borderRadius: 7, padding: '2px 8px', marginBottom: 10 }}>ARRIBA, UN EJEMPLO</span>
                   <div style={{ fontFamily: FT, fontWeight: 800, fontSize: 18, color: T.text, marginBottom: 6 }}>Cargá a tu equipo</div>
                   <div style={{ fontFamily: FB, fontSize: 13, color: T.text2, marginBottom: 16 }}>
@@ -580,8 +679,8 @@ export default function RrhhNomina() {
                       : 'La nómina de MaxiRest entra sola al abrir RRHH; si falta alguien, dalo de alta acá.'}
                   </div>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <Boton activo onClick={() => setEditando('nuevo')}>+ Nuevo empleado</Boton>
-                    {sync === null && !compartidaCon && hayNominaOtra && <Boton onClick={() => setEligiendo(true)}>Usar la de otro negocio</Boton>}
+                    <Boton grande={celular} activo onClick={() => setEditando('nuevo')}>+ Nuevo empleado</Boton>
+                    {sync === null && !compartidaCon && hayNominaOtra && <Boton grande={celular} onClick={() => setEligiendo(true)}>Usar la de otro negocio</Boton>}
                   </div>
                 </div>
               </div>

@@ -9,6 +9,7 @@ import { useFuncionesOcultas, estaOculta } from '@/funciones';
 // Módulo → sección de los roles a medida (lo que el rol no ve, no aparece).
 const SECCION_DE_MODULO = {
   resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh',
+  'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
   recetas: 'recetas', tableros: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
 };
 
@@ -31,7 +32,16 @@ const GROUPS = [
       { id: 'tableros', label: 'Tableros', emoji: '📋', to: '/tableros', claves: 'plazas cocina barra despacho pantalla tv' },
       { id: 'produccion', label: 'Producción', emoji: '🍳', to: '/produccion', claves: 'tareas operativas cocina elaborados tandas mise en place jefe cocinero turnos' },
       { id: 'mantenimiento', label: 'Mantenimiento', emoji: '🧰', to: '/mantenimiento', claves: 'equipos heladera freidora horno preventivo falla reparacion aceite limpieza temperatura' },
-      { id: 'rrhh', label: 'RRHH', emoji: '👥', to: '/rrhh/cronogramas', claves: 'empleados personal cronogramas turnos sueldos feriados calendario' },
+    ],
+  },
+  {
+    // RRHH es un área propia (Diego 01/12/2026): adentro, sus funciones.
+    id: 'rrhh', label: 'RRHH',
+    modules: [
+      { id: 'rrhh-cronogramas', label: 'Cronogramas', emoji: '📅', to: '/rrhh/cronogramas', claves: 'rrhh turnos horarios semana francos feriados calendario whatsapp personal' },
+      { id: 'rrhh-nomina', label: 'Nómina', emoji: '🪪', to: '/rrhh/nomina', claves: 'rrhh empleados personal altas bajas equipo dni' },
+      { id: 'rrhh-liquidacion', label: 'Liquidación', emoji: '💵', to: null, claves: 'rrhh sueldos jornales sac recibos adelantos' },
+      { id: 'rrhh-fichaje', label: 'Fichaje', emoji: '⏱️', to: null, claves: 'rrhh asistencia entrada salida llegadas tarde' },
     ],
   },
   {
@@ -172,6 +182,7 @@ export default function ModulosDrawer({ open, onClose }) {
                   >
                     <span style={{ fontSize: 18, width: 22, textAlign: 'center' }}>{m.emoji}</span>
                     {m.label}
+                    {disabled && <span style={{ marginLeft: 'auto', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', fontFamily: "'Archivo',sans-serif" }}>Próximamente</span>}
                   </Box>
                 );
               })}

@@ -88,7 +88,9 @@ import { downwardMenuProps } from '@/utils/menuProps';
 import EditarItemModal from '@/componentes/EditarItemModal';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
+import AgregarIngredienteCelular from './AgregarIngredienteCelular';
 import RecetaConsultaCelular from './RecetaConsultaCelular';
+import ComprasInsumoCelular from './ComprasInsumoCelular';
 import RecetaServicio from './RecetaServicio';
 
 /* ════════════════════════════════════════
@@ -154,7 +156,6 @@ export default function RecetaModal({
   const verFicha = conPestanasArt && tabArt === 'ficha';
   // Celular: la receta del artículo/promo es solo de consulta (Diego 20/11/2026). RecetaConsultaCelular.jsx
   const celular = useCelular();
-  const consultaCel = celular && !modoInsumo && !verFicha;
   const fichaSucioRef = useRef(false);
   const onFichaSucio = useCallback((v) => { fichaSucioRef.current = v; }, []);
   // Estado y acciones de la ficha: sus botones van en el MISMO pie que la receta (Diego 19/11/2026).
@@ -169,6 +170,8 @@ export default function RecetaModal({
   const [fotoChica, setFotoChica] = useState(false); // 'merma' | 'receta' | 'compras' | 'equivalencias' — solo aplica si modoInsumo
   // Selector previo: null = mostrar selector (solo en modoInsumo), true = ya eligió, mostrar modal
   const [entradaElegida, setEntradaElegida] = useState(!modoInsumo || saltarSelector);
+  // Celular: también la receta de un elaborado se ve en modo consulta (Diego 30/11/2026).
+  const consultaCel = celular && (verFicha || !modoInsumo || ((tab === 'receta' || tab === 'compras') && entradaElegida));
   // Rango de la pestaña Compras: por defecto los últimos 5 años, pero el botón
   // "📅 Fechas" del detalle puede pisarlo con un rango puntual — se mantiene
   // mientras el modal sigue abierto (incluso saltando de insumo vía el ranking
@@ -1856,6 +1859,7 @@ export default function RecetaModal({
             componentes: comps,
             insumos: insus,
             porcentajeVenta: pctCostoIdeal,
+            comensales,
           }),
         });
         if (!res.ok) {
@@ -2280,6 +2284,49 @@ export default function RecetaModal({
       await handleSave({ keepOpen: true });
     }
   }, [saving, deleting, modoInsumo, tab, items, notas, foto, hasDuplicates, handleSave, modoPromoNueva]);
+
+  // Lo que se edita desde el celular (comensales y cantidades, Diego 30/11/2026) se guarda solo, sin
+  // botón Guardar: el tick cambia en el mismo render que el dato, así autoSave ya lo ve.
+  const [guardarCelTick, setGuardarCelTick] = useState(0);
+  // Agregar o quitar ingredientes desde el celular (Diego 01/12/2026). El ingrediente se arma con la misma
+  // cuenta que el buscador de la compu (ItemRow.selectInsumo): costo por unidad, unidad y la merma default.
+  const [agregarCelOpen, setAgregarCelOpen] = useState(false);
+  const agregarIngredienteCel = async ({ ins, cantidad, unidad }) => {
+    const base = { merma: true, pedido: true, tipoCosto: 'total', observaciones: '', updatedAt: null, cantidad, unidad };
+    let nuevo;
+    if (ins._tipo === 'articulo') {
+      nuevo = { ...base, esArticulo: true, articleRefId: Number(ins.id), supplyId: null, supplyNombre: ins.nombre, supplyMedida: 'u',
+        precioRefDB: Number(ins.costoTotal) || Number(ins.precio) || 0, codigoMaxi: ins.codigo || ins.codigo_maxi || '', ultimaCompra: null };
+    } else {
+      const precioRef = Number(ins.precio_ref) || Number(ins.precio_promedio_periodo) || Number(ins.precio_promedio)
+        || Number(ins.precio_ultima_compra) || Number(ins.precio_ultimo) || Number(ins.precio) || 0;
+      let medida = canonicalUnit(ins.unidad_med || ins.medida || 'u');
+      let costoUnidad = precioRef;
+      const rendU = canonicalUnit(ins.receta_rend_unidad || '');
+      const peso = Number(ins.receta_rend_peso) || 0;
+      const uPeso = canonicalUnit(ins.receta_unidad_peso || '');
+      if (ins.receta_rend_unidad) {
+        if (['kg', 'gr', 'lt', 'ml', 'l'].includes(rendU)) medida = rendU;
+        else if (peso > 0 && uPeso && canonicalUnit(unidad) !== 'u') { medida = uPeso; costoUnidad = precioRef / peso; }
+        else medida = 'u';   // por unidad: el costo es el de una porción (precio_ref)
+      }
+      nuevo = { ...base, supplyId: ins.id, supplyNombre: ins.nombre, supplyMedida: medida, precioRefDB: costoUnidad,
+        codigoMaxi: ins.codigo_maxi || ins.codigo_mostrar || '',
+        ultimaCompra: ins.fecha_ultima_compra ? { precio: ins.precio_ultima_compra, fecha: ins.fecha_ultima_compra } : null };
+      try {
+        const r = await insumoMermasList(ins.id, insumoBizId);
+        const mermas = Array.isArray(r?.data) ? r.data : [];
+        const def = mermas.find(m => m.es_default);
+        nuevo = { ...nuevo, mermas, mermaIds: def ? [def.id] : [],
+          desperdicioPct: ins.desperdicio_pct_override != null ? Number(ins.desperdicio_pct_override) : null };
+      } catch { /* sin mermas: queda como en la compu si falla */ }
+    }
+    setItems(prev => [...prev.filter(it => it.supplyId || it.articleRefId), nuevo]);
+    setGuardarCelTick(t => t + 1);
+  };
+  useEffect(() => {
+    if (guardarCelTick) autoSave();
+  }, [guardarCelTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Merma creada desde una fila y aplicada al volver: se guarda sola (si no, la recarga de la
   // receta desde el servidor la pisaba y la fila volvía a "No").
@@ -2800,9 +2847,49 @@ export default function RecetaModal({
           </>)}
           {consultaCel && (
             <RecetaConsultaCelular
-              tipo={promoMode ? 'PROMOCIÓN' : 'ARTÍCULO'} id={articulo?.id} nombre={artNombre} loading={loading}
+              tipo={modoInsumo ? (tab === 'compras' ? 'INSUMO · COMPRAS' : 'ELABORADO') : promoMode ? 'PROMOCIÓN' : 'ARTÍCULO'} id={articulo?.id} nombre={artNombre} loading={loading}
+              cuerpo={verFicha ? (
+                <EditarItemModal open embebido consultaCelular tipo="articulo" itemId={articulo.id} {...fichaArticulo} />
+              ) : modoInsumo && tab === 'compras' ? (() => {
+                const insC = insumos.find(i => String(i.id) === String(articulo?.id));
+                return (
+                  <ComprasInsumoCelular insumoId={articulo?.id} bizId={comprasBizId} rango={comprasRango}
+                    unidad={canonicalUnit(insC?.unidad_med || 'u')} costoActual={Number(conPrecioDelLocal(insC || {})?.precio_ref) || 0}
+                    manualDesde={insC?.precio_manual_at || null} />
+                );
+              })() : null}
+              pie={verFicha ? 'Solo consulta. La ficha se edita desde la compu.' : modoInsumo && tab === 'compras' ? 'Solo consulta. Las compras se cargan desde la compu.' : undefined}
+              elaborado={modoInsumo ? {
+                costoLote: costoTotalMostrado, porUnidad: costoXRendimiento, rinde: Number(rendimiento) || 1,
+                unidad: ({ porcion: 'porción', media_porcion: 'media porción', u: 'unidad', lt: 'litro', kg: 'kilo' })[unidadCanonicaRend] || 'porción',
+              } : null}
               items={items.filter(it => it.supplyId || it.articleRefId).map((it, i) => ({
                 key: `${it.articleRefId ?? ''}-${it.supplyId ?? ''}-${i}`,
+                // Tocar un ingrediente navega (Diego 30/11/2026): artículo de una promo o elaborado → su
+                // receta; insumo comprado → sus compras. Usa la misma pila de modales que la compu.
+                onClick: () => {
+                  if (it.articleRefId) {
+                    const artId = Number(it.articleRefId);
+                    const art = (allArticulos || []).find(a => Number(a.id ?? a.articulo_id) === artId);
+                    pushElaborado({ id: artId, nombre: it.supplyNombre || art?.nombre || `#${artId}`, precio: Number(art?.precio) || 0, esArticulo: true });
+                    return;
+                  }
+                  if (!it.supplyId) return;
+                  const ins = insumos.find(x => String(x.id) === String(it.supplyId));
+                  const esElab = !!localRecetasElaborados?.[String(it.supplyId)] || ins?.es_elaborado === true;
+                  pushElaborado({ id: it.supplyId, nombre: it.supplyNombre, precio: ins?.precio_ref || 0, initialTab: esElab ? 'receta' : 'compras' });
+                },
+                destino: it.articleRefId ? 'receta' : (localRecetasElaborados?.[String(it.supplyId)] ? 'receta' : 'compras'),
+                onQuitar: isStaff || items.filter(x => x.supplyId || x.articleRefId).length < 2 ? null : () => {
+                  setItems(prev => prev.filter(x => x !== it));
+                  setGuardarCelTick(t => t + 1);
+                },
+                onCantidad: isStaff ? null : (n) => {
+                  const idx = items.indexOf(it);
+                  if (idx < 0 || !(Number(n) > 0)) return;
+                  changeItem(idx, { cantidad: Number(n) });
+                  setGuardarCelTick(t => t + 1);
+                },
                 nombre: it.supplyNombre, cantidad: it.cantidad, unidad: it.unidad,
                 costo: itemsConUnidadRota.includes(it) ? 0 : calcCostoItem(it),
                 sinPromo: promoMode && it.articleRefId ? (Number(getPrecioSinPromo(it.articleRefId)) || 0) * (Number(it.cantidad) || 0) : 0,
@@ -2810,15 +2897,22 @@ export default function RecetaModal({
               costoTotal={costoTotal} costoPorcion={costoXRendimiento}
               precioActual={precioActual} pctCostoActual={pctCostoActual} pctObjetivo={Number(pctCostoIdeal) || 0}
               precioObjetivo={precioSugerido} promo={promoMode} ventaSinPromo={ventaSinPromo} comensales={comensales}
+              onComensales={isStaff || modoInsumo ? null : (n) => { setComensales(n); setGuardarCelTick(t => t + 1); }}
               canNavigate={canNavigate} onNavigate={onNavigate} onClose={handleClose}
-              conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')}
+              onAgregar={isStaff ? null : () => setAgregarCelOpen(true)}
+              conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')} onReceta={() => setTabArt('receta')}
+              tabActiva={verFicha ? 'ficha' : 'receta'}
             />
+          )}
+          {consultaCel && agregarCelOpen && (
+            <AgregarIngredienteCelular open onClose={() => setAgregarCelOpen(false)} onAgregar={agregarIngredienteCel}
+              insumos={insumos} articulos={allArticulos} conArticulos={promoMode || modoPromoNueva} excluirArticuloId={articulo?.id} />
           )}
           {/* ── BODY ── */}
           {/* minHeight 0: el cuerpo es lo que cede si no entra todo, así el pie y los botones
               siempre quedan a la vista. El alto mínimo de antes (cuerpo 60vh, que incluía el pie)
               ahora lo pone el Paper, para que el modal no cambie de alto entre recetas. */}
-          {verFicha && (
+          {verFicha && !consultaCel && (
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
               <EditarItemModal open embebido tipo="articulo" itemId={articulo.id}
                 {...fichaArticulo} onSucio={onFichaSucio} onEstado={setFichaCtl} />

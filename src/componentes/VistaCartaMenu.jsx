@@ -19,6 +19,7 @@ import { BASE } from "../servicios/apiBase";
 import SubrubroAccionesMenu from "./SubrubroAccionesMenu";
 import { useNormalizarNombres } from "../hooks/useNormalizarNombres";
 import { nombreAgrupacionVisible } from "../utils/agrupacionNombre";
+import useCelular from "./base/useCelular";
 
 // Feature flag: imagen decorativa por hoja (fondo/banner/esquina). Implementada y
 // funcionando, pero oculta del botón de la toolbar a pedido de la usuaria (2026-09)
@@ -835,6 +836,90 @@ async function exportarTodasLasHojas(hojas, secciones, artById, diseno, negocio,
 }
 
 
+/* ── Celular: solo las hojas armadas, para verlas y compartirlas (Diego 01/12/2026) ── */
+// El diseño se arma en la compu; en el celu cada hoja se ve como imagen y se comparte con el
+// menú del teléfono (WhatsApp, Instagram…) o, si el teléfono no deja, se descarga.
+function CartaHojasCelular({ hojas, secciones, artById, diseno, negocio, showLogo, showNombre, iconos, cfg, nombreCarta }) {
+  const [imgs, setImgs] = useState({});      // hojaId → { url, blob }
+  const [ocupado, setOcupado] = useState(null);
+  const armadas = useMemo(() => (hojas || []).filter((h) => (h.columnas || []).some((c) => (c || []).length > 0)), [hojas]);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        await ensureLibs();
+        if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch { } }
+        const { renderWpx, framePad, gapPx } = medidasExport(cfg);
+        for (const h of armadas) {
+          if (!vivo) return;
+          const { cv, footerCv } = await capturarHojaCanvas(h, secciones, artById, diseno, negocio, showLogo, showNombre, iconos, renderWpx, framePad, gapPx, diseno.bg || "#ffffff");
+          const combined = combinarCanvasPng(cv, footerCv, diseno, negocio);
+          const blob = await new Promise((res) => combined.toBlob(res, "image/png"));
+          if (!vivo || !blob) return;
+          setImgs((m) => ({ ...m, [h.id]: { url: URL.createObjectURL(blob), blob } }));
+        }
+      } catch (e) {
+        showAlert("No pude armar la vista de las hojas: " + (e?.message || e), "error");
+      }
+    })();
+    return () => { vivo = false; };
+  }, [armadas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const compartir = async (h) => {
+    const im = imgs[h.id];
+    if (!im) return;
+    const nombre = `${clean(h.nombre) || clean(nombreCarta) || "carta"}.png`;
+    const file = new File([im.blob], nombre, { type: "image/png" });
+    try {
+      setOcupado(h.id);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: h.nombre || nombreCarta || "Carta" });
+      } else {
+        const a = document.createElement("a"); a.href = im.url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+      }
+    } catch (e) {
+      if (e?.name !== "AbortError") showAlert("No se pudo compartir: " + (e?.message || e), "error");
+    } finally { setOcupado(null); }
+  };
+  const todas = async () => {
+    try { setOcupado("todas"); await exportarTodasLasHojas(armadas, secciones, artById, diseno, negocio, showLogo, showNombre, { ...cfg, fmt: "pdf" }, iconos, nombreCarta); }
+    catch (e) { showAlert("No pude generar el PDF: " + (e?.message || e), "error"); }
+    finally { setOcupado(null); }
+  };
+
+  if (!armadas.length) {
+    return (
+      <div style={{ background: "#fff", borderRadius: 14, padding: 20, textAlign: "center", color: "#5b6577", fontSize: 14, lineHeight: 1.4 }}>
+        <b style={{ color: "#15213E" }}>Todavía no hay hojas armadas.</b><br />La carta se diseña desde la compu; acá vas a ver cada hoja lista para compartir.
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {armadas.length > 1 && (
+        <button type="button" onClick={todas} disabled={!!ocupado}
+          style={{ height: 44, borderRadius: 10, border: "1px solid #d8d3ca", background: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+          {ocupado === "todas" ? "Generando…" : `⬇ Todas las hojas en un PDF (${armadas.length})`}
+        </button>
+      )}
+      {armadas.map((h) => (
+        <div key={h.id} style={{ background: "#fff", borderRadius: 14, overflow: "hidden", boxShadow: "0 1px 3px rgba(15,23,42,.08)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px" }}>
+            <b style={{ flex: 1, minWidth: 0, fontSize: 15, color: "#15213E", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.nombre || "Hoja"}</b>
+            <button type="button" onClick={() => compartir(h)} disabled={!imgs[h.id] || !!ocupado}
+              style={{ height: 44, padding: "0 16px", borderRadius: 10, border: "none", background: "#2a2320", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", opacity: imgs[h.id] ? 1 : 0.5 }}>
+              {ocupado === h.id ? "…" : "Compartir"}
+            </button>
+          </div>
+          {imgs[h.id]
+            ? <img src={imgs[h.id].url} alt={h.nombre || "Hoja de la carta"} style={{ display: "block", width: "100%", height: "auto", borderTop: "1px solid #eee" }} />
+            : <div style={{ padding: 28, textAlign: "center", color: "#8a93a3", fontSize: 13, borderTop: "1px solid #eee" }}>Armando la vista…</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ───────────────────────── Componente principal ───────────────────────── */
 export default function VistaCartaMenu({
   articulos = [],
@@ -881,6 +966,7 @@ export default function VistaCartaMenu({
     }
   }, [normalizarNombresBase]);
   const [printCfg, setPrintCfg] = useState({ size: "A4", orient: "v", fmt: "pdf", fitOnePage: false });
+  const celular = useCelular();
   const [printOpen, setPrintOpen] = useState(false);
   const [exportarAlcance, setExportarAlcance] = useState("hoja"); // "hoja" | "todas"
   const [exportProgress, setExportProgress] = useState(null); // { i, total } mientras exporta "todas"
@@ -2233,6 +2319,13 @@ export default function VistaCartaMenu({
       fontSize: 12.5, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
     }}>{txt}</button>
   );
+
+  if (celular && articulos.length) {
+    return (
+      <CartaHojasCelular hojas={hojas} secciones={maqueta.secciones} artById={artById} diseno={diseno} negocio={neg}
+        showLogo={showLogo} showNombre={showNombre} iconos={iconosPorTitulo} cfg={printCfg} nombreCarta={neg?.nombre} />
+    );
+  }
 
   if (!articulos.length) {
     return (

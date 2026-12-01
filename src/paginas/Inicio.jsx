@@ -5,6 +5,8 @@ import anthonyImg from '@/assets/brand/anthony.png';
 import { useBusiness } from '@/context/BusinessContext';
 import { useAccess } from '@/context/AccessContext';
 import { useFuncionesOcultas, estaOculta } from '@/funciones';
+import HoyEnTuNegocio from '@/componentes/inicio/HoyEnTuNegocio';
+import { elegirVersionCelular } from '@/gestion/vistaCelular';
 
 /**
  * Inicio — Home de la app (a donde se entra al iniciar sesión): muestra todos los módulos operativos agrupados
@@ -24,7 +26,16 @@ const GROUPS = [
       // Tareas operativas: la producción de elaborados de la cocina (usuaria 21/11/2026).
       { id: 'produccion', label: 'Producción', emoji: '🍳', desc: 'Programá, delegá y medí la producción de la cocina.', to: '/produccion' },
       { id: 'mantenimiento', label: 'Mantenimiento', emoji: '🧰', desc: 'Equipos, preventivos, fallas y registros del día.', to: '/mantenimiento' },
-      { id: 'rrhh', label: 'RRHH', emoji: '👥', desc: 'Cronogramas, nómina y altas de tu equipo.', to: '/rrhh/cronogramas' },
+    ],
+  },
+  {
+    // RRHH es un área propia (Diego 01/12/2026).
+    id: 'rrhh', label: 'RRHH', icon: '👥',
+    modules: [
+      { id: 'rrhh-cronogramas', label: 'Cronogramas', emoji: '📅', desc: 'Los turnos de la semana y la imagen para WhatsApp.', to: '/rrhh/cronogramas' },
+      { id: 'rrhh-nomina', label: 'Nómina', emoji: '🪪', desc: 'Tu equipo: altas, bajas y datos de cada uno.', to: '/rrhh/nomina' },
+      { id: 'rrhh-liquidacion', label: 'Liquidación', emoji: '💵', desc: 'Sueldos, jornales y SAC.', to: null },
+      { id: 'rrhh-fichaje', label: 'Fichaje', emoji: '⏱️', desc: 'Entradas, salidas y llegadas tarde.', to: null },
     ],
   },
   {
@@ -51,6 +62,7 @@ const AREA_TINTS = {
   operacion: { bg: '#5BC2EA1a', border: '#5BC2EA55', fg: '#2492C8' },
   rentabilidad: { bg: '#34d3991a', border: '#34d39955', fg: '#1a9c6e' },
   administracion: { bg: '#6366f11a', border: '#6366f155', fg: '#4f46e5' },
+  rrhh: { bg: '#f59e0b1a', border: '#f59e0b55', fg: '#b45309' },
 };
 
 const C = {
@@ -66,7 +78,10 @@ function getUserName() {
 }
 
 // Módulo → sección de los roles a medida.
-const SECCION_DE_MODULO = { resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas' };
+const SECCION_DE_MODULO = {
+  resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas',
+  'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
+};
 
 export default function Inicio() {
   const navigate = useNavigate();
@@ -89,11 +104,14 @@ export default function Inicio() {
   if (!isStaff && altaEnCurso(active)) return <Navigate to="/alta" replace />;
   // Staff no tiene Inicio: entra directo a Recetas › Insumos (Diego 11/11).
   if (isStaff) return <Navigate to="/insumos" replace />;
-  if (celular) return <InicioCelular grupos={grupos} userName={userName} onSelect={(to) => navigate(to)} />;
+  // Diego 30/11: en el celular, Resultados tiene que abrir la vista celular. Si alguna vez se tocó
+  // «Abrir el Panel completo», /gestion lo recordaba para siempre; desde el Inicio vamos directo a /m.
+  const irCelular = (to) => { if (to === '/gestion') { elegirVersionCelular(); navigate('/m'); } else navigate(to); };
+  if (celular) return <InicioCelular grupos={grupos} userName={userName} onSelect={irCelular} businessId={active?.id} />;
 
   return (
     <div style={{ fontFamily: "'Archivo',sans-serif", background: C.paper, minHeight: '100vh', color: C.txt }}>
-      <main style={{ maxWidth: 1080, margin: '0 auto', padding: '26px 30px 30px' }}>
+      <main style={{ maxWidth: 1200, margin: '0 auto', padding: '26px 30px 30px' }}>
         <div style={{ marginBottom: 22 }}>
           <h1 style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 26, color: C.tinta, letterSpacing: '-0.3px', margin: 0 }}>
             Hola{userName ? `, ${userName}` : ''} 👋
@@ -103,7 +121,9 @@ export default function Inicio() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(grupos.length, 1)}, 1fr)`, gap: 16, alignItems: 'start' }}>
+        {/* Las noticias de tu negocio (#168, formato de Martín, Diego 30/11): arriba de los módulos. */}
+        <HoyEnTuNegocio businessId={active?.id} />
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(grupos.length, 1)}, minmax(0, 1fr))`, gap: 16, alignItems: 'start' }}>
           {grupos.map((g) => (
             <AreaColumn key={g.id} group={g} tint={AREA_TINTS[g.id]} onSelect={(to) => navigate(to)} />
           ))}
@@ -140,7 +160,7 @@ function useAngosto(max = 760) {
 // Rentabilidad primero: ahí está Resultados, lo más usado desde el celular (Diego 15/11/2026).
 const ORDEN_CELULAR = ['rentabilidad', 'administracion', 'operacion'];
 
-function InicioCelular({ grupos, userName, onSelect }) {
+function InicioCelular({ grupos, userName, onSelect, businessId }) {
   const orden = [...grupos].sort((a, b) => ORDEN_CELULAR.indexOf(a.id) - ORDEN_CELULAR.indexOf(b.id));
   const proximos = orden.flatMap((g) => g.modules.filter((m) => !m.to));
   return (
@@ -150,6 +170,7 @@ function InicioCelular({ grupos, userName, onSelect }) {
           Hola{userName ? `, ${userName}` : ''} 👋
         </h1>
         <p style={{ fontSize: 13, color: C.txt2, margin: '3px 0 0' }}>¿En qué trabajamos hoy?</p>
+        <HoyEnTuNegocio businessId={businessId} celular />
         {orden.map((g) => {
           const disponibles = g.modules.filter((m) => m.to);
           if (!disponibles.length) return null;

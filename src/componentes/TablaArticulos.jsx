@@ -41,6 +41,7 @@ import "../css/TablaArticulos.css";
 import { useAbrirGuia, useSectorGuia, pasosDelSector } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from './SpotlightTour';
+import AvisoSinCosto from '@/componentes/AvisoSinCosto';
 import ListaCelular from '@/componentes/base/ListaCelular';
 import { usePasosHeader, refTour, seVe } from '@/componentes/asistente/pasosHeader';
 
@@ -2135,6 +2136,18 @@ export default function TablaArticulos({
     );
   };
 
+  // Recetas de la vista que dan $ 0 (insumos sin precio) — para AvisoSinCosto (Diego 30/11/2026).
+  const conRecetaSinCosto = (arts) => {
+    let conReceta = 0, sinCosto = 0;
+    for (const a of arts) {
+      const rec = recetasCostos[String(a?.id)] || recetasCostos[Number(a?.id)];
+      if (!rec) continue;
+      conReceta += 1;
+      if (!(Number(rec.costoTotal) > 0)) sinCosto += 1;
+    }
+    return { conReceta, sinCosto };
+  };
+
   // Costo, objetivo y costo % de un artículo: una sola cuenta para la tabla y la vista celular.
   const calcCostoArt = (a, agrupId) => {
     const costoArticulo = getCostoArticulo(a);
@@ -3247,7 +3260,13 @@ export default function TablaArticulos({
 
       {celular ? (() => {
         const agrupId = String(agrupacionSeleccionada?.id || '');
-        const items = flatRows.filter((r) => r.kind === 'item').map((r) => r.art);
+        const itemRows = flatRows.filter((r) => r.kind === 'item');
+        const items = itemRows.map((r) => r.art);
+        const sc = conRecetaSinCosto(items);
+        // Top 20 / Venden poco: el puesto sale de lo FACTURADO en el período; se muestra el puesto y
+        // cuánto facturó cada uno, si no el orden no se entiende (Diego 30/11/2026).
+        const vistaVentas = esVistaVentas(agrupacionSeleccionada);
+        const puestoDe = new Map(itemRows.map((r) => [String(r.art?.id), r.puesto]));
         const modosCel = [{ id: 'costo', label: 'Costo' }, { id: 'precio', label: 'Precio' }, { id: 'unidades', label: 'Unidades' }];
         const filas = items.map((a) => {
           const { costoArticulo, objetivoArticulo, precioParaCosto, costoPct, superaObjetivo } = calcCostoArt(a, agrupId);
@@ -3256,7 +3275,8 @@ export default function TablaArticulos({
               : (costoArticulo > 0 ? fmtCurrency(costoArticulo) : '—');
           return {
             key: String(a.id),
-            nombre: a.nombre,
+            nombre: vistaVentas && puestoDe.get(String(a.id)) ? `${puestoDe.get(String(a.id))}. ${a.nombre}` : a.nombre,
+            sub: vistaVentas ? `${fmtCurrency(getVentasAmount(a.id) || 0)} facturado` : undefined,
             medio,
             pct: costoPct > 0 ? `${fmt(costoPct, 1)} %` : '—',
             pctSub: staffVeObjetivo && objetivoArticulo > 0 ? `obj ${fmt(objetivoArticulo, 0)} %` : null,
@@ -3270,7 +3290,8 @@ export default function TablaArticulos({
         return (
           <div style={{ height: '100%', overflowY: 'auto' }}>
             <ListaCelular
-              arriba={arribaCelular}
+              arriba={<>{arribaCelular}{!isStaff && <AvisoSinCosto compacto sinCosto={sc.sinCosto} total={sc.conReceta} />}
+                {vistaVentas && <div style={{ fontSize: 12, color: '#5b6577', padding: '0 4px' }}>Ordenados por lo que facturaron en el período: 1 = el que más.</div>}</>}
               modos={modosCel} modo={modoCel} onModo={cambiarModoCel}
               columnas={{ medio: modosCel.find((m) => m.id === modoCel)?.label.toUpperCase(), pct: 'COSTO %' }}
               filas={filas}
@@ -3282,6 +3303,10 @@ export default function TablaArticulos({
       <div className="tabla-articulos-container" style={{ height: "100%" }}>
         <div ref={tablaWrapRef} style={{ height: "100%", width: "100%" }}>
           <div ref={tablaHeaderRef} className="table-col-header">
+            {!isStaff && (() => {
+              const sc = conRecetaSinCosto(flatRows.filter((r) => r.kind === 'item').map((r) => r.art));
+              return sc.sinCosto > 0 ? <div style={{ marginBottom: 8 }}><AvisoSinCosto sinCosto={sc.sinCosto} total={sc.conReceta} /></div> : null;
+            })()}
             {!isStaff && isTodo && resumenEstableArticulos && resumenEstableArticulos.total > 0 && (
               <Box sx={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
