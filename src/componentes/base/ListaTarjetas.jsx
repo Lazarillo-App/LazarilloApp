@@ -10,11 +10,12 @@
 //   datos: [{ l: 'Compras', v: (f) => …, color?: (f) => css }]  → los 3 primeros van siempre a la vista
 //   pie?: nodo al final de la lista (ej. «Ver 500 más»)
 //   vacio?: texto cuando no hay filas
+//   alTocar?(f): si la tarjeta no tiene detalle, tocarla hace esto (ej. abrir la edición)
 import React, { useState } from 'react';
 
 const C = { txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)', celeste: '#5BC2EA' };
 
-export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, datos = [], pie, vacio = 'No hay nada para mostrar.' }) {
+export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, datos = [], pie, vacio = 'No hay nada para mostrar.', alTocar }) {
   const [abierta, setAbierta] = useState(null);
   const principales = datos.slice(0, 3);
   const resto = datos.slice(3);
@@ -24,13 +25,15 @@ export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, 
       {filas.map((f) => {
         const id = clave(f);
         const abierto = abierta === id;
+        const tocable = resto.length > 0 || !!alTocar;
+        const tocar = () => { if (resto.length) setAbierta(abierto ? null : id); else if (alTocar) alTocar(f); };
         return (
           <div key={id} role="button" tabIndex={0} aria-expanded={resto.length ? abierto : undefined}
-            onClick={() => resto.length && setAbierta(abierto ? null : id)}
-            onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && resto.length) { e.preventDefault(); setAbierta(abierto ? null : id); } }}
+            onClick={tocar}
+            onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && tocable) { e.preventDefault(); tocar(); } }}
             style={{
               background: '#fff', border: `1px solid ${abierto ? C.celeste : C.line}`, borderRadius: 12, padding: '12px 14px',
-              cursor: resto.length ? 'pointer' : 'default', minWidth: 0, outline: 'none',
+              cursor: tocable ? 'pointer' : 'default', minWidth: 0, outline: 'none',
             }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
