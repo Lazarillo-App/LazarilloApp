@@ -8,6 +8,7 @@ import { Modal, Boton, Campo, Entrada, Selector, Pastilla, Texto } from '@/compo
 import { diaLargo, isoHoy, textoError } from '@/componentes/produccion/util';
 import { RUBRO, ESTADO_EQUIPO } from './datos';
 import { crearSector } from '@/servicios/apiSectores';
+import EtiquetaListaModal from '@/componentes/etiquetas/EtiquetaListaModal';
 
 const DIAS = [[1, 'L'], [2, 'M'], [3, 'X'], [4, 'J'], [5, 'V'], [6, 'S'], [0, 'D']];
 const sxFecha = {
@@ -110,6 +111,7 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
   const [proveedor, setProveedor] = useState('');
   const [fecha, setFecha] = useState('');
   const [error, setError] = useState('');
+  const [etq, setEtq] = useState(false);
   useEffect(() => { if (abierto) { setO(orden); setNota(''); setCosto(''); setProveedor(''); setFecha(orden?.fecha || ''); setError(''); } }, [abierto, orden]);
   if (!abierto || !o) return null;
   const hacer = async (accion, body) => {
@@ -161,6 +163,7 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
             {o.costo != null && <div style={{ marginTop: 4, color: T.text2 }}>Costo {pesos(o.costo)}{o.proveedor ? ` · ${o.proveedor}` : ''}</div>}
             {o.costo == null && o.proveedor && <div style={{ marginTop: 4, color: T.text2 }}>{o.proveedor}</div>}
             {o.foto_url && <div style={{ marginTop: 8 }}><VerAdjunto url={o.foto_url} /></div>}
+            <div style={{ marginTop: 10 }}><Boton chico onClick={() => setEtq(true)} title="Etiqueta para pegar en el equipo: tarea, fecha, quién lo hizo y n.º de orden">🏷 Imprimir etiqueta</Boton></div>
           </div>
         )}
         {ctx?.planifica && (
@@ -180,6 +183,11 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
           </div>
         )}
       </div>
+      <EtiquetaListaModal abierto={etq} onCerrar={() => setEtq(false)} businessId={businessId} cel={cel} tipo="mantenimiento"
+        datos={{ orden_id: o.id, equipo: o.equipo }}
+        etiqueta={{ titulo: o.equipo, texto: o.titulo,
+          lineas: [{ k: 'Fecha', v: o.hecha_at ? new Date(o.hecha_at).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '', grande: true }],
+          pie: [o.hizo || o.proveedor ? `Realizó: ${o.hizo || o.proveedor}` : '', `OM: ${o.id}`] }} />
     </Modal>
   );
 }

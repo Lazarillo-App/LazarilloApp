@@ -411,7 +411,7 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
       </Modal>
       <AjustarModal abierto={!!ajustar} item={ajustar} tarea={t} insumos={d?.insumos || []} cel={cel} onCerrar={() => setAjustar(null)}
         onAplicar={(cant) => hacer(() => ProduccionAPI.escalar(businessId, t.id, ajustar.id ? { item_id: ajustar.id, cantidad: cant } : { receta_item_id: ajustar.receta_item_id, cantidad: cant }))} />
-      <EtiquetasModal abierto={etiquetas} onCerrar={() => setEtiquetas(false)} tarea={t} etiqueta={d?.etiqueta} cel={cel} />
+      <EtiquetasModal abierto={etiquetas} onCerrar={() => setEtiquetas(false)} businessId={businessId} tarea={t} etiqueta={d?.etiqueta} cel={cel} />
       <DialogoCambio abierto={!!cambio} item={cambio} cel={cel} onCerrar={() => setCambio(null)} businessId={businessId} tandas={t?.tandas}
         permiteReceta={t?.tipo === 'produccion'}
         onGuardar={(body) => hacer(() => (cambio?.id

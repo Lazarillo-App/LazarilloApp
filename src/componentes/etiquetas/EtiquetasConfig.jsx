@@ -1,0 +1,129 @@
+// src/componentes/etiquetas/EtiquetasConfig.jsx
+// Formato de las etiquetas del negocio (usuaria 01/12/2026): qué impresora / rollo usan, o hoja A4 si no tienen
+// impresora de etiquetas. Vista previa, «Imprimir una de prueba» y las últimas impresas.
+// Se usa como tarjeta en Configuración › Conexiones y como ventana desde cada «Imprimir etiqueta» (⚙ Formato).
+import React, { useEffect, useState } from 'react';
+import { T, FT, FB } from '@/componentes/ui/temaDiego';
+import { Modal, Boton, Campo, Entrada, Texto } from '@/componentes/produccion/ui';
+import { FORMATOS, CONFIG_INICIAL, medidas, documento, imprimir, EtiquetasAPI } from './formatos';
+import { useLogoNegocio } from './useEtiquetas';
+
+const EJEMPLO = { titulo: 'Salsa de tomate', lineas: [{ k: 'Elab.', v: '01/12/26' }, { k: 'Vence', v: '05/12/26', grande: true }], pie: ['L261201-123', 'Martín'], nota: 'Heladera: 4 días' };
+
+/** Vista previa del tamaño real (escalada para que entre). */
+export function VistaEtiqueta({ cfg, etiqueta, logo, maxAncho = 300 }) {
+  const { ancho, alto } = medidas(cfg);
+  const pxmm = 3.78;
+  const escala = Math.min(1.6, maxAncho / (ancho * pxmm));
+  return (
+    <div style={{ width: ancho * pxmm * escala, height: alto * pxmm * escala, overflow: 'hidden', border: `1px solid ${T.border2}`, borderRadius: 6, background: '#fff', boxShadow: T.sombraSuave }}>
+      <iframe title="Vista previa de la etiqueta" srcDoc={documento({ cfg: { ...cfg, formato: cfg.formato === 'a4' ? 'medida' : cfg.formato, ancho_mm: ancho, alto_mm: alto }, etiquetas: [etiqueta], logo, imprimir: false })}
+        style={{ width: ancho * pxmm, height: alto * pxmm, border: 0, transform: `scale(${escala})`, transformOrigin: '0 0', pointerEvents: 'none' }} />
+    </div>
+  );
+}
+
+function Formulario({ businessId, onGuardado }) {
+  const logo = useLogoNegocio();
+  const [cfg, setCfg] = useState(null);
+  const [puede, setPuede] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const [hist, setHist] = useState(null);
+  useEffect(() => {
+    EtiquetasAPI.config(businessId).then((r) => { setCfg(r?.config || CONFIG_INICIAL); setPuede(!!r?.puede_configurar); }).catch(() => setCfg(CONFIG_INICIAL));
+  }, [businessId]);
+  if (!cfg) return <Texto sutil>Cargando…</Texto>;
+  const f = FORMATOS.find((x) => x.id === cfg.formato) || FORMATOS[0];
+  const set = (k, v) => { setCfg((c) => ({ ...c, [k]: v })); setMsg(''); };
+
+  const guardar = async () => {
+    setGuardando(true); setError(''); setMsg('');
+    try { const r = await EtiquetasAPI.guardar(businessId, cfg); setCfg(r.config); setMsg('Formato guardado ✓'); onGuardado?.(r.config); }
+    catch (e) { setError(e?.data?.message || 'No se pudo guardar.'); }
+    finally { setGuardando(false); }
+  };
+  const prueba = () => {
+    imprimir({ cfg, etiquetas: [EJEMPLO], titulo: 'Etiqueta de prueba', logo });
+    EtiquetasAPI.registrar(businessId, { tipo: 'prueba', titulo: 'Etiqueta de prueba', copias: 1, datos: { formato: cfg.formato } });
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FB }}>
+      <Texto sutil>Elegí cómo imprimís. Se imprime desde el navegador, con la impresora que tenga la compu, tablet o celular. Si no tienen impresora de etiquetas, la hoja A4 sale en cualquier impresora.</Texto>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
+        {FORMATOS.map((x) => (
+          <button key={x.id} type="button" disabled={!puede} onClick={() => set('formato', x.id)}
+            style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 12, cursor: puede ? 'pointer' : 'default', fontFamily: FB,
+              border: `1.5px solid ${cfg.formato === x.id ? T.ink : T.border2}`, background: cfg.formato === x.id ? '#EEF3FA' : T.band }}>
+            <div style={{ fontWeight: 700, fontSize: 13.5, color: T.text }}>{x.nombre}</div>
+            {x.detalle && <div style={{ fontSize: 12, color: T.text3, marginTop: 2 }}>{x.detalle}</div>}
+          </button>
+        ))}
+      </div>
+      {(f.largo || f.medida) && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {f.medida && <Campo label="Ancho (mm)" style={{ width: 120 }}><Entrada inputMode="decimal" disabled={!puede} value={cfg.ancho_mm ?? ''} onChange={(e) => set('ancho_mm', e.target.value)} /></Campo>}
+          <Campo label={f.largo ? 'Largo de cada etiqueta (mm)' : 'Alto (mm)'} style={{ width: 190 }}>
+            <Entrada inputMode="decimal" disabled={!puede} value={cfg.alto_mm ?? (f.largo ? 40 : '')} onChange={(e) => set('alto_mm', e.target.value)} />
+          </Campo>
+        </div>
+      )}
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: T.text2 }}>
+        <input type="checkbox" disabled={!puede} checked={!!cfg.con_logo} onChange={(e) => set('con_logo', e.target.checked)} />
+        Con el logo del negocio{!logo ? ' (el negocio todavía no tiene logo cargado)' : ''}
+      </label>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div>
+          <div style={{ fontSize: 12, color: T.text3, marginBottom: 6 }}>Así sale ({medidas(cfg).ancho} × {medidas(cfg).alto} mm):</div>
+          <VistaEtiqueta cfg={cfg} etiqueta={EJEMPLO} logo={logo} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 200 }}>
+          <Boton onClick={prueba}>🖨 Imprimir una de prueba</Boton>
+          {puede && <Boton primario deshabilitado={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar formato'}</Boton>}
+          {!puede && <Texto sutil style={{ fontSize: 12 }}>El formato lo cambia el dueño, el admin o el jefe de cocina.</Texto>}
+          {msg && <span style={{ color: T.ok, fontSize: 13, fontWeight: 600 }}>{msg}</span>}
+          {error && <span style={{ color: T.bad, fontSize: 13 }}>{error}</span>}
+        </div>
+      </div>
+      {puede && (
+        <div>
+          {hist === null
+            ? <span onClick={() => EtiquetasAPI.historial(businessId).then((r) => setHist(r.impresiones || [])).catch(() => setHist([]))}
+                style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer' }}>Ver las últimas etiquetas impresas</span>
+            : (
+              <div>
+                <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text, marginBottom: 4 }}>Últimas impresas</div>
+                {!hist.length ? <Texto sutil>Todavía no se imprimió ninguna.</Texto> : hist.map((h) => (
+                  <div key={h.id} style={{ fontSize: 12.5, color: T.text2, padding: '4px 0', borderBottom: `1px solid ${T.border}` }}>
+                    <b style={{ color: T.text }}>{h.titulo || h.tipo}</b> · {h.copias} · {h.usuario || '—'} · {new Date(h.created_at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                ))}
+              </div>
+            )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Tarjeta para Configuración › Conexiones. */
+export function EtiquetasConfigCard({ businessId }) {
+  return (
+    <div style={{ border: `1px solid ${T.border}`, borderRadius: 14, background: T.band, padding: '14px 16px', marginBottom: 16 }}>
+      <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 15, color: T.text, marginBottom: 8 }}>🏷 Impresión de etiquetas</div>
+      <Formulario businessId={businessId} />
+    </div>
+  );
+}
+
+/** Ventana (desde «⚙ Formato» en las de imprimir). */
+export default function EtiquetasConfigModal({ abierto, onCerrar, businessId, cel, onGuardado }) {
+  if (!abierto) return null;
+  return (
+    <Modal abierto={abierto} onCerrar={onCerrar} cel={cel} ancho={760} titulo="🏷 Formato de las etiquetas">
+      <Formulario businessId={businessId} onGuardado={(c) => { onGuardado?.(c); }} />
+    </Modal>
+  );
+}

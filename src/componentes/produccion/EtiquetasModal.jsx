@@ -1,19 +1,21 @@
 // src/componentes/produccion/EtiquetasModal.jsx
 // Etiquetas de una producción (como «aux_etiqueta» de la planilla): nombre, elaboración,
 // vencimiento (elaboración + días de vida útil del elaborado), lote, quién lo hizo y cómo se
-// conserva. Se imprimen desde el navegador: varias por hoja, del tamaño de una etiqueta común.
+// conserva. Se imprimen desde el navegador con el formato del negocio (impresora de etiquetas o hoja A4, 01/12/2026).
 import React, { useEffect, useState } from 'react';
 import CampoFecha from '../CampoFecha';
 import { T, FB } from '@/componentes/ui/temaDiego';
 import { Modal, Boton, Campo, Entrada, Texto } from './ui';
 import { isoHoy, sumarDias, fmtCant } from './util';
+import { medidas, imprimir as imprimirEtiquetas, EtiquetasAPI } from '@/componentes/etiquetas/formatos';
+import EtiquetasConfigModal, { VistaEtiqueta } from '@/componentes/etiquetas/EtiquetasConfig';
+import { useFormatoEtiquetas, useLogoNegocio } from '@/componentes/etiquetas/useEtiquetas';
 
 const sxFecha = {
   '& .MuiInputBase-root': { height: 40, fontFamily: FB, fontSize: 14, color: T.text, bgcolor: '#fff', borderRadius: '10px' },
   '& .MuiOutlinedInput-notchedOutline': { borderColor: T.border2 },
 };
 const ddmm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : '');
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function aIso(fecha) {
   if (!fecha) return isoHoy();
@@ -22,7 +24,10 @@ function aIso(fecha) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel }) {
+export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel, businessId }) {
+  const { cfg, puede, recargar } = useFormatoEtiquetas(abierto ? businessId : null);
+  const logo = useLogoNegocio();
+  const [formato, setFormato] = useState(false);
   const [copias, setCopias] = useState('1');
   const [elab, setElab] = useState(isoHoy());
   const [venc, setVenc] = useState('');
@@ -39,33 +44,15 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
   const conserva = [etiqueta?.heladera && `Heladera: ${etiqueta.heladera}`, etiqueta?.freezer && `Freezer: ${etiqueta.freezer}`].filter(Boolean).join(' · ');
   const datos = { nombre: tarea.titulo, elab, venc, lote: etiqueta?.lote, quien: tarea.responsable || '', conserva, contenido: contenido.trim() };
 
+  const una = {
+    titulo: datos.nombre, texto: datos.contenido,
+    lineas: [{ k: 'Elab.', v: ddmm(datos.elab) }, { k: 'Vence', v: datos.venc ? ddmm(datos.venc) : '—', grande: true }],
+    pie: [datos.lote || '', datos.quien], nota: datos.conserva,
+  };
   const imprimir = () => {
-    const n = Math.max(1, Math.min(200, Number(copias) || 1));
-    const una = `<div class="et">
-      <div class="nom">${esc(datos.nombre)}</div>
-      ${datos.contenido ? `<div class="cont">${esc(datos.contenido)}</div>` : ''}
-      <div class="fila"><span>Elab.</span><b>${ddmm(datos.elab)}</b></div>
-      <div class="fila venc"><span>Vence</span><b>${datos.venc ? ddmm(datos.venc) : '—'}</b></div>
-      <div class="pie"><span>${esc(datos.lote || '')}</span><span>${esc(datos.quien)}</span></div>
-      ${datos.conserva ? `<div class="cons">${esc(datos.conserva)}</div>` : ''}
-    </div>`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Etiquetas ${esc(datos.nombre)}</title><style>
-      @page { margin: 6mm; } body { margin: 0; font-family: Arial, sans-serif; color: #000; }
-      .hoja { display: flex; flex-wrap: wrap; gap: 3mm; }
-      .et { width: 60mm; height: 40mm; box-sizing: border-box; border: 1px solid #000; border-radius: 2mm; padding: 2.5mm 3mm;
-            display: flex; flex-direction: column; gap: 1mm; page-break-inside: avoid; overflow: hidden; }
-      .nom { font-weight: 800; font-size: 11pt; line-height: 1.1; max-height: 2.3em; overflow: hidden; }
-      .cont { font-size: 8.5pt; }
-      .fila { display: flex; justify-content: space-between; font-size: 9pt; }
-      .venc b { font-size: 12pt; }
-      .pie { margin-top: auto; display: flex; justify-content: space-between; font-size: 7.5pt; }
-      .cons { font-size: 7pt; line-height: 1.1; }
-    </style></head><body><div class="hoja">${Array.from({ length: n }, () => una).join('')}</div>
-    <script>window.onload = function () { window.print(); };</script></body></html>`;
-    const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(html);
-    w.document.close();
+    imprimirEtiquetas({ cfg, etiquetas: [una], copias, titulo: `Etiquetas ${datos.nombre}`, logo });
+    EtiquetasAPI.registrar(businessId, { tipo: 'produccion', titulo: datos.nombre, copias: Number(copias) || 1,
+      datos: { tarea_id: tarea.id, elab: datos.elab, venc: datos.venc, lote: datos.lote, quien: datos.quien } });
   };
 
   return (
@@ -86,18 +73,14 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
           <Entrada value={contenido} maxLength={40} onChange={(e) => setContenido(e.target.value)} placeholder="Ej.: 1 kg / 10 porciones" />
         </Campo>
         <div>
-          <Texto sutil style={{ marginBottom: 6 }}>Así sale:</Texto>
-          <div style={{ width: 240, minHeight: 160, border: `1.5px solid ${T.ink}`, borderRadius: 8, padding: '10px 12px', fontFamily: 'Arial, sans-serif',
-            display: 'flex', flexDirection: 'column', gap: 4, background: '#fff', boxSizing: 'border-box' }}>
-            <div style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.1 }}>{datos.nombre}</div>
-            {datos.contenido && <div style={{ fontSize: 12 }}>{datos.contenido}</div>}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}><span>Elab.</span><b>{ddmm(datos.elab)}</b></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}><span>Vence</span><b style={{ fontSize: 16 }}>{datos.venc ? ddmm(datos.venc) : '—'}</b></div>
-            <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontFamily: FB }}><span>{datos.lote}</span><span>{datos.quien}</span></div>
-            {datos.conserva && <div style={{ fontSize: 9.5, color: '#333' }}>{datos.conserva}</div>}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
+            <Texto sutil>Así sale ({medidas(cfg).nombre}):</Texto>
+            {puede && <span onClick={() => setFormato(true)} style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer', fontFamily: FB }}>⚙ Formato</span>}
           </div>
+          <VistaEtiqueta cfg={cfg} etiqueta={una} logo={logo} maxAncho={cel ? 260 : 300} />
         </div>
       </div>
+      <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={() => { recargar(); setFormato(false); }} />
     </Modal>
   );
 }
