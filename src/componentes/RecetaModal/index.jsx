@@ -89,6 +89,7 @@ import EditarItemModal from '@/componentes/EditarItemModal';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
 import RecetaConsultaCelular from './RecetaConsultaCelular';
+import ComprasInsumoCelular from './ComprasInsumoCelular';
 import RecetaServicio from './RecetaServicio';
 
 /* ════════════════════════════════════════
@@ -154,7 +155,6 @@ export default function RecetaModal({
   const verFicha = conPestanasArt && tabArt === 'ficha';
   // Celular: la receta del artículo/promo es solo de consulta (Diego 20/11/2026). RecetaConsultaCelular.jsx
   const celular = useCelular();
-  const consultaCel = celular && !modoInsumo && !verFicha;
   const fichaSucioRef = useRef(false);
   const onFichaSucio = useCallback((v) => { fichaSucioRef.current = v; }, []);
   // Estado y acciones de la ficha: sus botones van en el MISMO pie que la receta (Diego 19/11/2026).
@@ -169,6 +169,8 @@ export default function RecetaModal({
   const [fotoChica, setFotoChica] = useState(false); // 'merma' | 'receta' | 'compras' | 'equivalencias' — solo aplica si modoInsumo
   // Selector previo: null = mostrar selector (solo en modoInsumo), true = ya eligió, mostrar modal
   const [entradaElegida, setEntradaElegida] = useState(!modoInsumo || saltarSelector);
+  // Celular: también la receta de un elaborado se ve en modo consulta (Diego 30/11/2026).
+  const consultaCel = celular && !verFicha && (!modoInsumo || ((tab === 'receta' || tab === 'compras') && entradaElegida));
   // Rango de la pestaña Compras: por defecto los últimos 5 años, pero el botón
   // "📅 Fechas" del detalle puede pisarlo con un rango puntual — se mantiene
   // mientras el modal sigue abierto (incluso saltando de insumo vía el ranking
@@ -1493,7 +1495,6 @@ export default function RecetaModal({
     if (rendimientoUnidad === 'ml' || rendimientoUnidad === 'gr') return raw / 1000;
     return raw;
   }, [rendimiento, rendimientoUnidad]);
-
   // Label para el cuadro "Costo / unidad" según el rendimiento del lote
   const labelPorUnidad = useMemo(() => {
     const unidadStr = {
@@ -2800,9 +2801,37 @@ export default function RecetaModal({
           </>)}
           {consultaCel && (
             <RecetaConsultaCelular
-              tipo={promoMode ? 'PROMOCIÓN' : 'ARTÍCULO'} id={articulo?.id} nombre={artNombre} loading={loading}
+              tipo={modoInsumo ? (tab === 'compras' ? 'INSUMO · COMPRAS' : 'ELABORADO') : promoMode ? 'PROMOCIÓN' : 'ARTÍCULO'} id={articulo?.id} nombre={artNombre} loading={loading}
+              cuerpo={modoInsumo && tab === 'compras' ? (() => {
+                const insC = insumos.find(i => String(i.id) === String(articulo?.id));
+                return (
+                  <ComprasInsumoCelular insumoId={articulo?.id} bizId={comprasBizId} rango={comprasRango}
+                    unidad={canonicalUnit(insC?.unidad_med || 'u')} costoActual={Number(conPrecioDelLocal(insC || {})?.precio_ref) || 0}
+                    manualDesde={insC?.precio_manual_at || null} />
+                );
+              })() : null}
+              pie={modoInsumo && tab === 'compras' ? 'Solo consulta. Las compras se cargan desde la compu.' : undefined}
+              elaborado={modoInsumo ? {
+                costoLote: costoTotalMostrado, porUnidad: costoXRendimiento, rinde: Number(rendimiento) || 1,
+                unidad: ({ porcion: 'porción', media_porcion: 'media porción', u: 'unidad', lt: 'litro', kg: 'kilo' })[unidadCanonicaRend] || 'porción',
+              } : null}
               items={items.filter(it => it.supplyId || it.articleRefId).map((it, i) => ({
                 key: `${it.articleRefId ?? ''}-${it.supplyId ?? ''}-${i}`,
+                // Tocar un ingrediente navega (Diego 30/11/2026): artículo de una promo o elaborado → su
+                // receta; insumo comprado → sus compras. Usa la misma pila de modales que la compu.
+                onClick: () => {
+                  if (it.articleRefId) {
+                    const artId = Number(it.articleRefId);
+                    const art = (allArticulos || []).find(a => Number(a.id ?? a.articulo_id) === artId);
+                    pushElaborado({ id: artId, nombre: it.supplyNombre || art?.nombre || `#${artId}`, precio: Number(art?.precio) || 0, esArticulo: true });
+                    return;
+                  }
+                  if (!it.supplyId) return;
+                  const ins = insumos.find(x => String(x.id) === String(it.supplyId));
+                  const esElab = !!localRecetasElaborados?.[String(it.supplyId)] || ins?.es_elaborado === true;
+                  pushElaborado({ id: it.supplyId, nombre: it.supplyNombre, precio: ins?.precio_ref || 0, initialTab: esElab ? 'receta' : 'compras' });
+                },
+                destino: it.articleRefId ? 'receta' : (localRecetasElaborados?.[String(it.supplyId)] ? 'receta' : 'compras'),
                 nombre: it.supplyNombre, cantidad: it.cantidad, unidad: it.unidad,
                 costo: itemsConUnidadRota.includes(it) ? 0 : calcCostoItem(it),
                 sinPromo: promoMode && it.articleRefId ? (Number(getPrecioSinPromo(it.articleRefId)) || 0) * (Number(it.cantidad) || 0) : 0,
