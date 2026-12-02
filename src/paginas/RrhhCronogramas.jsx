@@ -845,7 +845,7 @@ export default function RrhhCronogramas() {
   };
   const guardarEspacio = async (nombre) => {
     const nuevo = !!espacioSel?.nuevo;
-    const clave = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const clave = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
     if ((config?.espacios || []).some((e) => e.id !== espacioSel?.id && clave(e.nombre) === clave(nombre))) {
       avisar(`Ya hay un espacio «${nombre}».`, 'error');
       return;
@@ -1072,10 +1072,11 @@ export default function RrhhCronogramas() {
   return (
     <div style={{ background: T.bg, minHeight: 'calc(100vh - 64px)', padding: cel ? '6px 8px 6px' : '14px 18px 40px', boxSizing: 'border-box',
       // maximizado: ocupa toda la ventana; los modales y avisos son hijos, así que quedan encima
-      ...(maximizado || cel ? { position: 'fixed', inset: 0, zIndex: 1250, overflow: 'auto', minHeight: 0 } : {}) }}>
+      ...(maximizado || cel ? { position: 'fixed', inset: 0, zIndex: vertical ? 1450 : 1250, overflow: 'auto', minHeight: 0 } : {}) }}>
       {/* celular parado: la grilla de 7 días no entra → pedir que lo giren */}
       {vertical && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 1300, background: T.bg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 28, textAlign: 'center', gap: 14 }}>
+        // Por encima de los avisos de la campanita (1400): «Girá el celu» no se tapa (Diego 02/12/2026).
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1450, background: T.bg, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 28, textAlign: 'center', gap: 14 }}>
           <div style={{ fontSize: 54, lineHeight: 1, transform: 'rotate(-90deg)' }}>📱</div>
           <div style={{ fontFamily: FT, fontWeight: 800, fontSize: 20, color: T.text }}>Girá el celu</div>
           <div style={{ fontFamily: FB, fontSize: 14, color: T.text2, maxWidth: 280 }}>El cronograma muestra los 7 días: acostado se ve entero.</div>
