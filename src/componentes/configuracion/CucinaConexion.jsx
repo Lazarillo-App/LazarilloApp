@@ -11,6 +11,7 @@ import { CucinaAPI } from '@/servicios/apiCucina';
 import { showConfirm } from '@/servicios/appConfirm';
 import { showAlert } from '@/servicios/appAlert';
 import { downwardMenuProps } from '@/utils/menuProps';
+import HistorialLinea from './HistorialLinea';
 
 const fecha = (iso) => (iso ? new Date(String(iso).length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const fechaHora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
@@ -182,11 +183,12 @@ export default function CucinaConexion({ businessId, themeColor = '#2492C8', enA
           <Stack spacing={1}>
             <Typography variant="body2" color="text.secondary">
               {est.sincronizando
-                ? 'Trayendo datos de Cucina… la primera vez son 3 meses, puede tardar unos minutos.'
+                ? 'Trayendo datos de Cucina… la primera vez son los últimos 3 meses (lo anterior se suma de a poco cada noche), puede tardar unos minutos.'
                 : est.ventas_hasta ? <>Datos al día hasta el <b style={{ color: '#15213E' }}>{fecha(est.ventas_hasta)}</b></> : 'Todavía no se trajeron datos.'}
               {est.ultimo_sync_at && !est.sincronizando ? ` · última lectura ${fechaHora(est.ultimo_sync_at)}` : ''}
               {' · '}se actualiza sola todas las noches.
             </Typography>
+            <HistorialLinea historial={est.historial} ventasHasta={est.ventas_hasta} />
             {resumen(est.ultimo_resumen) && !est.sincronizando && (
               <Typography variant="body2" color="text.secondary">Última lectura: {resumen(est.ultimo_resumen)}.</Typography>
             )}

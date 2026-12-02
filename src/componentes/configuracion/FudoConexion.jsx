@@ -15,6 +15,7 @@ import { FudoAPI } from '@/servicios/apiFudo';
 import { showConfirm } from '@/servicios/appConfirm';
 import { showAlert } from '@/servicios/appAlert';
 import FudoProductos from './FudoProductos';
+import HistorialLinea from './HistorialLinea';
 
 const fecha = (iso) => (iso ? new Date(String(iso).length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const fechaHora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
@@ -206,11 +207,12 @@ export default function FudoConexion({ businessId, themeColor = '#2492C8', enAlt
           <Stack spacing={1}>
             <Typography variant="body2" color="text.secondary">
               {est.sincronizando
-                ? 'Trayendo ventas de Fudo… la primera vez son 3 meses y puede tardar unos minutos.'
+                ? 'Trayendo ventas de Fudo… la primera vez son los últimos 3 meses (lo anterior se suma de a poco cada noche) y puede tardar unos minutos.'
                 : est.ventas_hasta ? <>Ventas al día hasta el <b style={{ color: '#15213E' }}>{fecha(est.ventas_hasta)}</b></> : 'Todavía no se trajeron ventas.'}
               {est.ultimo_sync_at && !est.sincronizando ? ` · última lectura ${fechaHora(est.ultimo_sync_at)}` : ''}
               {' · '}se actualiza sola todas las noches.
             </Typography>
+            <HistorialLinea historial={est.historial} ventasHasta={est.ventas_hasta} />
             {resumenMaestros(est.maestros_resumen) && (
               <Typography variant="body2" color="text.secondary">Última lectura de Fudo: {resumenMaestros(est.maestros_resumen)}.</Typography>
             )}
