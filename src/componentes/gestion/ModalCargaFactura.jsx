@@ -22,6 +22,19 @@ import FichaProveedor from "@/componentes/gestion/FichaProveedor";
 import SpotlightTour from "@/componentes/SpotlightTour";
 import { useRecorrido } from "@/hooks/useRecorrido";
 
+// Pantalla angosta (celular, #143): las grillas de Gastos varios se apilan en una columna.
+function useAngosto(px = 700) {
+  const q = `(max-width: ${px}px)`;
+  const [a, setA] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const f = () => setA(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, [q]);
+  return a;
+}
+
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const TIPOS_CPB = ["FcA", "FcB", "FcC", "Ticket", "NC-A"];
 // Tipos viejos o abreviados (FCA, A, Tic, Z…) al valor del desplegable: si no, el select queda
@@ -598,6 +611,7 @@ function ModalNuevaCarga(props) {
     vista = "nueva", editRowId = null, editable = false, aviso = null, onEditar, onEliminado, onRepetir, embebido = false,
     reglaEmpleadoDe = () => null } = props;
   const soloVer = vista === "ver";
+  const angosto = useAngosto();
   // ── Adaptación a datos reales (lo único que cambia respecto del prototipo v136) ──
   const HOY = hoyISO();
   const PDVS = [...new Set(pdvsRef.map((p) => p.nombre))];
@@ -1967,9 +1981,9 @@ function ModalNuevaCarga(props) {
 
           </>
         ) : (
-          <div style={{ padding: 14, display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(320px, 40%)", gap: 14, alignItems: "start" }}>
+          <div style={{ padding: angosto ? 10 : 14, display: "grid", gridTemplateColumns: angosto ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(320px, 40%)", gap: 14, alignItems: "start" }}>
           <div style={{ minWidth: 0 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: angosto ? "minmax(0, 1fr)" : "1fr 1fr", gap: 10 }}>
             {/* Primer renglón: el período donde estaba la fecha y la fecha del gasto arriba del rubro (Diego 23/11/2026). */}
             <SelectorPeriodo enCampo refCampo={refsT.periodo} valor={periodoV} onCambio={elegirPeriodoManual} titulo="Mes del gasto" />
             <div><span style={{ ...lab, display: "flex", justifyContent: "space-between", gap: 8 }}>Fecha del gasto
@@ -2053,7 +2067,7 @@ function ModalNuevaCarga(props) {
               {!pagarV && <span style={{ fontSize: 12, fontWeight: 400, color: "#999" }}>— queda IMPAGO: aparece en Impagas y lo pagás después desde la cta cte de Gastos Varios</span>}
             </label>
             {pagarV && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 140px 1fr" + (pidePagoId ? " 160px" : ""), gap: 10, marginTop: 10, alignItems: "end" }}>
+              <div style={{ display: "grid", gridTemplateColumns: angosto ? "minmax(0, 1fr) minmax(0, 1fr)" : "1fr 140px 1fr" + (pidePagoId ? " 160px" : ""), gap: 10, marginTop: 10, alignItems: "end" }}>
                 <div><span style={{ ...lab, display: "flex", justifyContent: "space-between", gap: 6 }}>Medio
                     {medioHabV && medioPago === medioHabV && <span title="Es el medio que más se usó en las últimas cargas de este concepto" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>el habitual</span>}</span>
                   <select style={sel} value={medioPago} onChange={(e) => { medioManualV.current = true; abmMedios.alElegir(setMedioPago)(e); }}>{!medioPago && <option value="">Elegí el medio…</option>}{abmMedios.opcion}
