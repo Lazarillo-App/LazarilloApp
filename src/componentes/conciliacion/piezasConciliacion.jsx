@@ -155,11 +155,12 @@ function CuentaMovs({ cuenta, diaFoco }) {
   const titulo = { padding: "8px 14px", fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".4px", color: C.tinta, fontWeight: 800, background: "#00000006", borderBottom: "1px solid " + C.line, display: "flex", justifyContent: "space-between" };
   return (
       <>
-        <div data-tour="cc-periodo" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", padding: "12px 18px 0", flexShrink: 0 }}>
+        {/* Celular (#122): los períodos en una tira que se desliza, de 40 px de alto */}
+        <div data-tour="cc-periodo" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: celu ? "nowrap" : "wrap", overflowX: celu ? "auto" : undefined, padding: celu ? "10px 10px 0" : "12px 18px 0", flexShrink: 0 }}>
           <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: ".4px", color: C.txt3, fontWeight: 800, marginRight: 4 }}>Período</span>
           {[["todo", "Todo"], ["mes", "Este mes"], ["ant", "Mes anterior"], ["anio", "Este año"], ["pers", "Personalizado"]].map(([k, l]) => (
             <button key={k} onClick={() => setPer(k)}
-              style={{ height: 30, padding: "0 12px", borderRadius: 15, cursor: "pointer", fontFamily: "'Archivo',sans-serif", fontSize: 12, fontWeight: 700, border: "1px solid " + (per === k ? C.celeste : C.line2), background: per === k ? "#5BC2EA1f" : C.white, color: per === k ? C.celesteDeep : C.txt2, whiteSpace: "nowrap" }}>{l}</button>
+              style={{ height: celu ? 40 : 30, padding: celu ? "0 14px" : "0 12px", borderRadius: celu ? 20 : 15, flexShrink: 0, cursor: "pointer", fontFamily: "'Archivo',sans-serif", fontSize: celu ? 13 : 12, fontWeight: 700, border: "1px solid " + (per === k ? C.celeste : C.line2), background: per === k ? "#5BC2EA1f" : C.white, color: per === k ? C.celesteDeep : C.txt2, whiteSpace: "nowrap" }}>{l}</button>
           ))}
           {per === "pers" && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginLeft: 4 }}>
@@ -168,8 +169,20 @@ function CuentaMovs({ cuenta, diaFoco }) {
               <input type="date" value={perH} min={perD || undefined} onChange={(e) => setPerH(e.target.value)} style={{ height: 30, boxSizing: "border-box", padding: "0 8px", borderRadius: 8, border: "1px solid " + C.line2, fontFamily: "'Archivo',sans-serif", fontSize: 12, color: C.txt }} />
             </span>
           )}
-          {rango && <span style={{ marginLeft: "auto", fontSize: 11.5, color: C.txt3, whiteSpace: "nowrap" }}>{fmtFA(rango[0])} – {fmtFA(rango[1])}</span>}
+          {rango && !celu && <span style={{ marginLeft: "auto", fontSize: 11.5, color: C.txt3, whiteSpace: "nowrap" }}>{fmtFA(rango[0])} – {fmtFA(rango[1])}</span>}
         </div>
+        {rango && celu && <div style={{ padding: "6px 12px 0", fontSize: 11.5, color: C.txt3 }}>{fmtFA(rango[0])} – {fmtFA(rango[1])}</div>}
+        {celu ? (
+          /* Celular (#122): los tres números en una tarjeta de renglones, no en tres columnas que no entran */
+          <div style={{ margin: "10px 10px", background: C.white, border: "1px solid " + C.line2, borderRadius: 10, padding: "4px 12px", flexShrink: 0 }}>
+            {[["Facturado", kFact, C.tinta], ["Cobrado", kCob, C.green], [rango ? "Saldo al " + fmtFA(rango[1] < iso(hoy) ? rango[1] : iso(hoy)) : "Saldo", kSaldo, kSaldo > 0 ? C.amber : C.green]].map(([l, v, col], i) => (
+              <div key={l} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: i ? "1px solid " + C.line : "none" }}>
+                <span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".4px", color: C.txt3, fontWeight: 700 }}>{l}{rango && !l.startsWith("Saldo") ? <span style={{ fontWeight: 600, textTransform: "none", letterSpacing: 0 }}> · período</span> : null}</span>
+                <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 16, color: col, whiteSpace: "nowrap" }}>{fmt(v)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, padding: "14px 18px", flexShrink: 0 }}>
           {[["Facturado", kFact, C.tinta], ["Cobrado", kCob, C.green], [rango ? "Saldo al " + fmtFA(rango[1] < iso(hoy) ? rango[1] : iso(hoy)) : "Saldo", kSaldo, kSaldo > 0 ? C.amber : C.green]].map(([l, v, col]) => (
             <div key={l} style={{ background: C.white, border: "1px solid " + C.line2, borderRadius: 10, padding: "9px 14px" }}>
@@ -178,12 +191,13 @@ function CuentaMovs({ cuenta, diaFoco }) {
             </div>
           ))}
         </div>
+        )}
         {/* listas: cada columna scrollea por su cuenta, con títulos fijos y ordenables */}
         <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: celu ? "minmax(0, 1fr)" : "minmax(0, 1.35fr) minmax(0, 1fr)", gridTemplateRows: celu ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr)", margin: celu ? "0 10px 10px" : "0 18px 18px", border: "1px solid " + C.line2, borderRadius: 10, overflow: "hidden", background: C.white }}>
           <div style={{ display: "flex", flexDirection: "column", minHeight: 0, [celu ? "borderBottom" : "borderRight"]: "1px solid " + C.line }}>
             <div style={titulo}><span>Compras ({fVis.length}){nDiaF > 0 && <span style={{ color: C.celesteDeep }}> · {nDiaF} del {fmtF(diaFoco)}</span>}</span>{totImp > 0 && <span style={{ color: C.amber }}>{totImp} con saldo</span>}</div>
             <div style={colHead}>
-              <Th label="Fecha" k="fecha" s={sF} set={setSF} w={78} />
+              <Th label="Fecha" k="fecha" s={sF} set={setSF} w={celu ? 46 : 78} />
               <Th label="Comprobante" k="comp" s={sF} set={setSF} flex />
               {!celu && <Th label="Medio" k="medio" s={sF} set={setSF} w={52} />}
               <Th label="Importe" k="imp" s={sF} set={setSF} w={84} right />
@@ -193,7 +207,7 @@ function CuentaMovs({ cuenta, diaFoco }) {
               {listF.length ? listF.map((f, i) => (
                 <div key={f.id || i} data-foco={f.fecha === diaFoco ? "1" : undefined} data-sel={selComp && nComp(f.comp) === selComp ? "1" : undefined} onClick={() => toggleComp(f.comp)} title="Ver los cobros de este comprobante"
                   style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12.5, cursor: "pointer", background: f.estado === "impaga" ? "#d94f6306" : f.estado === "parcial" ? "#c77d0806" : undefined, ...(f.fecha === diaFoco ? marca : {}), ...(selComp && nComp(f.comp) === selComp ? marcaSel : {}) }}>
-                  <span style={{ width: 78, flexShrink: 0, fontSize: 11, color: f.fecha === diaFoco ? C.celesteDeep : C.txt3, fontWeight: f.fecha === diaFoco ? 700 : 400, whiteSpace: "nowrap" }}>{fmtF(f.fecha)}{f.hora ? <span style={{ opacity: 0.7 }}> {f.hora}</span> : null}</span>
+                  <span style={{ width: celu ? 46 : 78, flexShrink: 0, fontSize: 11, color: f.fecha === diaFoco ? C.celesteDeep : C.txt3, fontWeight: f.fecha === diaFoco ? 700 : 400, whiteSpace: "nowrap" }}>{fmtF(f.fecha)}{f.hora && !celu ? <span style={{ opacity: 0.7 }}> {f.hora}</span> : null}</span>
                   <span style={{ flex: 1, minWidth: 0, color: C.txt2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.comp}</span>
                   {!celu && <span style={{ width: 52, flexShrink: 0, fontSize: 10.5, color: f.c === "cc" ? "#7c5fd3" : C.txt3, fontWeight: f.c === "cc" ? 700 : 400 }}>{medioLbl[f.c] || "—"}</span>}
                   <span style={{ width: 84, flexShrink: 0, textAlign: "right", fontFamily: "'Sora',sans-serif", fontWeight: 700, color: C.tinta }}>{fmt(f.total)}</span>
