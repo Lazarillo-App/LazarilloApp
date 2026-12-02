@@ -900,7 +900,7 @@ export default function ConfiguracionMain() {
                   if (!id) return;
                   const nombre = p.payload_after?.nombre || p.receta_nombre_actual
                     || p.insumo_nombre || p.articulo_nombre || '';
-                  setRecetaModalData({ id, nombre, esElaborado });
+                  setRecetaModalData({ id, nombre, esElaborado, sinReceta: !!p.sinReceta });
                 }}
               />
             </TabPanel>
@@ -979,7 +979,8 @@ export default function ConfiguracionMain() {
           {...(recetaModalData.esElaborado ? {
             modoInsumo: true,
             saltarSelector: true,
-            initialTab: 'receta',
+            // Insumo comprado (sin receta propia): abre en Compras, como desde el resto de la app.
+            initialTab: recetaModalData.sinReceta ? 'compras' : 'receta',
             getRecetaUrl: `${BASE}/businesses/${businessId}/insumos/${recetaModalData.id}/receta`,
             saveRecetaUrl: `${BASE}/businesses/${businessId}/insumos/${recetaModalData.id}/receta`,
           } : {})}
