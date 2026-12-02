@@ -1,5 +1,6 @@
 // src/utils/cropImage.js
 // Genera una imagen recortada (base64) a partir de la fuente + área de recorte + rotación.
+import { LADO_FOTO, CALIDAD_FOTO } from './achicarFoto';
 
 function createImage(url) {
   return new Promise((resolve, reject) => {
@@ -49,6 +50,17 @@ export async function getCroppedImg(imageSrc, pixelCrop, rotation = 0) {
   canvas.height = pixelCrop.height;
   ctx.putImageData(data, 0, 0);
 
+  // Achicar a LADO_FOTO de lado como máximo (una foto de celular pasa de varios MB a ~200 KB)
+  const escala = Math.min(1, LADO_FOTO / Math.max(pixelCrop.width, pixelCrop.height));
+  if (escala < 1) {
+    const chico = document.createElement('canvas');
+    chico.width = Math.round(pixelCrop.width * escala);
+    chico.height = Math.round(pixelCrop.height * escala);
+    const c2 = chico.getContext('2d');
+    c2.imageSmoothingQuality = 'high';
+    c2.drawImage(canvas, 0, 0, chico.width, chico.height);
+    return chico.toDataURL('image/jpeg', CALIDAD_FOTO);
+  }
   // Devolver como jpeg (más liviano que png para fotos)
-  return canvas.toDataURL('image/jpeg', 0.9);
+  return canvas.toDataURL('image/jpeg', CALIDAD_FOTO);
 }
