@@ -14,7 +14,7 @@ const fechaHora = (s) => new Date(s).toLocaleString('es-AR', { day: 'numeric', m
 const pesos = (n) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
 
 // ── Mise en place ────────────────────────────────────────────────────────────────────────────
-export function MiseEnPlace({ businessId, ctx, cel }) {
+export function MiseEnPlace({ businessId, ctx, cel, onAsignar }) {
   const [datos, setDatos] = useState(null);
   const [plaza, setPlaza] = useState(null);
   const [lista, setLista] = useState([]);
@@ -85,6 +85,9 @@ export function MiseEnPlace({ businessId, ctx, cel }) {
           <span style={{ flex: 1 }} />
           {msg && <span style={{ fontFamily: FB, fontSize: 12.5, color: msg.endsWith('✓') ? T.ok : T.bad }}>{msg}</span>}
           <Boton primario deshabilitado={!sucio} style={altoCel} onClick={guardar}>Guardar</Boton>
+          {/* Asignar (02/12/2026): se vuelve una tarea de la plaza con día, turno y quién la hace */}
+          {onAsignar && <Boton deshabilitado={sucio || !lista.length} style={altoCel} onClick={() => onAsignar(plaza)}
+            title={sucio ? 'Guardá primero' : !lista.length ? 'Cargá el mise en place de la plaza' : 'Programar el mise en place de esta plaza como tarea'}>📋 Asignar</Boton>}
         </div>
       </div>
     </div>

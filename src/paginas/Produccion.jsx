@@ -19,6 +19,7 @@ import EtiquetasSueltasModal from '@/componentes/etiquetas/EtiquetasSueltasModal
 import TareaDetalle from '@/componentes/produccion/TareaDetalle';
 import { TurnosModal, Estimados, Cambios, PanelGeneral, EquipoAreas } from '@/componentes/produccion/Paneles';
 import { MiseEnPlace, Registros, Consumos } from '@/componentes/produccion/Registros';
+import { MiPlaza, ControlesPlaza } from '@/componentes/produccion/PlazaCompleta';
 import Novedades from '@/componentes/produccion/Novedades';
 import Sugerencias from '@/componentes/produccion/Sugerencias';
 import { useNavigate } from 'react-router-dom';
@@ -206,9 +207,9 @@ export default function Produccion() {
 
   const pestañas = ctx.planifica
     ? [['turno', 'Semana'], ['persona', 'Por persona'], ['plaza', 'Por plaza'], ['sugerencia', 'Según ventas'], ['mias', 'Mis tareas'], ['panel', 'Panel'], ...(ctx.decide ? [['cambios', 'Cambios']] : []), ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades'], ['consumos', 'Consumos'],
-      ['mise', 'Mise en place'], ['estimados', 'Estimados'], ['equipo', 'Equipo']]
+      ['mise', 'Mise en place'], ['plazas', 'Plazas marcadas'], ['estimados', 'Estimados'], ['equipo', 'Equipo']]
     : [['mias', 'Mis tareas'], ['semana_staff', 'Semana'], ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades']];
-  const enSemana = ['turno', 'persona', 'plaza', 'semana_staff', 'panel', 'registros', 'consumos', 'sugerencia'].includes(vista);
+  const enSemana = ['turno', 'persona', 'plaza', 'semana_staff', 'panel', 'registros', 'consumos', 'sugerencia', 'plazas'].includes(vista);
   const mias = tareas.filter((t) => t.responsable_user_id === ctx.uid || (!t.responsable_user_id && !ctx.planifica));
 
   return (
@@ -274,14 +275,16 @@ export default function Produccion() {
           )
         )}
 
-        {vista === 'mias' && <MisTareas tareas={mias} dias={dias} lunes={lunes} setLunes={setLunes} onAbrir={(t) => setAbierta(t.id)} cel={cel} planifica={ctx.planifica} />}
+        {vista === 'mias' && <MisTareas tareas={mias} dias={dias} lunes={lunes} setLunes={setLunes} onAbrir={(t) => setAbierta(t.id)} cel={cel} planifica={ctx.planifica} businessId={bid} ctx={ctx} />}
         {vista === 'panel' && <PanelGeneral datos={panel} cel={cel} />}
         {vista === 'sugerencia' && <Sugerencias datos={sugerencias} cel={cel}
           onProgramar={(x) => setProgramar({ insumo_id: x.insumo_id, tandas: x.faltan, fecha: dias.includes(isoHoy()) ? isoHoy() : lunes })} />}
         {vista === 'estimados' && <Estimados businessId={bid} elaborados={elaborados} ctx={ctx} onCambio={cargarElaborados} cel={cel} />}
         {vista === 'cambios' && <Cambios cambios={cambios} onAbrir={(id) => setAbierta(id)} onDecidir={decidir} onAprobaciones={() => navigate('/configuracion?tab=6')} />}
         {vista === 'equipo' && <EquipoAreas businessId={bid} ctx={ctx} onCambio={cargarCtx} />}
-        {vista === 'mise' && <MiseEnPlace businessId={bid} ctx={ctx} cel={cel} />}
+        {vista === 'mise' && <MiseEnPlace businessId={bid} ctx={ctx} cel={cel}
+          onAsignar={(plazaId) => setProgramar({ tipo: 'mise_en_place', plaza_id: plazaId, fecha: dias.includes(isoHoy()) ? isoHoy() : lunes })} />}
+        {vista === 'plazas' && <ControlesPlaza businessId={bid} desde={lunes} hasta={sumarDias(lunes, 6)} cel={cel} />}
         {vista === 'registros' && <Registros businessId={bid} ctx={ctx} desde={lunes} hasta={sumarDias(lunes, 6)} cel={cel} />}
         {vista === 'novedades' && <Novedades businessId={bid} ctx={ctx} cel={cel} />}
         {vista === 'consumos' && <Consumos businessId={bid} desde={lunes} hasta={sumarDias(lunes, 6)} cel={cel} />}
@@ -341,14 +344,17 @@ function SemanaEjemplo({ dias, filas, cel, planifica, mostrar, onProgramar, onRe
 }
 
 /** El día del cocinero: sus tareas de hoy primero, las que están en curso arriba. */
-function MisTareas({ tareas, dias, lunes, setLunes, onAbrir, cel, planifica }) {
+function MisTareas({ tareas, dias, lunes, setLunes, onAbrir, cel, planifica, businessId, ctx }) {
   const hoy = isoHoy();
   const [dia, setDia] = useState(() => (dias.includes(hoy) ? hoy : dias[0]));
+  const [versionPlaza, setVersionPlaza] = useState(0);
   useEffect(() => { if (!dias.includes(dia)) setDia(dias.includes(hoy) ? hoy : dias[0]); }, [dias, dia, hoy]);
   const orden = { en_curso: 0, pausada: 1, pendiente: 2, hecha: 3, cancelada: 4 };
   const delDia = tareas.filter((t) => t.fecha === dia).sort((a, b) => orden[a.estado] - orden[b.estado] || (a.orden - b.orden));
   return (
     <div>
+      {/* Plaza completa (02/12/2026): marcar la plaza al empezar o al terminar el turno */}
+      <MiPlaza businessId={businessId} ctx={ctx} cel={cel} tareasHoy={tareas.filter((t) => t.fecha === hoy)} onCambio={() => setVersionPlaza((v) => v + 1)} />
       <div style={{ display: 'flex', gap: cel ? 3 : 4, overflowX: 'auto', paddingBottom: 6, marginBottom: 10, alignItems: 'center' }}>
         <Boton chico onClick={() => { setLunes(sumarDias(lunes, -7)); setDia(sumarDias(dia, -7)); }} title="Semana anterior">‹</Boton>
         {dias.map((d) => {
@@ -374,6 +380,8 @@ function MisTareas({ tareas, dias, lunes, setLunes, onAbrir, cel, planifica }) {
           {delDia.map((t) => <TarjetaTarea key={t.id} t={t} onAbrir={onAbrir} mostrar="turno" />)}
         </div>
       )}
+      <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text, margin: '18px 0 8px' }}>Mi plaza esta semana</div>
+      <ControlesPlaza businessId={businessId} desde={lunes} hasta={sumarDias(lunes, 6)} cel={cel} soloMias version={versionPlaza} />
     </div>
   );
 }

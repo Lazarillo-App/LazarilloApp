@@ -43,6 +43,9 @@ export const ProduccionAPI = {
   cambios: (bid) => http(`${base(bid)}/cambios`, sin),
   mise: (bid) => http(`${base(bid)}/mise`, sin),
   guardarMise: (bid, plazaId, items) => http(`${base(bid)}/mise/${plazaId}`, { method: 'PUT', body: { items } }),
+  // Plaza completa (02/12/2026): el cocinero marca su plaza al empezar o al terminar el turno.
+  marcarPlaza: (bid, plazaId, body) => http(`${base(bid)}/plazas/${plazaId}/control`, { method: 'POST', body }),
+  controlesPlaza: (bid, desde, hasta, mias) => http(`${base(bid)}/plazas/controles?desde=${desde}&hasta=${hasta}${mias ? '&mias=1' : ''}`, sin),
   mermas: (bid, desde, hasta) => http(`${base(bid)}/mermas?desde=${desde}&hasta=${hasta}`, sin),
   crearMerma: (bid, body, desde, hasta) => http(`${base(bid)}/mermas?desde=${desde}&hasta=${hasta}`, { method: 'POST', body }),
   desperdicios: (bid, desde, hasta) => http(`${base(bid)}/desperdicios?desde=${desde}&hasta=${hasta}`, sin),

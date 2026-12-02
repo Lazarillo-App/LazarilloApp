@@ -26,7 +26,7 @@ export default function ProgramarModal({ abierto, onCerrar, onGuardar, ctx, elab
 
   useEffect(() => {
     if (!abierto) return;
-    setTipo('produccion'); setBuscar(''); setInsumoId(inicial?.insumo_id || null); setTitulo(''); setTandas(inicial?.tandas ? String(inicial.tandas) : '1'); setError('');
+    setTipo(inicial?.tipo || 'produccion'); setBuscar(''); setInsumoId(inicial?.insumo_id || null); setTitulo(''); setTandas(inicial?.tandas ? String(inicial.tandas) : '1'); setError('');
     setFechas(inicial?.fecha ? [inicial.fecha] : []);
     setTurno(inicial?.turno_id ? String(inicial.turno_id) : String(ctx?.turnos?.[0]?.id ?? ''));
     setResp(inicial?.responsable_user_id ? String(inicial.responsable_user_id) : '');

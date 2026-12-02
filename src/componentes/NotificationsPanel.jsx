@@ -100,6 +100,8 @@ const COCINA_KINDS = {
   produccion_cambio: { icono: '🔁', color: '#C77C12', abrir: aTarea },
   produccion_nota: { icono: '💬', color: '#2F6FB2', abrir: aTarea },
   produccion_desperdicio: { icono: '🗑️', color: '#C0392B', abrir: () => '/produccion?vista=registros' },
+  // Plaza incompleta (02/12/2026): abre «Plazas marcadas».
+  produccion_plaza: { icono: '🧂', color: '#C77C12', abrir: () => '/produccion?vista=plazas' },
   // «Usar esta merma» (25/11/2026): abre Mermas y desperdicios, donde dueño/admin la pueden deshacer.
   produccion_merma_uso: { icono: '⚖️', color: '#C77C12', abrir: () => '/produccion?vista=registros' },
   produccion_decision: { icono: '✅', color: '#1F8A5B', abrir: aTarea },
@@ -627,6 +629,11 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
       if (notif.kind === 'produccion_desperdicio' || notif.metadata?.kind === 'produccion_desperdicio') {
         setOpen(false);
         navigate('/produccion?vista=registros');
+        return;
+      }
+      if (notif.metadata?.kind === 'produccion_plaza') {
+        setOpen(false);
+        navigate('/produccion?vista=plazas');
         return;
       }
       if (String(notif.kind || '').startsWith('produccion_')) {
