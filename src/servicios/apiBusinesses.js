@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-empty */
 import { BASE } from './apiBase';
+import { achicarFoto } from '@/utils/achicarFoto';
 
 /* ───────── helpers de fecha (front) ───────── */
 //const pad2 = (n) => String(n).padStart(2, '0');
@@ -409,7 +410,8 @@ export const BusinessesAPI = {
   },
 
   // ---- Logo: subir archivo (FormData) ----
-  uploadLogo: async (id, file) => {
+  uploadLogo: async (id, archivo) => {
+    const file = await achicarFoto(archivo, { lado: 800 });
     const fd = new FormData();
     fd.append('file', file, file?.name || 'logo.png');
 

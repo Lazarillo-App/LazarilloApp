@@ -50,6 +50,13 @@ const ddmmaaaa = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.s
 const nombreDe = (e) => `${e.nombre || ''}${e.apellido ? ` ${e.apellido}` : ''}`.trim();
 const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const bajaDe = (e) => e.fechaBaja || e.bajaMaxi || null;
+// Lunes de la semana de una fecha AAAA-MM-DD (para ordenar por el último cronograma en que estuvo).
+const semanaDe = (iso) => {
+  if (!iso) return null;
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
 // Celular: chips del alto del dedo (44 px, regla «Vista celular»).
 const CHIP_GRANDE = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '0 12px', fontSize: 12.5, borderRadius: 10 };
 
@@ -389,7 +396,10 @@ export default function RrhhNomina() {
         : filtro === 'noaplica' ? e.activo !== false && e.noAplica
         : e.activo === false))
       .filter((e) => !txt || normTxt(nombreDe(e)).includes(txt) || String(e.codigoMaxi || '').includes(txt) || normTxt(e.sector).includes(txt))
-      .sort((a, b) => nombreDe(a).localeCompare(nombreDe(b)));
+      // Primero los de los últimos cronogramas (Diego 02/12/2026): por la semana de su último turno,
+      // de la más reciente a la más vieja; dentro de la misma semana, por nombre. Los que nunca
+      // estuvieron en un cronograma van al final. Sin cronogramas, queda por nombre como antes.
+      .sort((a, b) => (semanaDe(b.ultimoTurno) || '').localeCompare(semanaDe(a.ultimoTurno) || '') || nombreDe(a).localeCompare(nombreDe(b)));
   }, [empleados, filtro, q]);
 
   // el PATCH devuelve el empleado sin lo aprendido (espacios, sugerencia): se conserva lo que ya estaba
@@ -563,7 +573,7 @@ export default function RrhhNomina() {
         {empleados.length > 0 && (
           <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, margin: '-6px 0 12px' }}>
             {historia.semanas > 0
-              ? `Cronogramas: los espacios se completan solos con las últimas 8 semanas. ${historia.alcanza ? '' : `Las sugerencias de baja aparecen cuando haya 8 semanas de cronogramas (van ${historia.semanas}).`}`
+              ? `Cronogramas: los espacios se completan solos con las últimas 8 semanas y arriba van los que estuvieron en los últimos cronogramas. ${historia.alcanza ? '' : `Las sugerencias de baja aparecen cuando haya 8 semanas de cronogramas (van ${historia.semanas}).`}`
               : 'Cronogramas: el espacio de cada uno se completa solo cuando lo pongas en un cronograma. Si alguien no va en cronogramas (contador, dueño), tocá su chip y marcalo No aplica.'}
           </div>
         )}
