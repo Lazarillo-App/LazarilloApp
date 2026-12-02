@@ -19,6 +19,7 @@ import {
   Alert,
   Chip,
   Popover,
+  useMediaQuery,
 } from '@mui/material';
 
 import NotificationsIcon from '@mui/icons-material/Notifications';
@@ -546,9 +547,12 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
   // recargar. Cerrarla (X) o abrirla la marca como leída.
   const toastsPendientes = useMemo(() => (notifications || [])
     .filter((n) => !n.read && (PROPOSAL_KINDS.has(n.metadata?.kind) || COCINA_KINDS[n.metadata?.kind])), [notifications]);
-  const proposalToasts = useMemo(() => toastsPendientes.slice(0, 4)
+  // En el celular, uno solo (Diego 02/12/2026: 4 avisos tapaban la pantalla entera); el resto, en «+N avisos más».
+  // Celular parado (angosto) o acostado (bajo).
+  const celular = useMediaQuery('(max-width: 599.95px), (max-height: 499.95px)');
+  const proposalToasts = useMemo(() => toastsPendientes.slice(0, celular ? 1 : 4)
     .map((n) => ({ id: n.id, message: n.message, title: n.title, kind: n.metadata?.kind, meta: n.metadata || {} })),
-  [toastsPendientes]);
+  [toastsPendientes, celular]);
   const toastsDeMas = toastsPendientes.length - proposalToasts.length;
 
   const cerrarToast = (id) => markAsRead([id]);
