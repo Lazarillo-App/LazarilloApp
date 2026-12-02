@@ -352,9 +352,9 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
     const toolbar = (rotulo, placeholder) => (<div className="flex flex-wrap items-center gap-2 mb-2.5 shrink-0">
       <span className="text-[11.5px] font-bold uppercase tracking-wide text-zinc-500">{rotulo}</span>
       {per !== "hist" && (<>
-          <button type="button" onClick={() => mover(-1)} className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 text-[13px] text-zinc-600">‹</button>
+          <button type="button" onClick={() => mover(-1)} className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 text-[13px] text-zinc-600 max-sm:min-h-10 max-sm:min-w-10">‹</button>
           <span className="min-w-[70px] text-center text-[12.5px] font-bold">{per === "anio" ? anio : `${MESES[mes]} ${anio}`}</span>
-          <button type="button" onClick={() => mover(1)} className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 text-[13px] text-zinc-600">›</button>
+          <button type="button" onClick={() => mover(1)} className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 text-[13px] text-zinc-600 max-sm:min-h-10 max-sm:min-w-10">›</button>
         </>)}
       <span className="relative flex-1 min-w-[9rem]">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"/>
@@ -365,7 +365,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
         Agrupar por período
       </label>
       <span className="inline-flex overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
-        {[["mes", "Mes"], ["anio", "Año"], ["hist", "Histórico"]].map(([k, tx]) => (<button key={k} type="button" onClick={() => setPer(k)} className={cn("px-2.5 py-1 text-[11.5px] font-bold", per === k ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "text-zinc-500")}>{tx}</button>))}
+        {[["mes", "Mes"], ["anio", "Año"], ["hist", "Histórico"]].map(([k, tx]) => (<button key={k} type="button" onClick={() => setPer(k)} className={cn("px-2.5 py-1 text-[11.5px] font-bold max-sm:px-3.5 max-sm:py-2.5 max-sm:text-[13px]", per === k ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "text-zinc-500")}>{tx}</button>))}
       </span>
     </div>);
     const filaFactura = (f) => {
@@ -386,24 +386,28 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
                 }
                 else
                     setSel(on ? null : k);
-            }} className={cn("flex items-center gap-2.5 px-3 py-1.5 rounded-md cursor-pointer border-b border-zinc-100 dark:border-zinc-800", on ? "bg-[#eef6fb] dark:bg-sky-950/40" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40")}>
+            }} className={cn("flex items-center gap-2.5 px-3 py-1.5 rounded-md cursor-pointer border-b border-zinc-100 dark:border-zinc-800",
+                // Celular (#160): tarjeta de dos renglones — tilde, comprobante completo y estado arriba; fecha, local e importe abajo.
+                "max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2.5", on ? "bg-[#eef6fb] dark:bg-sky-950/40" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40")}>
         {PAGABLE(f.estado)
-                ? <input type="checkbox" readOnly checked={tildadas.has(claveF(f))} className="h-[13px] w-[13px] accent-zinc-900 cursor-pointer"/>
-                : <span className="w-[13px]"/>}
-        <span className="w-[62px] text-[12.5px] text-zinc-600 dark:text-zinc-300 tabular-nums">{dmy(f.fecha)}</span>
+                ? <input type="checkbox" readOnly checked={tildadas.has(claveF(f))} className="h-[13px] w-[13px] max-sm:h-5 max-sm:w-5 shrink-0 accent-zinc-900 cursor-pointer max-sm:order-1"/>
+                : <span className="w-[13px] max-sm:w-5 shrink-0 max-sm:order-1"/>}
+        <span className="w-[62px] text-[12.5px] text-zinc-600 dark:text-zinc-300 tabular-nums max-sm:order-5 max-sm:w-auto max-sm:pl-[30px]">{dmy(f.fecha)}</span>
         {/* Una sola fila: comprobante y, a la derecha, el PDV en gris. */}
-        <span className="flex-1 min-w-0 flex items-baseline gap-2 text-[13px] whitespace-nowrap">
+        <span className="flex-1 min-w-0 flex items-baseline gap-2 text-[13px] whitespace-nowrap max-sm:order-2 max-sm:text-[14px]">
           {/* El comprobante es el vínculo a la factura (Diego 06/11/2026: sin botón "Ver / editar"). */}
           {f.rowId
-                ? <span role="button" title="Ver la factura" onClick={(e) => { e.stopPropagation(); setVerFact({ rowId: f.rowId, detalle: fmtComprobante(f.comprobante) }); }} className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:truncate text-[#0369a1] underline decoration-dotted underline-offset-2 hover:decoration-solid cursor-pointer">{fmtComprobante(f.comprobante)}</span>
-                : <span className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:truncate">{fmtComprobante(f.comprobante)}</span>}
+                ? <span role="button" title="Ver la factura" onClick={(e) => { e.stopPropagation(); setVerFact({ rowId: f.rowId, detalle: fmtComprobante(f.comprobante) }); }} className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-all text-[#0369a1] underline decoration-dotted underline-offset-2 hover:decoration-solid cursor-pointer">{fmtComprobante(f.comprobante)}</span>
+                : <span className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-all">{fmtComprobante(f.comprobante)}</span>}
           {f.solo80 && <span className="text-[10px] text-muted-foreground shrink-0" title="El pago está en el informe 80 pero la factura no está en el 14">solo 80</span>}
           <span className="truncate text-[11.5px] text-zinc-500 max-sm:hidden" title={f.pdv}>{f.pdv}</span>
         </span>
-        <span className="w-[110px] max-sm:w-[84px] shrink-0 text-right text-[13px] font-semibold tabular-nums">{fmtPesos(f.total)}</span>
-        <span className="w-[78px] max-sm:w-[62px] shrink-0 text-right">
+        <span className="hidden max-sm:block max-sm:order-4 basis-full h-0"/>
+        <span className="hidden max-sm:block max-sm:order-6 min-w-0 flex-1 truncate text-[11.5px] text-zinc-500" title={f.pdv}>{f.pdv}</span>
+        <span className="w-[110px] max-sm:w-auto max-sm:order-7 shrink-0 text-right text-[13px] max-sm:text-[14px] font-semibold tabular-nums">{fmtPesos(f.total)}</span>
+        <span className="w-[78px] max-sm:w-auto max-sm:order-3 shrink-0 text-right">
           {f.estado ? (<span title={f.estado === "sin-datos" && data?.modo === "facturas" ? `El informe 80 no cubre antes del ${dmy(data.desdeCobertura)}` : undefined} className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap", BADGE[f.estado])}>
-              {f.estado === "sin-datos" ? "s/datos" : f.estado === "auto" ? "automát." : ETIQUETA_ESTADO[f.estado]}
+              {f.estado === "sin-datos" ? "s/datos" : f.estado === "auto" ? "automát." : f.estado === "nc" ? "N. crédito" : ETIQUETA_ESTADO[f.estado]}
             </span>) : <span className="text-[11px] text-muted-foreground">—</span>}
         </span>
       </div>);
@@ -500,7 +504,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
         <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-6 mt-4 flex-1 min-h-0 max-lg:flex-none">
           <div className="flex flex-col min-h-0">
             {toolbar("Facturas", "Buscar comprobante...")}
-            <div className="flex gap-2.5 px-3 pb-1.5 text-[10.5px] font-bold text-zinc-500 shrink-0">
+            <div className="flex gap-2.5 px-3 pb-1.5 text-[10.5px] font-bold text-zinc-500 shrink-0 max-sm:hidden">
               <span className="w-[13px]"/>
               <button type="button" onClick={() => clickOrden("fecha")} className="w-[62px] text-left">FECHA{flecha("fecha")}</button>
               <button type="button" onClick={() => clickOrden("comp")} className="flex-1 text-left">COMPROBANTE{flecha("comp")}</button>
