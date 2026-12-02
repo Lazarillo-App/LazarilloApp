@@ -1,6 +1,7 @@
 // src/servicios/apiMantenimiento.js — Operación › Mantenimiento (21/11/2026). Ver Backend/services/mantenimiento.js.
 import { http as httpBase } from '@/servicios/apiBusinesses';
 import { conSucursal } from '@/servicios/apiProduccion';
+import { achicarFoto } from '@/utils/achicarFoto';
 
 const http = (path, opts) => httpBase(conSucursal(path), opts);
 
@@ -30,7 +31,8 @@ export const MantenimientoAPI = {
   borrarRegistro: (bid, id) => http(`${base(bid)}/registros/${id}`, { method: 'DELETE' }),
   // Mantenimiento hecho antes de usar Lazarillo (fecha pasada, foto o certificado). Devuelve la ficha del equipo.
   cargarHistorico: (bid, body) => http(`${base(bid)}/historico`, { method: 'POST', body }),
-  subirFoto: (bid, file) => {
+  subirFoto: async (bid, archivo) => {
+    const file = await achicarFoto(archivo);
     const fd = new FormData();
     fd.append('file', file, file?.name || 'mantenimiento.jpg');
     return http(`${base(bid)}/foto`, { method: 'POST', body: fd });

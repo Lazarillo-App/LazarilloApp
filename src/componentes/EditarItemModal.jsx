@@ -11,6 +11,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import SelectorBuscable from './SelectorBuscable';
 import { showConfirm } from '@/servicios/appConfirm';
 import { httpBiz } from '@/servicios/apiBusinesses';
+import { achicarFoto } from '@/utils/achicarFoto';
 
 // Mismos tokens que RecetaModal/helpers.js — los colores del negocio, no el
 // tema genérico de MUI. Se duplican acá (son 2 líneas) para no acoplar este
@@ -340,9 +341,9 @@ export default function EditarItemModal({
   ctlRef.current = { guardar, descartar, borrar: () => onBorrar?.(item.id ?? item.codigo) };
 
   const subirFoto = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f || !onSubirFoto) return;
-    const url = await onSubirFoto(f);
+    const original = e.target.files?.[0];
+    if (!original || !onSubirFoto) return;
+    const url = await onSubirFoto(await achicarFoto(original));
     if (url) set('foto', url);
   };
 

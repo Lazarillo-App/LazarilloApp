@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BASE } from '@/servicios/apiBase';
+import { achicarFoto } from '@/utils/achicarFoto';
 
 const PRIMARY = '#3b82f6';
 
@@ -61,7 +62,8 @@ export default function UploadFoto() {
 
       try {
         const fd = new FormData();
-        fd.append('file', file);
+        const liviana = await achicarFoto(file);
+        fd.append('file', liviana, liviana.name);
 
         const res = await fetch(`${BASE}/recetas/upload-publico?token=${token}`, {
           method: 'POST',

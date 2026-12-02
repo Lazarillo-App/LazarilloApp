@@ -8,6 +8,7 @@ import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import { BASE } from '@/servicios/apiBase';
 import { PRIMARY, ON_PRIMARY, fmtDate } from './helpers';
 import { useFotoUploadQR } from './useFotoUploadQR';
+import { achicarFoto } from '@/utils/achicarFoto';
 
 /**
  * NotasItemModal — Modal de notas por ingrediente
@@ -76,7 +77,8 @@ export default function NotasItemModal({
     try {
       const token = localStorage.getItem('token') || '';
       const formData = new FormData();
-      formData.append('file', file);
+      const liviana = await achicarFoto(file);
+      formData.append('file', liviana, liviana.name);
 
       const res = await fetch(`${BASE}/recetas/${articuloId || 'general'}/fotos`, {
         method: 'POST',

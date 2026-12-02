@@ -10,6 +10,7 @@ import { BASE } from '@/servicios/apiBase';
 import { showAlert } from '@/servicios/appAlert';
 import { GUIAS, GRUPOS_GUIAS } from '@/componentes/asistente/guias';
 import { T, FT, FB, cargarFuentes } from '@/componentes/ui/temaDiego';
+import { achicarFoto } from '@/utils/achicarFoto';
 
 const ALTO = 40;
 const boton = (primario, peligro) => ({
@@ -40,8 +41,9 @@ function Seccion({ s, i, total, onCambio, onMover, onBorrar }) {
   const [subiendo, setSubiendo] = useState(false);
   const inputRef = useRef(null);
   const set = (k) => (e) => onCambio({ ...s, [k]: e.target.value });
-  const subir = async (file) => {
-    if (!file) return;
+  const subir = async (original) => {
+    if (!original) return;
+    const file = await achicarFoto(original);
     if (file.size > 3 * 1024 * 1024) { showAlert('La imagen pesa más de 3 MB: achicala o pasala a JPG.', 'error'); return; }
     setSubiendo(true);
     try {
