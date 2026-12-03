@@ -395,6 +395,14 @@ export function FormPagoProveedor({ modo, proveedor, proveedorCuit, pdvs, pdvDef
                     </div>)}
                 </div>);
             })}
+          {/* Varias formas en un mismo pago (tablero #20): parte en efectivo y parte por transferencia, sin
+              tener que adjuntar un comprobante. Cada una se guarda como un pago aparte (igual que «Otro comprobante»). */}
+          {!usado && !editando && (<button type="button" onClick={() => {
+                const falta = modo.tipo === "facturas" ? Math.round((modo.saldo - valor - valorExtras) * 100) / 100 : 0;
+                setExtras((xs) => [...xs, { comp: null, importe: falta > 0 ? importeAInput(falta) : "", fecha, medio: "", referencia: "", pdvPaga: null, fechaVer: 0 }]);
+            }} className="mt-2.5 text-[12.5px] font-semibold text-[#0e7490] hover:underline" title="Para pagar con más de un medio: bajá el importe del primero y cargá acá el resto">
+              + Otra forma de pago
+            </button>)}
           {error && <div className="mt-1.5 text-xs text-destructive">{error}</div>}
         </div>
         <div className="flex shrink-0 flex-row flex-wrap sm:flex-col gap-1.5">
