@@ -96,6 +96,9 @@ const aTarea = (m) => {
   return id ? `/produccion?tarea=${id}` : '/produccion';
 };
 const aOrden = (m) => (m?.orden_id ? `/mantenimiento?orden=${m.orden_id}` : '/mantenimiento');
+// Sector de cada aviso de cocina: en pantalla salen solo dentro de su sector (Diego 02/12/2026: «nada
+// tienen que hacer en RRHH»); en el resto de la app quedan en la campanita.
+const sectorCocina = (kind) => (String(kind || '').startsWith('mant_') ? '/mantenimiento' : '/produccion');
 const COCINA_KINDS = {
   produccion_cambio: { icono: '🔁', color: '#C77C12', abrir: aTarea },
   produccion_nota: { icono: '💬', color: '#2F6FB2', abrir: aTarea },
@@ -547,8 +550,10 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
   // aprobada/rechazada/a revisión (quien la propuso).
   // Se muestran mientras la notificación esté sin leer: no se borran solas ni al
   // recargar. Cerrarla (X) o abrirla la marca como leída.
+  const rutaActual = location.pathname;
   const toastsPendientes = useMemo(() => (notifications || [])
-    .filter((n) => !n.read && (PROPOSAL_KINDS.has(n.metadata?.kind) || COCINA_KINDS[n.metadata?.kind])), [notifications]);
+    .filter((n) => !n.read && (PROPOSAL_KINDS.has(n.metadata?.kind)
+      || (COCINA_KINDS[n.metadata?.kind] && rutaActual.startsWith(sectorCocina(n.metadata?.kind))))), [notifications, rutaActual]);
   // En el celular, uno solo (Diego 02/12/2026: 4 avisos tapaban la pantalla entera); el resto, en «+N avisos más».
   // Celular parado (angosto) o acostado (bajo).
   const celular = useMediaQuery('(max-width: 599.95px), (max-height: 499.95px)');
