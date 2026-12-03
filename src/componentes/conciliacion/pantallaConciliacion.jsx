@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Pantalla de la conciliación: barra superior y cuerpo (lo que devuelve ModuloConciliacion). Reciben todo por parámetro, no tienen estado propio. */
-import { C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, fmt, fmtFecha, pagadorCoincide } from './motorConciliacion';
+import { C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, faltantesCupon, fmt, fmtFecha, pagadorCoincide } from './motorConciliacion';
 import { BuscadorBox, DynThead, Empty, Field, GrupoCCHead, InfoTip, NotaChip, NotaEditor, Panel, PanelColapsable, PanelHead, Rows, SubFilter, UploaderCard, fldLbl, ghostBtn, inputStyle } from './piezasConciliacion';
 import { DayCompareBar, DayGroupedRows, DayNav, DiaCompartido, DynRow, PendItem, SugerenciasPanel } from './vistasDiaConciliacion';
 import { BarraDia } from './barraDiaConciliacion';
@@ -230,6 +230,20 @@ export function renderCuerpo({ destinos, mandarA, cobrosCcPorDia, diaFiltro, set
               </Panel>
             ) : (
             <div data-tour="conc-paneles" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            {(() => {
+              // Pedido #6 (Container Bar, 03/12/2026): un cruce por cupón con plata de menos no puede pasar callado.
+              const fc = faltantesCupon(result.V);
+              if (!fc.n) return null;
+              const viendo = filterV !== "pend" && subFilterV === "faltante";
+              return (
+                <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 12px", borderRadius: 10, background: "#ef444412", border: "1px solid #ef444455", color: C.red, fontSize: 12.5 }}>
+                  <span style={{ fontWeight: 800 }}>⚠ {fc.n} cruce{fc.n === 1 ? "" : "s"} por cupón con faltante · {fmt(fc.monto)}</span>
+                  <span style={{ color: C.txt2 }}>El banco pagó menos que la venta: revisá si el resto entró por otro lado o si falta plata.</span>
+                  {!viendo && <button type="button" onClick={() => { goTab("ok"); onSubFiltro("faltante"); }}
+                    style={{ marginLeft: "auto", border: "1px solid " + C.red, background: "#fff", color: C.red, borderRadius: 7, padding: "4px 10px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Ver cuáles</button>}
+                </div>
+              );
+            })()}
               {/* INGRESOS */}
               <Panel>
                 <PanelHead titulo="Facturas y Cobranzas" count={(dayView && filterV === "pend" && diaCounts) ? diaCounts.v + " del día" : view.fV.length + " de " + view.V.length}
@@ -238,7 +252,7 @@ export function renderCuerpo({ destinos, mandarA, cobrosCcPorDia, diaFiltro, set
                   colMenu={colMenu === "ingresos"} onToggleColMenu={() => setColMenu(colMenu === "ingresos" ? null : "ingresos")}
                   allCols={COLS_INGRESOS} visibleCols={colsV} onToggleCol={(k) => setColsV((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })} grouped />
                 {filterV !== "pend" && (
-                  <SubFilter active={subFilterV} onTab={onSubFiltro} />
+                  <SubFilter active={subFilterV} onTab={onSubFiltro} faltaCupon={faltantesCupon(result.V)} />
                 )}
                 <DynThead allCols={COLS_INGRESOS} visible={filterV === "pend" ? colsVeff : colsV} sort={sortV} onSort={(campo) => setSortV((s) => s.campo === campo ? { campo, dir: -s.dir } : { campo, dir: 1 })}
                   side="ingresos" rows={result.V} colFilter={colFilterV} setColFilter={setColFilterV}
@@ -284,7 +298,7 @@ export function renderCuerpo({ destinos, mandarA, cobrosCcPorDia, diaFiltro, set
                   colMenu={colMenu === "banco"} onToggleColMenu={() => setColMenu(colMenu === "banco" ? null : "banco")}
                   allCols={COLS_BANCO} visibleCols={colsB} onToggleCol={(k) => setColsB((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })} />
                 {filterB !== "pend" && (
-                  <SubFilter active={subFilterV} onTab={onSubFiltro} />
+                  <SubFilter active={subFilterV} onTab={onSubFiltro} faltaCupon={faltantesCupon(result.V)} />
                 )}
                 <DynThead allCols={COLS_BANCO} visible={filterB === "pend" ? colsBeff : colsB} sort={sortB} onSort={(campo) => setSortB((s) => s.campo === campo ? { campo, dir: -s.dir } : { campo, dir: 1 })}
                   side="banco" rows={result.B} colFilter={colFilterB} setColFilter={setColFilterB}

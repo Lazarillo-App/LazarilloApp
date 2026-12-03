@@ -569,7 +569,11 @@ export function DynRow({ row, allCols, visible, side, selectable, checked, sugge
     const n = (row.matchedWith || []).length;
     if (ok && row.matchTipo === "manual") tg = <span style={tag("#5BC2EA22", C.celesteDeep)}>manual{row.manualDif ? " · dif " + fmt(Math.abs(row.manualDif)) : ""}</span>;
     else if (ok && row.matchTipo === "cliente") tg = <span style={tag("#5BC2EA22", C.celesteDeep)}>grupo cliente</span>;
-    else if (ok && row.matchTipo === "cupon") tg = <span style={tag(C.greenBg, C.green)} title="Mismo Nº de operación de Mercado Pago que el cupón cargado en el POS, y mismo importe">por cupón</span>;
+    else if (ok && row.matchTipo === "cupon") tg = (row.cuponDif || 0) <= -1
+      ? <span style={tag("#ef444418", C.red)} title={"Mismo Nº de operación de Mercado Pago que el cupón del POS, pero el banco pagó " + fmt(-row.cuponDif) + " menos de lo vendido. Revisá si el resto entró por otro lado (otro pago, efectivo) o si falta."}>{"⚠ por cupón · faltan "}{fmt(-row.cuponDif)}</span>
+      : (row.cuponDif || 0) >= 1
+        ? <span style={tag(C.greenBg, C.green)} title={"Mismo Nº de operación de Mercado Pago que el cupón del POS; el banco pagó " + fmt(row.cuponDif) + " de más (propina o redondeo)"}>{"por cupón · +"}{fmt(row.cuponDif)}</span>
+        : <span style={tag(C.greenBg, C.green)} title="Mismo Nº de operación de Mercado Pago que el cupón cargado en el POS, y mismo importe">por cupón</span>;
     else if (ok && row.matchTipo === "ctacte") tg = <span style={tag("#7c5fd318", "#7c5fd3")}>{"🧾"} cta. cte.</span>;
     else if (ok && row.matchTipo === "combinado") tg = <span style={tag("#c77d0818", C.amber)}>combinado</span>;
     else if (ok && n === 1) tg = <span style={tag(C.greenBg, C.green)}>1↔1</span>;

@@ -506,6 +506,16 @@ export function claveBanco(b) {
   const op = claveCupon(b.op || b.mpId || "");
   return op.length > 10 ? op.slice(0, 9) + op.slice(-1) : op;
 }
+// Pedido #6 de Container Bar (03/12/2026): un cruce por cupón donde el banco pagó MENOS que la venta
+// tiene plata faltante (79.540 vendidos, 76.540 cobrados). Antes no se veía en ningún lado. Devuelve
+// el faltante de ese ingreso (0 si no falta; lo de más es propina y no es faltante).
+export const faltaCupon = (v) => (v && v.status === "ok" && v.matchTipo === "cupon" && (v.cuponDif || 0) <= -1 ? -v.cuponDif : 0);
+/** Cruces por cupón con faltante (uno por pago del banco): { n, monto }. */
+export function faltantesCupon(V) {
+  const porPago = new Map();
+  (V || []).forEach((v) => { const f = faltaCupon(v); if (f) porPago.set((v.matchedWith || [])[0] || v.id, f); });
+  return { n: porPago.size, monto: [...porPago.values()].reduce((a, x) => a + x, 0) };
+}
 export function conciliarPorCupon(V, B) {
   const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
   // La clave de 10 dígitos puede repetirse entre dos pagos (3 veces en un año de Container Bar,

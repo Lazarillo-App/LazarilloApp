@@ -89,7 +89,8 @@ export function calcView({ colFilterB, colFilterV, difFiltro, difSigno, filterB,
         if (subFilterV === "faltante") {
           // "con faltante": conciliado cuya diferencia supera el margen configurado
           const m = margenTipo === "pct" ? Math.round(v.imp * margenVal / 100) : margenVal;
-          return v.manual && Math.abs(v.manualDif || 0) > m;
+          // + los cruces por cupón donde el banco pagó menos que la venta (pedido #6, Container Bar 03/12)
+          return (v.manual && Math.abs(v.manualDif || 0) > m) || (v.matchTipo === "cupon" && (v.cuponDif || 0) <= -1);
         }
         return true;
       });
