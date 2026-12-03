@@ -24,8 +24,28 @@ export default function EditorPlaza({ abierto, sector, sectores = [], sectorInic
       return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     });
   }, [abierto]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [sectorId, setSectorId] = React.useState(sector?.id || sectores[0]?.id || '');
-  const sectorElegido = sector || secs.find((x) => String(x.id) === String(sectorId)) || null;
+  // Editando: también se puede pasar la plaza a otro sector (Diego 03/12/2026). Se piden los sectores
+  // donde la persona puede gestionar plazas (sin «Todos», que no es un puesto).
+  const editando = !!plaza?.id;
+  React.useEffect(() => {
+    if (!abierto || !editando) return;
+    let vivo = true;
+    PlazasAPI.tablero().then((r) => {
+      if (!vivo) return;
+      setSecs((prev) => {
+        const m = new Map(prev.map((x) => [Number(x.id), x]));
+        (r.sectores || []).forEach((x) => m.set(Number(x.id), x));
+        return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      });
+      setPuedeCrearSec(!!r.puedeCrearSector);
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [abierto, editando]);
+  const [puedeCrearSec, setPuedeCrearSec] = React.useState(puedeCrearSector);
+  const [sectorId, setSectorId] = React.useState(sector?.id || sectorInicial || sectores[0]?.id || '');
+  React.useEffect(() => { if (abierto && editando) setSectorId(sector?.id || ''); }, [abierto, editando, sector?.id]);
+  const sectorElegido = secs.find((x) => String(x.id) === String(sectorId))
+    || (sector && String(sector.id) === String(sectorId) ? sector : null);
   const crearSector = async () => {
     const n = await showPrompt('Nombre del sector (ej. Cocina, Barra, Cafetería):', '');
     if (n == null || !String(n).trim()) return;
@@ -37,7 +57,7 @@ export default function EditorPlaza({ abierto, sector, sectores = [], sectorInic
       try { window.dispatchEvent(new CustomEvent('plazas:changed')); } catch { /* sin evento */ }
     } catch (e) { showAlert(e?.message || 'No se pudo crear el sector', 'error'); }
   };
-  const conSelector = !sector && (secs.length > 1 || puedeCrearSector);
+  const conSelector = editando ? (secs.length > 0 || puedeCrearSec) : (!sector && (secs.length > 1 || puedeCrearSector));
   const [nombre, setNombre] = React.useState('');
   const [elegidos, setElegidos] = React.useState([]); // [{ id, nombre }]
   const [q, setQ] = React.useState('');
@@ -135,7 +155,7 @@ export default function EditorPlaza({ abierto, sector, sectores = [], sectorInic
       // Los grupos se mandan solo si se conocen (plaza nueva o la plaza ya los trajo), para no borrarlos sin querer.
       const grupos = !plaza?.id || Array.isArray(plaza?.grupos)
         ? [...seguidos].map((k) => { const i = k.indexOf(':'); return { tipo: k.slice(0, i), nombre: k.slice(i + 1) }; }) : undefined;
-      if (plaza?.id) await PlazasAPI.editar(plaza.id, nombre.trim(), articleIds, grupos);
+      if (plaza?.id) await PlazasAPI.editar(plaza.id, nombre.trim(), articleIds, grupos, String(sectorId) !== String(sector?.id) ? Number(sectorId) : undefined);
       else id = (await PlazasAPI.crear(sectorElegido.id, nombre.trim(), articleIds, grupos))?.id;
       try { window.dispatchEvent(new CustomEvent('plazas:changed')); } catch { /* sin evento */ }
       onGuardado(id);
@@ -156,9 +176,9 @@ export default function EditorPlaza({ abierto, sector, sectores = [], sectorInic
         {conSelector && (
           <TextField select size="small" value={sectorId} onChange={(e) => { if (e.target.value === '__crear') { crearSector(); return; } setSectorId(e.target.value); }}
             sx={{ width: 170, flexShrink: 0, '& .MuiInputBase-root': { height: 40 } }}
-            SelectProps={{ displayEmpty: true, renderValue: (v) => `Sector: ${secs.find((x) => String(x.id) === String(v))?.nombre || 'elegí'}` }}>
+            SelectProps={{ displayEmpty: true, renderValue: (v) => `Sector: ${secs.find((x) => String(x.id) === String(v))?.nombre || (sector && String(sector.id) === String(v) ? sector.nombre : 'elegí')}` }}>
             {/* Acción primero, en franja gris (mismo patrón que SelectorBuscable / «+ Crear merma»). */}
-            {puedeCrearSector && (
+            {(editando ? puedeCrearSec : puedeCrearSector) && (
               <MenuItem value="__crear" sx={{ fontSize: '0.82rem', fontWeight: 600, color: 'primary.main',
                 bgcolor: 'action.hover', borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.selected' } }}>
                 + Crear sector
