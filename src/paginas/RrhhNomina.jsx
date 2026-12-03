@@ -361,7 +361,14 @@ export default function RrhhNomina() {
   }, [avisar, activeBusinessId]);
   useEffect(() => { cargar(); }, [cargar]);
 
-  const empleados = config?.empleados || [];
+  // Con la nómina del POS, los cargados a mano (para armar cronogramas) no figuran en la Nómina
+  // (Diego 03/12/2026): se siguen usando en Cronogramas y se ven con «Ver».
+  const [verManuales, setVerManuales] = useState(false);
+  const integrado = sync !== null && sync !== undefined;
+  const todosEmp = config?.empleados || [];
+  const manualesOcultos = integrado ? todosEmp.filter((e) => e.origen === 'manual').length : 0;
+  const empleados = useMemo(() => (manualesOcultos && !verManuales ? todosEmp.filter((e) => e.origen !== 'manual') : todosEmp),
+    [todosEmp, manualesOcultos, verManuales]);
   // «Usar la de otro negocio» solo si otro negocio de la cartera tiene empleados (Diego 17/11/2026)
   const hayNominaOtra = useNominaParaUsar(!cargando && sync === null && !empleados.length, activeBusinessId);
   const compartidaCon = config?.nomina?.compartidaCon || null;
@@ -590,6 +597,13 @@ export default function RrhhNomina() {
         ) : (
           <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, marginBottom: 12 }}>
             Se sincroniza sola con MaxiRest al abrir RRHH: las altas entran y las bajas se desactivan. Lo que edites acá no se pisa.
+            {manualesOcultos > 0 && (
+              <> {verManuales ? 'Se ven también' : 'No figuran'} {manualesOcultos === 1 ? 'el cargado' : `los ${manualesOcultos} cargados`} a mano para cronogramas.{' '}
+                <span onClick={() => setVerManuales((v) => !v)} role="button" style={{ color: T.accentTxt, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}>
+                  {verManuales ? 'Ocultarlos' : 'Ver'}
+                </span>
+              </>
+            )}
           </div>
         )}
         </div>

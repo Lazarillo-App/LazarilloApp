@@ -223,7 +223,9 @@ export default function RrhhCronogramas() {
     // 2) las compartidas propias (feriados, vísperas) y 3) las de la sucursal: si un día tiene
     //    varias, se ve la más propia
     const abrimos = new Set((config?.fechas || []).filter((f) => f.tipo === 'no_aplica').map((f) => f.fecha));
-    (config?.feriados || []).forEach((h) => m.set(h.fecha, { ...h, heredado: true, abrimos: abrimos.has(h.fecha) }));
+    // Las vísperas (Pre feriado) también vienen solas (03/12/2026), salvo que ese feriado se abra.
+    (config?.feriados || []).filter((h) => !(h.de && abrimos.has(h.de)))
+      .forEach((h) => m.set(h.fecha, { ...h, heredado: true, abrimos: !h.de && abrimos.has(h.fecha) }));
     // un feriado propio en un día que ya trae el calendario (los sembrados antes) no tapa al heredado
     (config?.fechas || []).filter((f) => f.compartida !== false && f.tipo !== 'no_aplica'
       && !(tipoNorm(f.tipo) === 'feriado' && m.get(f.fecha)?.heredado)).forEach((f) => m.set(f.fecha, f));
