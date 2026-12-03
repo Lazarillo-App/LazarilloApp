@@ -17,6 +17,28 @@ import { BASE } from '@/servicios/apiBase';
 import { PRIMARY, ON_PRIMARY, fmtDate } from './helpers';
 import { useFotoUploadQR } from './useFotoUploadQR';
 import EditorFotoModal from './EditorFotoModal';
+import { achicarFoto } from '@/utils/achicarFoto';
+
+// Foto de la receta → Cloudinary (tablero #171, 03/12/2026). Antes quedaba adentro de la receta como base64
+// (data:image…): pesaba en la base y en cada pantalla que traía la receta. Devuelve el link, o null si no
+// se pudo subir (sin conexión o sin Cloudinary configurado): ahí queda en base64, como antes.
+async function subirFotoReceta(dataUrl, articuloId, businessId) {
+  try {
+    if (!/^data:image\//.test(String(dataUrl || ''))) return null;
+    const blob = await (await fetch(dataUrl)).blob();
+    const archivo = await achicarFoto(new File([blob], 'receta.jpg', { type: blob.type || 'image/jpeg' }));
+    const fd = new FormData();
+    fd.append('file', archivo, archivo.name || 'receta.jpg');
+    const r = await fetch(`${BASE}/recetas/${articuloId || 'general'}/fotos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, 'X-Business-Id': String(businessId || '') },
+      body: fd,
+    });
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => ({}));
+    return j.url || null;
+  } catch { return null; }
+}
 import { useAuth } from '@/context/AuthContext';
 import { useAccess } from '@/context/AccessContext';
 
@@ -527,6 +549,7 @@ export default function NotasModal({
   // Fecha de modificación: se actualiza al guardar
   const [localUpdatedAt, setLocalUpdatedAt] = useState(notasUpdatedAt || null);
   const [fotoParaEditar, setFotoParaEditar] = useState(null); // foto cruda esperando recorte
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
 
   const {
     uploadToken, tokenLoading, showQR, hayFotosQR, uploadError, setHayFotosQR, setUploadError, toggleQR,
@@ -684,6 +707,9 @@ export default function NotasModal({
                   </Button>
                 </Stack>
 
+                {subiendoFoto && (
+                  <Typography variant="caption" sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>Subiendo la foto…</Typography>
+                )}
                 {uploadError && (
                   <Typography variant="caption" sx={{ fontSize: '0.7rem', color: hayFotosQR ? '#16a34a' : 'warning.main', fontWeight: hayFotosQR ? 600 : 400 }}>
                     {uploadError}
@@ -734,13 +760,17 @@ export default function NotasModal({
       {fotoParaEditar && (
         <EditorFotoModal
           imagenSrc={fotoParaEditar}
-          onConfirmar={(recortada) => {
+          onConfirmar={async (recortada) => {
+            setFotoParaEditar(null);
+            setSubiendoFoto(true);
+            const url = await subirFotoReceta(recortada, articuloId, businessId);
+            setSubiendoFoto(false);
+            if (!url && /^data:/.test(String(recortada))) setUploadError('No se pudo subir la foto: quedó guardada en la receta igual');
             setLocalFotos(prev => {
-              const next = [...prev, recortada].slice(0, 6); // suma al array, tope 6
+              const next = [...prev, url || recortada].slice(0, 6); // suma al array, tope 6
               setFotoActiva(next.length - 1); // mostrar la recién agregada
               return next;
             });
-            setFotoParaEditar(null);
           }}
           onCancelar={() => setFotoParaEditar(null)}
         />

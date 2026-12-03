@@ -16,6 +16,7 @@ import { POS_BASE, POS_OTRO, POS_NINGUNO, conectaPorApi, esWona, esCucina } from
 import FudoConexion from "@/componentes/configuracion/FudoConexion";
 import WonaConexion from "@/componentes/configuracion/WonaConexion";
 import CucinaConexion from "@/componentes/configuracion/CucinaConexion";
+import { achicarFoto } from "@/utils/achicarFoto";
 import { useAjuste } from "@/hooks/useAjustes";
 
 // pdfjs-dist es pesado (~1MB+ con su worker) y solo lo usa este archivo cuando
@@ -1322,7 +1323,8 @@ function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null }) {
   const setHorario = (i, patch) => setD((p) => ({ ...p, horarios: p.horarios.map((h, j) => (j === i ? { ...h, ...patch } : h)) }));
   const [thumbs, setThumbs] = useState({}); // placeId → foto chica para confirmar el local
   const onFoto = async (e) => {
-    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    const f0 = e.target.files?.[0]; e.target.value = ""; if (!f0) return;
+    const f = await achicarFoto(f0); // #171: liviana antes de guardarla (pasa a base64 en el alta)
     const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(""); fr.readAsDataURL(f); });
     if (url) setD((p) => ({ ...p, fotos: [...(p.fotos || []), url], portada: p.portada || url }));
   };
@@ -1331,7 +1333,8 @@ function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null }) {
   useEffect(() => { onBrand && onBrand({ primary: d.colores.primary, secondary: d.colores.secondary, background: d.colores.background, logo: d.logo, nombre: d.nombre }); }, [d.colores.primary, d.colores.secondary, d.colores.background, d.logo, d.nombre]);
 
   const onLogo = async (e) => {
-    const f = e.target.files?.[0]; if (!f) return;
+    const f0 = e.target.files?.[0]; if (!f0) return;
+    const f = /svg/i.test(f0.type) ? f0 : await achicarFoto(f0, { lado: 800 }); // #171: logo liviano (el SVG queda igual)
     setPaletaMsg("Generando colores desde el logo…");
     const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(""); fr.readAsDataURL(f); });
     set("logo", url); logoDeBusqueda.current = false; // logo propio: no se pisa al buscar

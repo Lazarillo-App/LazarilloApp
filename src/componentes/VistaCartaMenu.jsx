@@ -20,6 +20,7 @@ import SubrubroAccionesMenu from "./SubrubroAccionesMenu";
 import { useNormalizarNombres } from "../hooks/useNormalizarNombres";
 import { nombreAgrupacionVisible } from "../utils/agrupacionNombre";
 import useCelular from "./base/useCelular";
+import { achicarFoto } from "@/utils/achicarFoto";
 
 // Feature flag: imagen decorativa por hoja (fondo/banner/esquina). Implementada y
 // funcionando, pero oculta del botón de la toolbar a pedido de la usuaria (2026-09)
@@ -2268,7 +2269,9 @@ export default function VistaCartaMenu({
     try {
       const token = localStorage.getItem("token") || "";
       const fd = new FormData();
-      fd.append("file", file);
+      // Se achica antes de subir (#171): una foto de celular de 4 MB baja a ~300 KB.
+      const liviana = await achicarFoto(file);
+      fd.append("file", liviana, liviana.name || "carta.jpg");
       const res = await fetch(`${BASE}/recetas/carta-${activeBizId || "general"}/fotos`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "X-Business-Id": String(activeBizId || "") },
