@@ -412,7 +412,7 @@ export function DayGroupedRows({ rows, windowDays, center, renderRow, innerRef, 
 // Vista por día COMPARTIDA (opción B): una banda de día a lo ancho, y debajo
 // ingresos a la izquierda y banco a la derecha. Las dos columnas se estiran a la
 // misma altura (flex stretch), así la banda del día siempre queda alineada.
-export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, renderIng, renderBan, faltantes, tipDia, selIng, selBan, onSelDia, efectivoDia, efectivoOpen, onToggleEfectivo, efectivoSosp, selEfec, onToggleEfec, ccDia, cobrosDia, ccOpen, onToggleCC, onCliente, tieneCuentaFn, formaFn, selCC, onToggleCCSel, ccConc }) {
+export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, renderIng, renderBan, faltantes, tipDia, selIng, selBan, onSelDia, efectivoDia, efectivoOpen, onToggleEfectivo, efectivoSosp, selEfec, onToggleEfec, ccDia, cobrosDia, ccOpen, onToggleCC, onCliente, tieneCuentaFn, formaFn, selCC, onToggleCCSel, ccConc, onSaldarMano }) {
   const [verConcCC, setVerConcCC] = React.useState(new Set()); // días donde mostrás también las CC ya conciliadas
   const fmtSep = (d) => {
     const dt = new Date(d + "T12:00:00");
@@ -488,6 +488,7 @@ export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, 
                   const motivo = (r) => r.estado === "impaga" ? "sin cobro en el ERP"
                     : r.estado === "erp" ? "ERP: cobrada " + fC(r.cobroFecha) + " · falta en banco"
                     : r.estado === "galicia" ? "ERP: cobrada por Galicia " + fC(r.cobroFecha) + " · banco no cargado"
+                    : r.estado === "mano" ? "saldada a mano"
                     : r.estado === "otro" ? "cobro de ticket anterior" + (r.ticketFecha ? " (" + fC(r.ticketFecha) + ")" : "") + " · falta en banco"
                     : "saldada" + (r.cobroFecha ? " " + fC(r.cobroFecha) : "") + ((r.formas || []).some((f) => f !== "banco") ? " · " + r.formas.filter((f) => f !== "banco").join("/") : "");
                   return (
@@ -506,13 +507,20 @@ export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, 
                         title={r.estado === "impaga" ? "El ERP no tiene cobro de este ticket: queda impaga hasta que se cobre" : r.estado === "erp" ? "Tildalo para conciliar su cobro con el pago del banco" : r.estado === "galicia" ? "Se cobró por Banco Galicia: se va a conciliar cuando carguemos ese banco" : ""}
                         style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 14px", borderBottom: "1px solid " + C.line, fontSize: 12, cursor: !conc && selec ? "pointer" : "default", background: sel ? "#5BC2EA14" : (conc ? "#1a9c6e0a" : "#7c5fd306"), boxShadow: sel ? "inset 3px 0 0 " + C.celeste : (conc ? "inset 3px 0 0 " + C.green : undefined), opacity: g.isCenter ? 1 : 0.62 }}>
                         {conc
-                          ? <span title="Saldada: su pago está conciliado" style={{ width: 15, height: 15, borderRadius: 4, background: C.green, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{"✓"}</span>
+                          ? <span title={r.estado === "mano" ? "Saldada a mano" : "Saldada: su pago está conciliado"} style={{ width: 15, height: 15, borderRadius: 4, background: C.green, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{"✓"}</span>
                           : selec
                             ? <span style={{ width: 15, height: 15, borderRadius: 4, border: "1.5px solid " + (sel ? C.celeste : C.line2), background: sel ? C.celeste : C.white, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{sel ? "✓" : ""}</span>
                             : <span style={{ width: 15, flexShrink: 0 }} />}
                         <span style={{ fontSize: 11, color: C.txt3, width: 40, flexShrink: 0 }}>{r.hora || "—"}</span>
                         <span onClick={clic ? (e) => { e.stopPropagation(); onCliente(r.cliente); } : undefined} style={{ flex: 1, minWidth: 0, color: clic ? C.celesteDeep : C.txt2, cursor: clic ? "pointer" : "default", textDecoration: clic ? "underline" : "none", textDecorationColor: "rgba(36,146,200,.35)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={clic ? "Ver cuenta corriente de " + r.cliente : ""}>{r.cliente || "—"}</span>
                         <span style={{ flexShrink: 0, fontSize: 10.5, whiteSpace: "nowrap", fontWeight: 700, color: conc ? C.green : r.estado === "impaga" ? C.txt3 : C.amber }}>{motivo(r)}</span>
+                        {onSaldarMano && r.fid != null && (!conc || r.estado === "mano") && (
+                          <span onClick={(e) => { e.stopPropagation(); onSaldarMano(r.fid); }}
+                            title={r.estado === "mano" ? "Volver a dejarla como dice el ERP" : "Darla por saldada (por ejemplo, una seña cobrada antes de dar de alta al cliente). Se puede deshacer."}
+                            style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 700, color: r.estado === "mano" ? C.txt3 : C.green, border: "1px solid " + (r.estado === "mano" ? C.line2 : C.green), borderRadius: 6, padding: "1px 6px", cursor: "pointer", whiteSpace: "nowrap" }}>
+                            {r.estado === "mano" ? "↺ deshacer" : "✓ Saldar"}
+                          </span>
+                        )}
                         <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, color: C.txt2, textAlign: "right", flexShrink: 0 }}>{fmt(r.imp)}</span>
                         <span style={{ width: 100, flexShrink: 0, fontSize: 11, color: C.txt3, textTransform: "uppercase", letterSpacing: ".3px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={r.comp}>{(r.comp || "Cta. cte.").replace(/^(\S+)\s+\d+-0*/, "$1 …")}</span>
                       </div>

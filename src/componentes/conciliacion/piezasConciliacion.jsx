@@ -114,7 +114,7 @@ function CuentaMovs({ cuenta, diaFoco }) {
   // El FIFO se calcula en orden cronológico; después se ordena solo para mostrar.
   let rest = c.cob72 || 0;
   const fEst = c.fact.slice().sort((a, b) => ((a.fecha || "") + (a.hora || "")).localeCompare((b.fecha || "") + (b.hora || ""))).map((f) => {
-    if (f.c !== "cc") return { ...f, estado: "pagada" };
+    if (f.c !== "cc" || f.saldadaMano) return { ...f, estado: "pagada" }; // contado o saldada a mano (pedido #7)
     const cub = Math.max(0, Math.min(f.total, rest)); rest -= cub;
     const saldo = f.total - cub;
     return { ...f, estado: saldo <= 0 ? "pagada" : (cub > 0 ? "parcial" : "impaga") };
