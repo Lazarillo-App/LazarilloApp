@@ -15,7 +15,7 @@ import { MantenimientoAPI } from '@/servicios/apiMantenimiento';
 import { Boton, Pastilla, Vacio, Texto, Campo, Entrada, Selector } from '@/componentes/produccion/ui';
 import { diaLargo, isoHoy, textoError } from '@/componentes/produccion/util';
 import { RUBRO, ESTADO_EQUIPO, TIPOS_POR_RUBRO } from '@/componentes/mantenimiento/datos';
-import { TarjetaOrden, OrdenModal, FallaModal, EquipoModal, NuevaOrdenModal } from '@/componentes/mantenimiento/Modales';
+import { TarjetaOrden, OrdenModal, FallaModal, EquipoModal, NuevaOrdenModal, EditorRegistro } from '@/componentes/mantenimiento/Modales';
 import CalendarioSemana from '@/componentes/mantenimiento/CalendarioSemana';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { usePasosPresentes } from '@/componentes/asistente/pasosHeader';
@@ -488,6 +488,8 @@ function Registros({ businessId, equipos, registros, setRegistros, ctx, cel }) {
       setRegistros(r.registros || []); setValor(''); setNota(''); setFoto(null);
     } catch (e) { setError(textoError(e)); }
   };
+  // Dueño y admin corrigen la observación o el valor (usuaria 03/12/2026).
+  const [editandoReg, setEditandoReg] = useState(null);
   const borrar = async (id) => {
     if (!window.confirm('¿Borrar este registro?')) return;
     try { const r = await MantenimientoAPI.borrarRegistro(businessId, id); setRegistros(r.registros || []); } catch (e) { setError(textoError(e)); }
@@ -587,7 +589,12 @@ function Registros({ businessId, equipos, registros, setRegistros, ctx, cel }) {
         )}
         {!registros.length ? <Texto sutil>{ctx.planifica ? 'No hay registros todavía.' : 'Hoy todavía no cargaste registros.'}</Texto>
           : !visibles.length ? <Texto sutil style={{ padding: '14px 4px' }}>Ningún registro coincide con la búsqueda.</Texto>
-          : visibles.map((r) => (
+          : visibles.map((r) => editandoReg === r.id ? (
+          <div key={r.id} style={{ padding: '6px 4px', borderBottom: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 13 }}><b style={{ color: T.text }}>{r.equipo}</b> · {r.tipo_label} <span style={{ fontSize: 12, color: T.text3 }}>· {r.usuario} · {fechaHora(r.created_at)}</span></div>
+            <EditorRegistro businessId={businessId} r={r} onCancelar={() => setEditandoReg(null)} onListo={(x) => { setRegistros(x.registros || []); setEditandoReg(null); }} />
+          </div>
+        ) : (
           <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 4px', borderBottom: `1px solid ${T.border}`, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 180, fontSize: 13.5 }}>
               <b style={{ color: T.text }}>{r.equipo}</b> · {r.tipo_label}{r.valor != null ? <b style={{ color: T.ink }}> {r.valor} {r.unidad}</b> : ''}
@@ -599,7 +606,8 @@ function Registros({ businessId, equipos, registros, setRegistros, ctx, cel }) {
               )}
             </div>
             <span style={{ fontSize: 12, color: T.text3 }}>{r.usuario} · {fechaHora(r.created_at)}</span>
-            {(ctx.planifica || r.user_id === ctx.uid) && <Boton chico peligro onClick={() => borrar(r.id)}>✕</Boton>}
+            {ctx.gestor && <Boton chico title="Corregir" onClick={() => setEditandoReg(r.id)}>✎</Boton>}
+            {(ctx.planifica || r.user_id === ctx.uid) && <Boton chico peligro title="Borrar" onClick={() => borrar(r.id)}>✕</Boton>}
           </div>
         ))}
       </div>
