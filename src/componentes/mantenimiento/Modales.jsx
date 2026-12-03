@@ -71,6 +71,45 @@ function Adjuntar({ businessId, valor, onCambio, pdf = false, onError }) {
 }
 
 /** Tarjeta de una orden (agenda y equipo). */
+/**
+ * Corregir un registro (usuaria 03/12/2026: «las observaciones, el dueño y admin deben poder editarlas o
+ * borrarlas»): la nota y, si tiene, el valor (temperatura / litros). Se usa en Registros y en el historial.
+ */
+export function EditorRegistro({ businessId, r, onListo, onCancelar }) {
+  const conValor = r.valor != null || r.tipo === 'temperatura' || String(r.tipo || '').startsWith('aceite_');
+  const [nota, setNota] = useState(r.nota || '');
+  const [valor, setValor] = useState(r.valor != null ? String(r.valor).replace('.', ',') : '');
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const guardar = async () => {
+    setError(''); setGuardando(true);
+    try {
+      const body = { nota };
+      if (conValor) body.valor = valor.trim() === '' ? null : Number(valor.replace(',', '.'));
+      onListo(await MantenimientoAPI.editarRegistro(businessId, r.id, body));
+    } catch (e) { setError(textoError(e)); } finally { setGuardando(false); }
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', padding: '6px 0' }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        {conValor && (
+          <Campo label={r.unidad ? `Valor (${r.unidad})` : 'Valor'} style={{ width: 110 }}>
+            <Entrada value={valor} inputMode="decimal" onChange={(e) => setValor(e.target.value.replace(/[^0-9,.-]/g, ''))} />
+          </Campo>
+        )}
+        <Campo label="Observación" style={{ flex: 1, minWidth: 200 }}>
+          <Entrada value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} autoFocus />
+        </Campo>
+      </div>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <Boton chico primario deshabilitado={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+        <Boton chico onClick={onCancelar}>Cancelar</Boton>
+        {error && <span style={{ color: T.bad, fontFamily: FB, fontSize: 12 }}>{error}</span>}
+      </div>
+    </div>
+  );
+}
+
 export function TarjetaOrden({ o, onAbrir, hoy }) {
   // Atrasada = pendiente con la fecha pasada (todavía en su ciclo). Vencida = no se hizo y pasó el ciclo
   // (la marca el sistema sola, como el «Vencimiento automático» de Tareas Operativas).
@@ -532,6 +571,8 @@ function textoEvento(ev) {
     case 'orden_reprogramada': return `«${d.titulo}» pasó del ${diaLargo(d.antes)} al ${diaLargo(d.despues)}`;
     case 'orden_cancelada': return `«${d.titulo}» ${d.salteada ? 'salteada' : 'cancelada'}${d.nota ? ` · ${d.nota}` : ''}`;
     case 'orden_reabierta': return `Se reabrió «${d.titulo}»`;
+    case 'registro_editado': return `Se corrigió un registro (${d.tipo === 'estado' ? 'observación' : String(d.tipo || '').replace('_', ' ')}): «${d.antes?.nota || (d.antes?.valor ?? '—')}» → «${d.despues?.nota || (d.despues?.valor ?? '—')}»`;
+    case 'registro_borrado': return `Se borró un registro (${d.tipo === 'estado' ? 'observación' : String(d.tipo || '').replace('_', ' ')})${d.nota ? `: «${d.nota}»` : d.valor != null ? `: ${d.valor}` : ''}`;
     case 'historico_alta': return `Se cargó un mantenimiento pasado: «${d.titulo}» (${diaLargo(d.fecha)})`;
     default: return ev.tipo;
   }
@@ -596,6 +637,15 @@ function FormHistorico({ businessId, d, ctx, onListo, onCancelar }) {
 /** Historial del equipo: mantenimientos hechos, registros y cambios, del más nuevo al más viejo. */
 function Historial({ d, ctx, cel, puede, businessId, onCargado, onAbrirOrden }) {
   const [cargando, setCargando] = useState(false);
+  // Dueño y admin corrigen o borran registros desde el historial (usuaria 03/12/2026).
+  const [editando, setEditando] = useState(null);
+  const [errReg, setErrReg] = useState('');
+  const recargar = async () => { try { onCargado(await MantenimientoAPI.equipo(businessId, d.equipo.id)); } catch (e) { setErrReg(textoError(e)); } };
+  const borrarReg = async (r) => {
+    if (!window.confirm(`¿Borrar este registro (${r.tipo_label}${r.nota ? ` · ${r.nota}` : ''})?`)) return;
+    setErrReg('');
+    try { await MantenimientoAPI.borrarRegistro(businessId, r.id); await recargar(); } catch (e) { setErrReg(textoError(e)); }
+  };
   const g = d.resumen_gasto;
   const items = [
     ...d.ordenes.filter((o) => o.estado !== 'pendiente').map((o) => ({ k: `o${o.id}`, t: o.hecha_at || o.fecha, o })),
@@ -620,11 +670,25 @@ function Historial({ d, ctx, cel, puede, businessId, onCargado, onAbrirOrden }) 
       {items.map((x) => {
         if (x.o) return <TarjetaOrden key={x.k} o={x.o} hoy={isoHoy()} onAbrir={() => onAbrirOrden(x.o)} />;
         if (x.r) {
+          if (editando === x.r.id) {
+            return (
+              <div key={x.k} style={{ padding: '4px 10px', borderBottom: `1px solid ${T.border}` }}>
+                <Texto sutil style={{ fontSize: 12 }}><b>{x.r.tipo_label}</b> · {x.r.usuario} · {fechaHora(x.r.created_at)}</Texto>
+                <EditorRegistro businessId={businessId} r={x.r} onCancelar={() => setEditando(null)} onListo={async () => { setEditando(null); await recargar(); }} />
+              </div>
+            );
+          }
           return (
-            <div key={x.k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderBottom: `1px solid ${T.border}`, fontFamily: FB, fontSize: 13 }}>
+            <div key={x.k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderBottom: `1px solid ${T.border}`, fontFamily: FB, fontSize: 13, flexWrap: cel ? 'wrap' : 'nowrap' }}>
               <span style={{ flex: 1, color: T.text }}><b>{x.r.tipo_label}</b>{x.r.valor != null ? ` · ${x.r.valor} ${x.r.unidad || ''}` : ''}{x.r.nota ? ` · ${x.r.nota}` : ''}</span>
               {x.r.foto_url && <VerAdjunto url={x.r.foto_url} chico />}
               <span style={{ color: T.text3, fontSize: 12 }}>{x.r.usuario} · {fechaHora(x.r.created_at)}</span>
+              {ctx?.gestor && (
+                <span style={{ display: 'inline-flex', gap: 4 }}>
+                  <Boton chico title="Corregir" onClick={() => setEditando(x.r.id)}>✎</Boton>
+                  <Boton chico peligro title="Borrar" onClick={() => borrarReg(x.r)}>✕</Boton>
+                </span>
+              )}
             </div>
           );
         }
@@ -636,6 +700,7 @@ function Historial({ d, ctx, cel, puede, businessId, onCargado, onAbrirOrden }) 
           </div>
         );
       })}
+      {errReg && <span style={{ color: T.bad, fontFamily: FB, fontSize: 12.5 }}>{errReg}</span>}
       {!items.length && <Texto sutil>Sin historial todavía.{puede ? ' Si ya le hicieron mantenimientos, cargalos con el botón de arriba.' : ''}</Texto>}
     </div>
   );

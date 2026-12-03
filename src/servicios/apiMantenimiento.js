@@ -28,6 +28,7 @@ export const MantenimientoAPI = {
   accion: (bid, id, accion, body = {}) => http(`${base(bid)}/ordenes/${id}/${accion}`, { method: 'POST', body }),
   registros: (bid) => http(`${base(bid)}/registros`, sin),
   crearRegistro: (bid, body) => http(`${base(bid)}/registros`, { method: 'POST', body }),
+  editarRegistro: (bid, id, body) => http(`${base(bid)}/registros/${id}`, { method: 'PUT', body }),
   borrarRegistro: (bid, id) => http(`${base(bid)}/registros/${id}`, { method: 'DELETE' }),
   // Mantenimiento hecho antes de usar Lazarillo (fecha pasada, foto o certificado). Devuelve la ficha del equipo.
   cargarHistorico: (bid, body) => http(`${base(bid)}/historico`, { method: 'POST', body }),
