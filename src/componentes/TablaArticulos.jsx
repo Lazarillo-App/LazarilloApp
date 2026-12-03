@@ -2139,13 +2139,36 @@ export default function TablaArticulos({
   // Recetas de la vista que dan $ 0 (insumos sin precio) — para AvisoSinCosto (Diego 30/11/2026).
   const conRecetaSinCosto = (arts) => {
     let conReceta = 0, sinCosto = 0;
+    const insumos = new Map();   // insumos sin precio de esas recetas (los manda el servidor)
+    const recetas = [];
     for (const a of arts) {
       const rec = recetasCostos[String(a?.id)] || recetasCostos[Number(a?.id)];
       if (!rec) continue;
       conReceta += 1;
-      if (!(Number(rec.costoTotal) > 0)) sinCosto += 1;
+      // Solo $ 0 exacto: un costo negativo es a propósito (ej. «Sin guarnición» resta la papa).
+      if (Number(rec.costoTotal) === 0 || rec.costoTotal == null) {
+        sinCosto += 1;
+        recetas.push(a);
+        for (const x of rec.sinPrecio || []) if (!insumos.has(x.insumoId)) insumos.set(x.insumoId, x);
+      }
     }
-    return { conReceta, sinCosto };
+    return { conReceta, sinCosto, insumos: [...insumos.values()], recetas };
+  };
+
+  // El aviso de recetas sin costo, con lo que necesita para llevar a la receta si es una sola.
+  const avisoSinCosto = (sc, compacto) => {
+    const agrupId = String(agrupacionSeleccionada?.id || '');
+    const una = sc.recetas.length === 1 ? sc.recetas[0] : null;
+    return (
+      <AvisoSinCosto compacto={compacto} sinCosto={sc.sinCosto} total={sc.conReceta} insumos={sc.insumos}
+        receta={una ? {
+          nombre: una.nombre,
+          abrir: () => {
+            const esPromo = una.origen === 'promo' || promoIds.has(Number(getId(una))) || promoGroupIds.has(Number(getId(una)));
+            setRecetaArticulo({ ...una, objetivoResuelto: getObjetivoArticulo(una, agrupId), esPromo, __tab: 'receta' });
+          },
+        } : null} />
+    );
   };
 
   // Costo, objetivo y costo % de un artículo: una sola cuenta para la tabla y la vista celular.
@@ -3290,7 +3313,7 @@ export default function TablaArticulos({
         return (
           <div style={{ height: '100%', overflowY: 'auto' }}>
             <ListaCelular
-              arriba={<>{arribaCelular}{!isStaff && <AvisoSinCosto compacto sinCosto={sc.sinCosto} total={sc.conReceta} />}
+              arriba={<>{arribaCelular}{!isStaff && avisoSinCosto(sc, true)}
                 {vistaVentas && <div style={{ fontSize: 12, color: '#5b6577', padding: '0 4px' }}>Ordenados por lo que facturaron en el período: 1 = el que más.</div>}</>}
               modos={modosCel} modo={modoCel} onModo={cambiarModoCel}
               columnas={{ medio: modosCel.find((m) => m.id === modoCel)?.label.toUpperCase(), pct: 'COSTO %' }}
@@ -3305,7 +3328,7 @@ export default function TablaArticulos({
           <div ref={tablaHeaderRef} className="table-col-header">
             {!isStaff && (() => {
               const sc = conRecetaSinCosto(flatRows.filter((r) => r.kind === 'item').map((r) => r.art));
-              return sc.sinCosto > 0 ? <div style={{ marginBottom: 8 }}><AvisoSinCosto sinCosto={sc.sinCosto} total={sc.conReceta} /></div> : null;
+              return sc.sinCosto > 0 ? <div style={{ marginBottom: 8 }}>{avisoSinCosto(sc, false)}</div> : null;
             })()}
             {!isStaff && isTodo && resumenEstableArticulos && resumenEstableArticulos.total > 0 && (
               <Box sx={{
