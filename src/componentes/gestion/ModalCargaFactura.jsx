@@ -608,7 +608,7 @@ function FranjaDolar({ usd, setUsd, pesos }) {
 
 function ModalNuevaCarga(props) {
   const { ctx = {}, maestros, pdvsRef, pdvActual, reglaDe, onCerrar, onGuardado,
-    vista = "nueva", editRowId = null, editable = false, aviso = null, onEditar, onEliminado, onRepetir, embebido = false,
+    vista = "nueva", editRowId = null, editable = false, eliminable = editable, aviso = null, onEditar, onEliminado, onRepetir, embebido = false,
     reglaEmpleadoDe = () => null } = props;
   const soloVer = vista === "ver";
   const angosto = useAngosto();
@@ -2199,7 +2199,7 @@ function ModalNuevaCarga(props) {
                 {editable && <button type="button" style={btn(true)} onClick={onEditar}>Editar</button>}
                 {onRepetir && <button type="button" style={btn(false)} onClick={onRepetir} title="Cargar una factura nueva con esta misma estructura">⟳ Repetir</button>}
                 <button type="button" style={btn(false)} onClick={onCerrar}>Cerrar</button>
-                {editable && <span style={{ marginLeft: "auto" }}>{borrando ? <span style={{ fontSize: 12, color: C.gris }}>Eliminando…</span>
+                {eliminable && <span style={{ marginLeft: "auto" }}>{borrando ? <span style={{ fontSize: 12, color: C.gris }}>Eliminando…</span>
                   : pagosAlBorrar ? (
                     <span style={{ fontSize: 12.5, color: C.rojo, display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: 560 }}>
                       <span>⚠ Está paga: <b>{$fmt(pagosAlBorrar.importe)}</b> en {pagosAlBorrar.total} pago{pagosAlBorrar.total === 1 ? "" : "s"}.

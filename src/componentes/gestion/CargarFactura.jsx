@@ -268,8 +268,10 @@ export function VerFactura({ rowId, detalle, onClose, vistaInicial = 'ver', fact
   const avisoFactura = !fa ? null
     : fa.soloDetalle
       ? `Cargada en MaxiRest. ${SIN_CONCEPTO_TXT}`
+    : fa.origen === 'maxirest' && vista === 'editar'
+      ? 'Estás editando una factura que vino de MaxiRest: al guardar pasa a mandar esta versión y MaxiRest no la vuelve a traer (no se duplica). Si tiene pagos, el número y el proveedor no se pueden cambiar.'
     : fa.origen === 'maxirest'
-      ? `Cargada desde MaxiRest: se ve con el formato de la carga, pero se modifica en MaxiRest.${fa.estimado ? ' Sin detalle de insumos (informe 25): el neto y el IVA se estiman al 21% sobre el importe.' : ''}${fa.sinConcepto ? ` ${SIN_CONCEPTO_TXT} Suma igual en el tablero de gastos, como «Sin concepto de caja asociado».` : ''}`
+      ? `Cargada desde MaxiRest.${fa.editable ? ' Si la editás, pasa a mandar la versión de Lazarillo.' : ''}${fa.estimado ? ' Sin detalle de insumos (informe 25): el neto y el IVA se estiman al 21% sobre el importe.' : ''}${fa.sinConcepto ? ` ${SIN_CONCEPTO_TXT} Suma igual en el tablero de gastos, como «Sin concepto de caja asociado».` : ''}`
       : `Cargada en Lazarillo${fa.cargadaPor ? ` por ${fa.cargadaPor}` : ''}${fa.cargadaEn ? ` el ${fechaCorta(fa.cargadaEn)}` : ''}${fa.editadaEn && fa.cargadaEn && String(fa.editadaEn).slice(0, 16) !== String(fa.cargadaEn).slice(0, 16) ? ` · editada el ${fechaCorta(fa.editadaEn)}` : ''}.`;
 
   return (
@@ -285,15 +287,17 @@ export function VerFactura({ rowId, detalle, onClose, vistaInicial = 'ver', fact
           />
         ) : (
           <ModalNuevaCarga
-            key={vista} embebido vista={vista} ctx={{ editarDe: ede }} editRowId={fa.rowId} editable={fa.editable} aviso={avisoFactura}
+            key={vista} embebido vista={vista} ctx={{ editarDe: ede }} editRowId={fa.rowId} editable={fa.editable} eliminable={fa.editable && fa.origen !== 'maxirest'} aviso={avisoFactura}
             maestros={maestros} pdvsRef={pdvsRef} pdvActual={pdvActual} reglaDe={reglaDe}
             onEditar={() => setVista('editar')}
             onRepetir={() => setVista('repetir')}
             onCerrar={vista === 'editar' ? () => setVista('ver') : cerrar}
             onGuardado={(d) => {
               setAviso(d.correccionesPerdidas
-                ? { sev: 'warning', txt: `Factura modificada. ${d.correccionesPerdidas} corrección(es) a mano quedaron en registros que cambiaron de sucursal o concepto: revisalas en Detalle de compras.` }
-                : avisoConCostos(`Factura modificada: ${d.comprobante} · ${pesos(d.total)}`, d.costos));
+                ? { sev: 'warning', txt: d.eraDeMaxirest
+                  ? `Factura modificada: ahora manda la versión de Lazarillo. ${d.correccionesPerdidas} corrección(es) a mano que tenían sus registros de MaxiRest no pasaron: revisalas en Detalle de compras.`
+                  : `Factura modificada. ${d.correccionesPerdidas} corrección(es) a mano quedaron en registros que cambiaron de sucursal o concepto: revisalas en Detalle de compras.` }
+                : avisoConCostos(`Factura modificada${d.eraDeMaxirest ? ' (ahora manda la versión de Lazarillo)' : ''}: ${d.comprobante} · ${pesos(d.total)}`, d.costos));
               refrescarCompras(queryClient);
               cerrar();
             }}

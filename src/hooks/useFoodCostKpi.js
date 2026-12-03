@@ -11,10 +11,31 @@ import { api } from '@/servicios/apiBase';
 import { BusinessesAPI } from '@/servicios/apiBusinesses';
 import { purchasesFoodCost, purchasesFoodCostMonthly, purchasesFoodCostProyeccion } from '@/servicios/apiPurchases';
 import { useArticlesTree } from '@/hooks/useArticlesTree';
+import { useArticleCostsAndConfig } from '@/hooks/useArticleCostsAndConfig';
 import { useAgrupacionesQuery } from '@/hooks/useAgrupacionesQuery';
 import { STALE } from '@/lib/reactQueryClient';
 import { esTodoGroup, esDiscontinuadosGroup, esTop20Group } from '@/utils/articuloGruposEspeciales';
 import { kpiGeneralSemilla } from '@/componentes/KpiFoodCost';
+
+// Ventas de 13 meses sumadas por mes × artículo: { importes: {mes: {id: $}}, unidades: {mes: {id: u}} }.
+// Unidades «Todo» = vendidas + salidas de stock sin venta (#109), para el food cost teórico (#113).
+// La usa también ArticulosMain con la misma clave de caché (una sola descarga).
+export async function ventasPorMesConUnidades(biz, from, to, branchParam) {
+  const bq = branchParam && branchParam !== 'all' ? `&branch_id=${branchParam}` : '';
+  const data = await api(`/businesses/${biz}/sales/items?from=${from}&to=${to}${bq}&por=mes`);
+  const importes = {};
+  const unidades = {};
+  (data?.items || []).forEach((r) => {
+    const id = Number(r.article_id);
+    const mes = String(r.day || '').slice(0, 7);
+    if (!Number.isFinite(id) || !mes) return;
+    const mi = (importes[mes] ||= {});
+    mi[id] = (mi[id] || 0) + Number(r.amount || 0);
+    const mu = (unidades[mes] ||= {});
+    mu[id] = (mu[id] || 0) + Number(r.qty || 0) + Number(r.stock_qty || 0);
+  });
+  return { importes, unidades };
+}
 
 const artId = (a) => {
   const n = Number(a?.article_id ?? a?.articulo_id ?? a?.articuloId ?? a?.id);
@@ -51,14 +72,40 @@ export function useFoodCostKpi({ bizId, from, to, activeBranchFilter }) {
     return (id) => porArt.get(Number(id)) || 'Sin agrupación';
   }, [agrupaciones]);
 
+  // Costo unitario de cada artículo para el food cost TEÓRICO (#113): el de su receta (÷ porciones) y, sin
+  // receta, el costo del POS — el mismo que muestra la tabla de Artículos. Es el costo de HOY.
+  const { data: costsConfig } = useArticleCostsAndConfig(biz);
+  const costoUnit = useMemo(() => {
+    const recetas = costsConfig?.costosRes?.costos || {};
+    const m = new Map();
+    for (const sub of tree || []) for (const cat of sub?.categorias || []) for (const a of cat?.articulos || []) {
+      const id = artId(a);
+      if (id == null) continue;
+      const rec = recetas[String(id)] || recetas[id];
+      const c = rec && Number(rec.costoTotal) > 0
+        ? (Number(rec.porciones) > 1 ? rec.costoTotal / rec.porciones : Number(rec.costoTotal))
+        : Number(a?.costo) || 0;
+      if (c > 0) m.set(id, c);
+    }
+    return m;
+  }, [tree, costsConfig]);
+
   // `importes` = { [articleId]: $ }. Recorre el árbol y, al final, suma lo
   // vendido que no está en el árbol: el id 0 ("ARTÍCULOS INEXISTENTES" de
   // MaxiRest) y artículos que ya no están en el catálogo. Antes quedaban
   // afuera del total de ventas (pedido de Diego, 05/11: no se pueden dejar
   // afuera los inexistentes).
-  const recorrerArbol = useCallback((importes) => {
+  // `unidades` = { [articleId]: vendidas + salidas de stock } («Todo», #109): cada ítem lleva `costoTeo`
+  // (unidades × costo unitario) para el teórico. Un artículo que solo tuvo salidas de stock (comida de
+  // personal) entra con importe 0: suma al consumo teórico, no a las ventas.
+  const recorrerArbol = useCallback((importes, unidades = null) => {
     const out = [];
     const vistos = new Set();
+    const teo = (id) => {
+      const u = Number(unidades?.[id]) || 0;
+      const c = costoUnit.get(id) || 0;
+      return { costoTeo: u > 0 && c > 0 ? u * c : 0, unidades: u };
+    };
     for (const sub of tree || []) {
       const rubro = sub?.subrubro || 'Sin rubro';
       for (const cat of sub?.categorias || []) {
@@ -68,8 +115,9 @@ export function useFoodCostKpi({ bizId, from, to, activeBranchFilter }) {
           if (id == null || vistos.has(id)) continue;
           vistos.add(id);
           const importe = importes[id] || 0;
-          if (!(importe > 0)) continue;
-          out.push({ id: String(id), nombre: a?.nombre || `#${id}`, agrupacion: agrupacionDe(id), rubro, subrubro, importe });
+          const t = teo(id);
+          if (!(importe > 0) && !(t.costoTeo > 0)) continue;
+          out.push({ id: String(id), nombre: a?.nombre || `#${id}`, agrupacion: agrupacionDe(id), rubro, subrubro, importe: Math.max(importe, 0), ...t });
         }
       }
     }
@@ -85,28 +133,30 @@ export function useFoodCostKpi({ bizId, from, to, activeBranchFilter }) {
       });
     });
     return out;
-  }, [tree, agrupacionDe]);
+  }, [tree, agrupacionDe, costoUnit]);
 
-  // Ventas del período (una fila por artículo).
+  // Ventas del período (una fila por artículo), con las unidades «Todo» para el teórico.
   const { data: ventasPeriodo } = useQuery({
     enabled: habil,
-    queryKey: ['fcVentasPeriodo', biz, from, to, branchSales ?? 'all'],
+    queryKey: ['fcVentasPeriodoU', biz, from, to, branchSales ?? 'all'],
     staleTime: STALE.SALES,
     queryFn: async () => {
       const bq = branchSales != null ? `&branch_id=${branchSales}` : '';
       const resp = await api(`/businesses/${biz}/sales/summary?from=${from}&to=${to}${bq}`);
       const rows = Array.isArray(resp) ? resp : (resp?.items || []);
-      const m = {};
+      const importes = {};
+      const unidades = {};
       rows.forEach((r) => {
         const id = Number(r.article_id ?? r.articuloId ?? r.articulo_id ?? r.id);
         if (!Number.isFinite(id) || id < 0) return; // 0 = sin artículo, cuenta igual
-        m[id] = (m[id] || 0) + Number(r.total_amount ?? r.amount ?? r.total ?? 0);
+        importes[id] = (importes[id] || 0) + Number(r.total_amount ?? r.amount ?? r.total ?? 0);
+        unidades[id] = (unidades[id] || 0) + Number(r.total_qty ?? r.qty ?? 0) + Number(r.stock_qty ?? 0);
       });
-      return m;
+      return { importes, unidades };
     },
   });
   const ventas = useMemo(
-    () => (ventasPeriodo ? recorrerArbol(ventasPeriodo) : []),
+    () => (ventasPeriodo ? recorrerArbol(ventasPeriodo.importes, ventasPeriodo.unidades) : []),
     [ventasPeriodo, recorrerArbol]);
 
   // Compras del período.
@@ -128,22 +178,10 @@ export function useFoodCostKpi({ bizId, from, to, activeBranchFilter }) {
   }, [to]);
   const { data: ventasMes } = useQuery({
     enabled: habil && !!mesesFrom,
-    queryKey: ['fcVentasMes', biz, mesesFrom, to, branchParam],
+    queryKey: ['fcVentasMesU', biz, mesesFrom, to, branchParam],
     staleTime: STALE.SALES,
     gcTime: 30 * 60 * 1000,
-    queryFn: async () => {
-      const bq = branchParam && branchParam !== 'all' ? `&branch_id=${branchParam}` : '';
-      const data = await api(`/businesses/${biz}/sales/items?from=${mesesFrom}&to=${to}${bq}&por=mes`);
-      const porMes = {};
-      (data?.items || []).forEach((r) => {
-        const id = Number(r.article_id);
-        const mes = String(r.day || '').slice(0, 7);
-        if (!Number.isFinite(id) || !mes) return;
-        const mm = (porMes[mes] ||= {});
-        mm[id] = (mm[id] || 0) + Number(r.amount || 0);
-      });
-      return porMes;
-    },
+    queryFn: () => ventasPorMesConUnidades(biz, mesesFrom, to, branchParam),
   });
   const { data: comprasMes } = useQuery({
     enabled: habil && !!mesesFrom,
@@ -154,8 +192,8 @@ export function useFoodCostKpi({ bizId, from, to, activeBranchFilter }) {
   });
   const porMes = useMemo(() => {
     const byMes = new Map();
-    Object.entries(ventasMes || {}).forEach(([mes, amounts]) => {
-      byMes.set(mes, { mes, ventas: recorrerArbol(amounts), compras: [] });
+    Object.entries(ventasMes?.importes || {}).forEach(([mes, amounts]) => {
+      byMes.set(mes, { mes, ventas: recorrerArbol(amounts, ventasMes.unidades?.[mes]), compras: [] });
     });
     (comprasMes || []).forEach(({ mes, items }) => {
       if (!byMes.has(mes)) byMes.set(mes, { mes, ventas: [], compras: [] });
