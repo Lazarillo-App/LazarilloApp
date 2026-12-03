@@ -19,6 +19,8 @@ export const ConciliacionAPI = {
   guardarEstado: (bid, suc, periodo, estado) =>
     http(`${base(bid)}/estado${q(suc)}`, { method: 'PUT', timeoutMs: 60000, body: { periodo, estado } }),
   // Mandar registros a otro PDV de la organización (20/11): items [{ tipo: 'ventas'|'banco'|'pagos', clave, fila }].
+  // Deshacer el día (03/12): los traslados de esa fecha vuelven a su PDV de origen.
+  deshacerDia: (bid, suc, fecha) => http(`${base(bid)}/traslados/deshacer-dia${q(suc)}`, { method: 'POST', timeoutMs: 60000, body: { fecha } }),
   trasladar: (bid, suc, haciaBid, hacia, items) => http(`${base(bid)}/traslados${q(suc)}`, { method: 'POST', timeoutMs: 60000, body: { haciaBid, hacia, items } }),
   // PDV de toda la organización a los que se puede mandar (20/11): [{ bid, suc, negocio, nombre }].
   destinos: (bid, suc) => http(`${base(bid)}/destinos${q(suc)}`, { cache: false }),

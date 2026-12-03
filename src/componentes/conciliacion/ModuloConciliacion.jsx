@@ -59,6 +59,7 @@ export default function ModuloConciliacion({
   abrirClientes = 0, // CLIENTES del header (19/11): cada vez que sube, abre el modal del cliente vacío
   destinos = [], // otros PDV del negocio a los que se puede mandar un registro (20/11): [{ suc, nombre }]
   onTrasladar = null, // (items, hacia) → manda lo tildado a otro PDV
+  onDeshacerDia = null, // (dia) → devuelve los traslados de ese día y vuelve a armar el período (03/12/2026)
   // Lazarillo (14/11): guardado en el servidor. { fuentes, onFuente(tipo, filas, archivo),
   // cargarEstado(periodo) → Promise<estado|null>, guardarEstado(periodo, estado) }. Sin esto,
   // el módulo funciona igual que el prototipo (todo en memoria).
@@ -1090,6 +1091,63 @@ export default function ModuloConciliacion({
     setFormaOverride(e.formaOverride || {}); setCcConc(new Set(e.ccConc || [])); setCcNoAuto(new Set(e.ccNoAuto || []));
     setCcSaldadasMano(new Set(e.ccSaldadasMano || []));
   };
+
+  // ── Deshacer el día (usuaria 03/12/2026) ──
+  // Todo lo que se hizo a mano con los registros de ese día vuelve a como estaba: se saca del trabajo guardado
+  // (conciliaciones a mano y sugerencias aprobadas —con sus pares de otros días—, desarmados, efectivo
+  // reclasificado, cobranzas conciliadas, formas de pago corregidas, saldadas a mano, propinas, faltantes y
+  // sugerencias descartadas) y lo mandado a otro PDV vuelve a su origen (onDeshacerDia, en el servidor).
+  // Las notas quedan. Después se vuelve a armar el período: lo automático se recalcula solo.
+  const [deshaciendo, setDeshaciendo] = React.useState(false);
+  async function deshacerDia(dia) {
+    if (!result || !persist || !persist.guardarEstado || deshaciendo) return;
+    const dd = dia.split("-").reverse().join("/");
+    if (!window.confirm(`¿Deshacer todo lo que se hizo a mano con los registros del ${dd}?\n\nVuelven a pendiente las conciliaciones a mano de ese día (y sus pares de otros días), los cambios de forma de pago, las saldadas a mano, el efectivo reclasificado, las propinas y faltantes, y lo que se mandó a otro PDV vuelve a su local. Lo automático se vuelve a calcular. Las notas quedan.`)) return;
+    setDeshaciendo(true);
+    try {
+      const delDia = (x) => x && String(x.fecha || "").slice(0, 10) === dia;
+      // registros del día y todo lo que quedó conciliado con ellos (aunque sea de otro día)
+      const marcV = new Set(), marcB = new Set();
+      result.V.forEach((v) => { if (delDia(v)) marcV.add(v.id); });
+      result.B.forEach((b) => { if (delDia(b)) marcB.add(b.id); });
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        result.V.forEach((v) => { if (v.status !== "ok") return; const refs = [].concat(v.matchedWith || []); if (marcV.has(v.id) || refs.some((id) => marcB.has(id))) { marcV.add(v.id); refs.forEach((id) => marcB.add(id)); } });
+        result.B.forEach((b) => { if (b.status !== "ok") return; const refs = [].concat(b.matchedWith || []); if (marcB.has(b.id) || refs.some((id) => marcV.has(id))) { marcB.add(b.id); refs.forEach((id) => marcV.add(id)); } });
+      }
+      const baseV = new Set((data.ventas || []).map((x) => x.id));
+      const baseB = new Set((data.banco || []).map((x) => x.id));
+      const cv = compactar(result.V, baseV), cb = compactar(result.B, baseB);
+      const sinMarca = (est, marc) => Object.fromEntries(Object.entries(est).filter(([id]) => !marc.has(id)));
+      const extraFuera = (arr, marc) => (arr || []).filter((x) => !marc.has(x.id) && !delDia(x));
+      const Vextra = extraFuera(cv.extra, marcV), Bextra = extraFuera(cb.extra, marcB);
+      const quedan = new Set(Vextra.map((x) => x.id));
+      const compsDia = new Set([...(data.ventas || []), ...(facturasCC || [])].filter(delDia).map((x) => x.comp).filter(Boolean));
+      const factDia = new Set((facturasCC || []).filter(delDia).map((x) => x.id));
+      const pagosDia = new Set((data.pagos || []).filter(delDia).map((x) => x.id));
+      const tocaMarca = (ids) => [].concat(ids || []).some((id) => marcV.has(id) || marcB.has(id));
+      const nuevo = {
+        v: 2, tol, autoMargenVal, autoMargenTipo, margenVal, margenTipo,
+        V: sinMarca(cv.est, marcV), Vextra, B: sinMarca(cb.est, marcB), Bextra,
+        tips: Object.fromEntries(Object.entries(tips || {}).filter(([id]) => !marcB.has(id))),
+        aprobadas: (aprobadas || []).filter((a) => a.dia !== dia && !tocaMarca(a.ingIds) && !tocaMarca(a.banIds)),
+        faltantes: (faltantes || []).filter((f) => f.fecha !== dia && !marcV.has(f.ingId)),
+        notas,
+        efecReclas: [...efecReclas].filter((id) => quedan.has("ef-" + id)),
+        sugDescartadas: [...sugDescartadas].filter((k) => !String(k).includes(dia) && ![...marcV, ...marcB].some((id) => String(k).includes(id))),
+        formaOverride: Object.fromEntries(Object.entries(formaOverride || {}).filter(([comp]) => !compsDia.has(comp))),
+        ccConc: [...ccConc].filter((id) => quedan.has("cc-" + id)),
+        ccNoAuto: [...ccNoAuto].filter((id) => !pagosDia.has(id)),
+        ccSaldadasMano: [...ccSaldadasMano].filter((id) => !factDia.has(id)),
+      };
+      listoRef.current = null; // que el autoguardado no pise lo limpio mientras se vuelve a armar
+      await persist.guardarEstado(periodoKey, nuevo);
+      baseRef.current = null;
+      if (onDeshacerDia) await onDeshacerDia(dia); // traslados del día + volver a armar el período
+      else { aplicarResto(nuevo); setResult((res) => (res ? aplicarEstado(res, nuevo) : res)); }
+    } finally {
+      setDeshaciendo(false);
+    }
+  }
   // Último estado que este navegador sabe que está en el servidor (para mezclar con lo que guardó otro).
   const baseRef = React.useRef(null);
   React.useEffect(() => {
@@ -1259,7 +1317,7 @@ export default function ModuloConciliacion({
         {renderBarraSuperior({ corte, setCorte, allDates, allLoaded, autoMargenTipo, autoMargenVal, data, desde, hasta, margenTipo, margenVal, mesActivo, months, selectMonth, setAutoMargenTipo, setAutoMargenVal, setDesde, setHasta, setMargenTipo, setMargenVal, setMesActivo, setModal, setSetupOpen, setTol, setupOpen, tol, xlsxReady })}
 
         {/* RESULTADOS */}
-        {renderCuerpo({ saldarMano, destinos, mandarA, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
+        {renderCuerpo({ deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
       </div>
 
       {/* MODAL DE CUENTA CORRIENTE (al tocar el nombre del cliente) */}

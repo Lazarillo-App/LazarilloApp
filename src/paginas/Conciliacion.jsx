@@ -122,6 +122,19 @@ export default function Conciliacion() {
   const destinos = useMemo(() => destinosOrg
     .filter((d) => !(d.bid === bid && d.suc === suc))
     .map((d) => ({ ...d, label: d.bid === bid ? d.nombre : (d.nombre === d.negocio ? d.negocio : `${d.negocio} · ${d.nombre}`) })), [destinosOrg, bid, suc]);
+  // Deshacer el día (usuaria 03/12/2026): el módulo ya limpió el trabajo guardado; acá vuelven a su PDV los
+  // traslados de esa fecha y se trae todo de nuevo (se vuelve a armar el período).
+  const deshacerDia = useCallback(async (dia) => {
+    avisar(`Deshaciendo el ${dia.split('-').reverse().join('/')}…`, 0);
+    try {
+      const r = await ConciliacionAPI.deshacerDia(bid, suc, dia);
+      setVer((n) => n + 1);
+      avisar(`Listo: el ${dia.split('-').reverse().join('/')} quedó como antes${r?.devueltos ? ` y ${r.devueltos} registro${r.devueltos === 1 ? '' : 's'} mandado${r.devueltos === 1 ? '' : 's'} a otro PDV volvi${r.devueltos === 1 ? 'ó' : 'eron'}` : ''}.`, 7000);
+    } catch {
+      setVer((n) => n + 1);
+      avisar('Se deshizo lo del día, pero no se pudieron devolver los registros mandados a otro PDV. Probá de nuevo.', 8000);
+    }
+  }, [bid, suc, avisar]);
   const trasladar = useCallback(async (items, dest) => {
     avisar(`Mandando ${items.length} registro${items.length === 1 ? '' : 's'} a ${dest.label}…`, 0);
     try {
@@ -145,11 +158,9 @@ export default function Conciliacion() {
         .catch(() => avisar('No se pudo guardar el archivo en el servidor: si cerrás, se pierde.', 8000));
     },
     cargarEstado: (periodo) => ConciliacionAPI.leerEstado(bid, suc, periodo).then((r) => r?.estado || null),
-    guardarEstado: (periodo, estado) => {
-      ConciliacionAPI.guardarEstado(bid, suc, periodo, estado)
-        .then(() => avisar('Cambios guardados', 1500))
-        .catch(() => avisar('No se pudieron guardar los últimos cambios. Revisá la conexión.', 8000));
-    },
+    guardarEstado: (periodo, estado) => ConciliacionAPI.guardarEstado(bid, suc, periodo, estado)
+      .then(() => avisar('Cambios guardados', 1500))
+      .catch(() => avisar('No se pudieron guardar los últimos cambios. Revisá la conexión.', 8000)),
   } : null), [bid, suc, inicial, avisar]);
 
   // La memoria de pagadores cambia seguido (cada conciliación de cuenta corriente): se manda
@@ -252,7 +263,7 @@ export default function Conciliacion() {
       {/* key: al cambiar de negocio o sucursal (o al traer cobros nuevos) se arma de cero */}
       <ModuloConciliacion key={`${bid}:${suc}:${ver}:${rearme}`} business={business} embedded persist={persist}
         pagadorMap={inicial.pagadores} onPagadorMap={onPagadorMap} abrirClientes={abrirClientes}
-        destinos={destinos} onTrasladar={trasladar} />
+        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} />
     </div>
   );
 }

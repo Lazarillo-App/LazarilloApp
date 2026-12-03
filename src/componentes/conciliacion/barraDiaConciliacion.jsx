@@ -17,7 +17,7 @@ const aFecha = (s) => new Date(s + "T12:00:00");
 const dm = (s) => (s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "");
 const ultimoDia = (ym) => { const [y, m] = ym.split("-").map(Number); return ym + "-" + String(new Date(y, m, 0).getDate()).padStart(2, "0"); };
 
-export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, result, pendPorDia, pendingDays, onMove, onPick, desde, hasta, nSugerencias, meses, onMes, onPeriodo }) {
+export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, result, pendPorDia, pendingDays, onMove, onPick, desde, hasta, nSugerencias, meses, onMes, onPeriodo, onDeshacerDia = null }) {
   const tira = React.useRef(null);
   const enPend = modo === "pend";
   const f0 = enPend ? dayCenter : diaFiltro;
@@ -105,6 +105,13 @@ export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, re
                 : <>{info.nI} venta{info.nI === 1 ? "" : "s"} {fmt(info.ing)} · {info.nB} del banco {fmt(info.ban)}</>}
             </span>
             {!enPend && foco && <button type="button" onClick={() => onFiltrarDia(null)} style={{ ...chip, borderColor: C.celeste, color: C.celesteDeep, background: "#5BC2EA14" }}>Todo el período ✕</button>}
+            {/* Deshacer el día (usuaria 03/12/2026): todo lo que se hizo a mano con los registros de este día vuelve a
+                como estaba (lo automático se recalcula). Por ahora, hasta ver si hace falta. */}
+            {onDeshacerDia && foco && (
+              <button type="button" onClick={() => onDeshacerDia(foco)}
+                title="Deshace lo que se hizo a mano con los registros de este día: conciliaciones, cambios de forma de pago, saldadas a mano, efectivo reclasificado, propinas, faltantes y lo mandado a otro PDV. Las notas quedan."
+                style={{ ...chip, borderColor: "#e8a3a3", color: C.red, background: "#fff" }}>↺ Deshacer el día</button>
+            )}
           </div>
         </div>
         <button type="button" onClick={() => canNext && mover(1)} disabled={!canNext} title={enPend ? "Día siguiente con pendientes" : "Día siguiente con movimientos"} style={flecha(canNext, true)}>›</button>
