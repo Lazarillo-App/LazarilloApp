@@ -60,7 +60,27 @@ export const sumar = (items) => items.reduce((t, i) => t + i.importe, 0);
 export function foodCost(ventas, compras, kpis, idKpi) {
   const v = sumar(itemsDe(ventas, kpis, idKpi, "ventas"));
   const c = sumar(itemsDe(compras, kpis, idKpi, "compras"));
-  return { ventas: v, compras: c, pct: v ? (c / v) * 100 : 0 };
+  return { ventas: v, compras: c, pct: v ? (c / v) * 100 : 0, teorico: foodCostTeorico(ventas, kpis, idKpi) };
+}
+
+/**
+ * Food cost TEÓRICO (Diego 17/11/2026, #113): lo que tendría que haber costado según las recetas.
+ * Consumo teórico = unidades «Todo» (vendidas + salidas de stock) × costo de la receta de hoy, sobre las
+ * ventas de los artículos que tienen costo. Los que venden sin receta con costo no entran (si no, el %
+ * da más bajo de lo que es): se informa qué parte de lo vendido cubre (`cobertura`, 0–100).
+ * Las salidas de stock de artículos sin venta (comida de personal) suman al consumo: no son desperdicio.
+ * null si los ítems no traen costo (fuente vieja) o no hay nada con costo.
+ */
+export function foodCostTeorico(ventas, kpis, idKpi) {
+  const items = itemsDe(ventas, kpis, idKpi, "ventas");
+  if (!items.some((i) => i.costoTeo != null)) return null;
+  let consumo = 0, ventasConCosto = 0, total = 0;
+  for (const i of items) {
+    total += i.importe;
+    if (i.costoTeo > 0) { consumo += i.costoTeo; ventasConCosto += i.importe; }
+  }
+  if (!(ventasConCosto > 0)) return null;
+  return { consumo, ventasConCosto, pct: (consumo / ventasConCosto) * 100, cobertura: total > 0 ? (ventasConCosto / total) * 100 : 0 };
 }
 
 /** Los sub-KPI tienen que sumar exactamente el general. */
@@ -946,6 +966,7 @@ export default function KpiFoodCost({
     'fc-chip': <>Tu <b>food cost real</b> del período: lo que <b>compraste</b> de mercadería dividido lo que <b>vendiste</b>. No es el costo % de la receta (el teórico): es lo que de verdad gastaste contra lo que vendiste.</>,
     'fc-tabs': <><b>General</b> es todo el negocio. Con <b>+ Nuevo</b> armás un food cost por área (Bebidas, Comidas, Café…) eligiendo qué ventas y qué compras le tocan.</>,
     'fc-calc': <>Las <b>ventas</b> y las <b>compras</b> del mes y el resultado: el %, cuánto subió o bajó contra el mes anterior y contra el <b>promedio del año</b>. Con ‹ › pasás de mes.</>,
+    'fc-teo': <>El <b>teórico</b>: lo que tendría que haber costado según tus recetas (unidades vendidas y salidas de stock × costo de la receta). La <b>diferencia</b> con el real es lo que se pierde: mermas, desperdicio, faltantes o recetas que no reflejan lo que se usa. El real sale de las compras: es aproximado hasta que cargues stock.</>,
     'fc-vista': <><b>▦</b> muestra los números y <b>∿</b> el gráfico mes a mes, para ver la tendencia.</>,
     'fc-config': <><b>⚙ Configurar</b>: elegís qué ventas (por agrupación, rubro o artículo) y qué compras (por rubro o insumo) entran. Queda como regla: lo nuevo de un rubro elegido entra solo. Si armaste áreas, <b>✓ cuadra</b> te avisa que sumen el general.</>,
   };
@@ -1012,7 +1033,10 @@ export default function KpiFoodCost({
   const unir = (delPeriodo, todos) => {
     if (!todos?.length) return delPeriodo;
     const porId = new Map(delPeriodo.map((i) => [String(i.id), i]));
-    return todos.map((m) => ({ ...m, importe: porId.get(String(m.id))?.importe ?? 0 }));
+    return todos.map((m) => {
+      const x = porId.get(String(m.id));
+      return { ...m, importe: x?.importe ?? 0, costoTeo: x?.costoTeo, unidades: x?.unidades };
+    });
   };
   const datos = useMemo(() => ({
     ventas: unir(ventas, maestro?.ventas),
@@ -1049,6 +1073,7 @@ export default function KpiFoodCost({
           etiqueta: MESES[Number(String(m.mes).slice(5, 7)) - 1] ?? m.mes,
           ventas: v, compras: c,
           foodcost: v > 0 ? (c / v) * 100 : 0,
+          teorico: foodCostTeorico(m.ventas ?? [], kpis, kpi.id),
         };
         // Mes en curso proyectado a fin de mes (Diego 20/11/2026). Con la proyección del servidor: ventas
         // con el calendario de feriados y compras con el efecto víspera del local. Sin ella (todavía no
@@ -1111,6 +1136,10 @@ export default function KpiFoodCost({
   const pctVista = mesActual ? mesActual.foodcost : (calc?.pct ?? 0);
   const proyMes = mesActual?.proy || null;
   const fcMesVista = proyMes ? proyMes.foodcost : (mesActual?.foodcost ?? 0);
+  // Teórico del mes (o del período) que se está mirando, y cuánto se va del real (#113). En el mes en curso
+  // se compara contra el real proyectado: el teórico es un % y no necesita proyección.
+  const teoVista = mesActual ? mesActual.teorico : (calc?.teorico ?? null);
+  const realVista = proyMes ? proyMes.foodcost : pctVista;
 
   // Promedio anual: los 12 meses ANTERIORES al que se mira, sin incluirlo.
   // Comparar un mes contra un promedio que se incluye a sí mismo achica la
@@ -1465,6 +1494,27 @@ export default function KpiFoodCost({
                       )}
                     </span>
                   </div>
+                  {/* Teórico vs real (Diego 17/11/2026, #113): lo que tendría que haber costado según las
+                      recetas, y la diferencia = lo que se pierde (mermas, desperdicio, faltantes). El real
+                      sale de las compras: es aproximado hasta que haya relevamiento de stock. */}
+                  {teoVista && (
+                    <div className="kfc-teo" data-tour="fc-teo"
+                      title={`Teórico: unidades vendidas + salidas de stock × costo de la receta de hoy, sobre el ${d1(teoVista.cobertura)}% de lo vendido que tiene receta con costo.\nReal: compras ÷ ventas (aproximado: sin stock inicial y final).\nLa diferencia es lo que se pierde: mermas, desperdicio, faltantes o recetas que no reflejan lo que se usa.`}>
+                      <span className="kfc-teo-lab">Teórico</span>
+                      <b>{d1(teoVista.pct)}%</b>
+                      {(() => {
+                        const dif = realVista - teoVista.pct;
+                        return (
+                          <span className={`kfc-teo-dif ${dif > 0.05 ? "sube" : "baja"}`}>
+                            {dif >= 0 ? "real +" : "real −"}{d1(Math.abs(dif))} pts{dif > 0.05 ? " sin explicar por las recetas" : ""}
+                          </span>
+                        );
+                      })()}
+                      {teoVista.cobertura < 95 && (
+                        <span className="kfc-teo-cob">· sobre el {Math.round(teoVista.cobertura)}% de lo vendido (el resto no tiene costo)</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               )}
@@ -1738,6 +1788,11 @@ const CSS = `
 .kfc-delta{font-size:11.5px;color:#8B9A95;white-space:nowrap;line-height:1.35;}
 .kfc-delta b{font-weight:700;font-variant-numeric:tabular-nums;}
 .kfc-delta .sube{color:#C0392B;} .kfc-delta .baja{color:#2E8B57;} .kfc-delta .est{color:#8B9A95;}
+.kfc-teo{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed #E3EAE7;font-size:12px;color:#5A7268;cursor:help;}
+.kfc-teo b{font-size:14px;font-variant-numeric:tabular-nums;color:#2F4F45;}
+.kfc-teo-lab{font-weight:700;letter-spacing:.3px;text-transform:uppercase;font-size:10.5px;color:#8B9A95;}
+.kfc-teo-dif{font-weight:600;} .kfc-teo-dif.sube{color:#C0392B;} .kfc-teo-dif.baja{color:#2E8B57;}
+.kfc-teo-cob{font-size:11px;color:#8B9A95;}
 
 .kfc-corto{display:none;}
 

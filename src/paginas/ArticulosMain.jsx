@@ -25,6 +25,7 @@ import { clearVentasCache } from '../servicios/apiVentas';
 import { downloadVentasCSV } from '../servicios/apiVentas';
 import VentasActionsMenu from '../componentes/VentasActionsMenu';
 import { useSalesData, getVentasFromMap } from '../hooks/useSalesData';
+import { ventasPorMesConUnidades } from '../hooks/useFoodCostKpi';
 import { useFirstDate } from '../hooks/useFirstDate';
 import UploadCSVModal from '../componentes/UploadCSVModal';
 import UploadArticulosModal from '../componentes/UploadArticulosModal';
@@ -1576,28 +1577,18 @@ export default function ArticulosMain(props) {
     return { bizId: Number(activeBizId), from, to, branchParam };
   }, [activeBizId, periodo?.to, activeBranchFilter]);
 
-  const { data: ventasMesPorArticulo } = useQuery({
+  // Misma clave y misma descarga que el chip de food cost de la barra (useFoodCostKpi): una sola vez.
+  const { data: ventasMesConUnidades } = useQuery({
     enabled: !!mesesFoodCostParams,
-    queryKey: ['fcVentasMes', mesesFoodCostParams?.bizId, mesesFoodCostParams?.from, mesesFoodCostParams?.to, mesesFoodCostParams?.branchParam],
+    queryKey: ['fcVentasMesU', mesesFoodCostParams?.bizId, mesesFoodCostParams?.from, mesesFoodCostParams?.to, mesesFoodCostParams?.branchParam],
     staleTime: STALE.SALES,
     gcTime: 30 * 60 * 1000,
-    queryFn: async () => {
+    queryFn: () => {
       const { bizId, from, to, branchParam } = mesesFoodCostParams;
-      const branchQS = branchParam && branchParam !== 'all' ? `&branch_id=${branchParam}` : '';
-      // por=mes: el back ya lo devuelve sumado por mes × artículo (~6 mil filas
-      // en vez de ~48 mil); si el back no lo soporta, igual se suma acá abajo.
-      const data = await api(`/businesses/${bizId}/sales/items?from=${from}&to=${to}${branchQS}&por=mes`);
-      const porMes = {}; // 'YYYY-MM' -> { articleId: importe }
-      (data?.items || []).forEach((r) => {
-        const id = Number(r.article_id);
-        const mes = String(r.day || '').slice(0, 7);
-        if (!Number.isFinite(id) || !mes) return;
-        const m = (porMes[mes] ||= {});
-        m[id] = (m[id] || 0) + Number(r.amount || 0);
-      });
-      return porMes;
+      return ventasPorMesConUnidades(bizId, from, to, branchParam);
     },
   });
+  const ventasMesPorArticulo = ventasMesConUnidades?.importes; // 'YYYY-MM' -> { articleId: importe }
 
   const { data: comprasPorMesFoodCostData } = useQuery({
     enabled: !!mesesFoodCostParams,
