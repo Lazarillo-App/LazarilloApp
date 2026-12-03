@@ -213,6 +213,14 @@ function BarrasMes({ datos, serie, foco }) {
       Math.max(g.measureText((d.proy ? "≈ " : "") + fmtV(valDe(d))).width,
                g.measureText("+99,9%").width)));
     const apretado = anchoMax + 6 > paso;
+    // Celular (Diego 03/12/2026: «¿por qué no muestra el % de nov?»): cuando no entra la etiqueta completa,
+    // antes se salteaba un mes de por medio y desaparecía justo el mes contra el que se compara. Ahora cada
+    // barra lleva su valor corto (sin «%» ni «$», 10px) y la variación en puntos queda solo en el mes en
+    // foco. Si ni el corto entra, se alterna como antes pero el mes en foco y el anterior siempre van.
+    const focoI = foco ?? datos.length - 1;
+    const corto = (d) => (serie === "foodcost" ? d1(valDe(d)) : fmtV(valDe(d)).replace("$ ", ""));
+    g.font = "bold 10px -apple-system, Segoe UI, Helvetica, Arial";
+    const entraCorto = Math.max(...datos.map((d) => g.measureText(corto(d)).width)) + 4 <= paso;
     g.font = "9.5px -apple-system, Segoe UI, Helvetica, Arial";
     const color = serie === "foodcost" ? "#C77C0B" : serie === "compras" ? "#2E8B57" : "#3C9BD6";
     g.textAlign = "center";
@@ -245,7 +253,12 @@ function BarrasMes({ datos, serie, foco }) {
       // Se alterna CONTANDO DESDE EL FINAL, así la última siempre entra y
       // nunca queda pegada a la anterior (con paridad fija, si la última caía
       // en índice par se dibujaban dos seguidas y se pisaban).
-      if (!apretado || (datos.length - 1 - i) % 2 === 0) {
+      if (apretado && entraCorto && i !== focoI) {
+        g.fillStyle = "#6B7C76";
+        g.font = "bold 10px -apple-system, Segoe UI, Helvetica, Arial";
+        g.fillText(corto(d), X, Y - 4);
+        g.font = "9.5px -apple-system, Segoe UI, Helvetica, Arial";
+      } else if (!apretado || i === focoI || i === focoI - 1 || (focoI - i) % 2 === 0) {
         g.fillStyle = i === datos.length - 1 ? "#8A5209" : "#6B7C76";
         g.font = "bold 11px -apple-system, Segoe UI, Helvetica, Arial";
         g.fillText((d.proy ? "≈ " : "") + fmtV(valDe(d)), X, Y - 15);
