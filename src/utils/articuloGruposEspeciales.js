@@ -27,5 +27,31 @@ export const esTop20Group = (g) => norm(g?.nombre) === 'top 20';
 export const VENDEN_POCO_ID = -95;
 export const grupoVendenPoco = Object.freeze({ id: VENDEN_POCO_ID, nombre: 'Venden poco', articulos: [], _virtual: true });
 export const esVendenPocoGroup = (g) => Number(g?.id) === VENDEN_POCO_ID;
-// Vistas automáticas por ventas (Top 20 y Venden poco): solo lectura, sin gestión manual.
-export const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g);
+// Vistas automáticas (Top 20, Venden poco y A revisar): solo lectura, sin gestión manual.
+export const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g);
+
+// «A revisar» (Diego 30/11, #167): artículos con la receta o el costo sospechoso. Vista virtual como
+// «Venden poco» (no se guarda en la base), calculada en ArticulosMain con los mismos costos y precios
+// que muestra la tabla. Cada artículo lleva su motivo (ver MOTIVOS_A_REVISAR).
+export const A_REVISAR_ID = -96;
+export const grupoARevisar = Object.freeze({ id: A_REVISAR_ID, nombre: 'A revisar', articulos: [], _virtual: true });
+export const esARevisarGroup = (g) => Number(g?.id) === A_REVISAR_ID;
+export const COSTO_PCT_ALTO = 45;
+// En el orden en que se muestran (lo más grave primero).
+export const MOTIVOS_A_REVISAR = Object.freeze({
+  supera: 'Cuesta más de lo que se cobra',
+  alto: `Costo % muy alto (más de ${COSTO_PCT_ALTO} %)`,
+  sinCosto: 'Vende y no tiene costo',
+});
+// Un artículo con su costo (receta o el del POS), su precio y lo que vendió → motivo o null.
+export function motivoARevisar({ costo, precio, vendio }) {
+  const c = Number(costo) || 0;
+  const p = Number(precio) || 0;
+  if (c > 0 && p > 0) {
+    if (c > p) return 'supera';
+    if ((c / p) * 100 > COSTO_PCT_ALTO) return 'alto';
+    return null;
+  }
+  if (!(c > 0) && vendio) return 'sinCosto';
+  return null;
+}

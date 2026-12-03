@@ -27,7 +27,7 @@ import { IconButton, Tooltip } from "@mui/material";  // sumarlo al import de MU
 import TuneIcon from '@mui/icons-material/Tune';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { getRedondeoConfig, saveRedondeoConfig } from '@/utils/redondeoUtils';
-import { esVendenPocoGroup } from '@/utils/articuloGruposEspeciales';
+import { esVendenPocoGroup, esARevisarGroup, MOTIVOS_A_REVISAR } from '@/utils/articuloGruposEspeciales';
 import { nombreAgrupacionVisible } from '@/utils/agrupacionNombre';
 import { useConfig } from '@/context/ConfigContext';
 import { BASE } from "@/servicios/apiBase";
@@ -138,7 +138,7 @@ const esTop20Group = (g) => {
   return n === "TOP 20";
 };
 // Top 20 y «Venden poco»: vistas automáticas por ventas, de solo lectura.
-const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g);
+const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g);
 
 const TABLE_TEXT = "#111827";
 const TABLE_MUTED = "#6b7280";
@@ -327,6 +327,7 @@ export default function TablaArticulos({
   // B = 80–95 %, C = último 5 %) y % acumulado, calculados en ArticulosMain.
   abcVentas = null,
   acumuladoVentas = null,
+  motivosARevisar = null, // «A revisar» (#167): Map id → motivo
   isStaff = false,
   filtroBusqueda = "",
   agrupacionSeleccionada,
@@ -1412,6 +1413,43 @@ export default function TablaArticulos({
       return rows;
     }
 
+    // «A revisar» (Diego 30/11, #167): agrupados por motivo, lo más grave primero; dentro, el orden de la tabla.
+    if (esARevisarGroup(agrupacionSeleccionada)) {
+      const porMotivo = new Map(Object.keys(MOTIVOS_A_REVISAR).map((k) => [k, []]));
+      for (const sec of sections) {
+        for (const a of sec.arts) {
+          const mot = motivosARevisar?.get?.(Number(getId(a)));
+          if (mot && porMotivo.has(mot)) porMotivo.get(mot).push({ a, sec });
+        }
+      }
+      for (const [mot, lista] of porMotivo) {
+        if (!lista.length) continue;
+        lista.sort((x, y) => cmp(x.a, y.a));
+        const nombre = MOTIVOS_A_REVISAR[mot];
+        rows.push({
+          kind: "header",
+          key: `H|revisar|${mot}`,
+          categoria: '', subrubro: `revisar:${mot}`,
+          agrupLabel: nombre,
+          ids: lista.map(({ a }) => getId(a)),
+          __ventasMonto: lista.reduce((acc, { a }) => acc + getVentasAmount(getId(a)), 0),
+          __ventasByBranch: {},
+          agrupTotalVentas: totalVentasAgrup,
+        });
+        for (const { a, sec } of lista) {
+          const id = getId(a);
+          rows.push({
+            kind: "item",
+            key: `I|revisar|${mot}|${id}`,
+            categoria: sec.categoria, subrubro: sec.subrubro,
+            motivoRevisar: nombre,
+            art: { ...a, id, precio: num(a.precio), costo: num(a.costo) },
+          });
+        }
+      }
+      return rows;
+    }
+
     // «Venden poco» (Diego 11/11): agrupados por agrupación, las agrupaciones y los
     // artículos de mayor a menor venta ($).
     if (esVendenPocoGroup(agrupacionSeleccionada)) {
@@ -1478,7 +1516,7 @@ export default function TablaArticulos({
     }
 
     return rows;
-  }, [bloques, cmp, tableHeaderMode, getVentasAmount, esAgrupEspecifica, agrupacionSeleccionada, totalVentasPeriodo, agrupDeArticulo, sortBy, sortDir, sortManual]);
+  }, [bloques, cmp, tableHeaderMode, getVentasAmount, esAgrupEspecifica, agrupacionSeleccionada, totalVentasPeriodo, agrupDeArticulo, sortBy, sortDir, sortManual, motivosARevisar]);
 
   // Altura de cada tipo de fila (debe coincidir con el rowHeight del VirtualList)
   const rowH = useCallback((row) => (row?.kind === 'item' ? 60 : row?.kind === 'agrupacion-header' ? 0 : 42), []);
@@ -1790,7 +1828,7 @@ export default function TablaArticulos({
   // ofrece crear un artículo con la ayuda de Anthony. ──
   const TEXTOS_ART = {
     'art-encabezado': <>Estos son tus <b>artículos</b>: lo que vendés. En cada fila ves cuánto vendiste, cuánto te cuesta hacerlo según su receta, a cuánto lo vendés y qué parte del precio se va en costo.</>,
-    'art-agrupacion': <>Elegís qué mirar: <b>Todos</b>, <b>Top 20</b> (lo que más facturó), <b>Venden poco</b>, <b>Promociones</b>, <b>Discontinuados</b> y las agrupaciones que armes. Debajo, cada rubro con lo que vendió.</>,
+    'art-agrupacion': <>Elegís qué mirar: <b>Todos</b>, <b>Top 20</b> (lo que más facturó), <b>Venden poco</b>, <b>A revisar</b> (recetas o costos sospechosos), <b>Promociones</b>, <b>Discontinuados</b> y las agrupaciones que armes. Debajo, cada rubro con lo que vendió.</>,
     'art-rubro': <>La lista de la izquierda la ordenás por <b>Rubro</b> o por <b>SubRubro</b>.</>,
     'art-tab-listas': <>En <b>Listas</b> quedan los grupos de artículos que guardaste, para volver a encontrarlos con un clic.</>,
     'art-tab-pendientes': <>En <b>Pendientes</b> ves los cambios que propone tu equipo y esperan tu OK.</>,
@@ -3267,6 +3305,7 @@ export default function TablaArticulos({
         // cuánto facturó cada uno, si no el orden no se entiende (Diego 30/11/2026).
         const vistaVentas = esVistaVentas(agrupacionSeleccionada);
         const puestoDe = new Map(itemRows.map((r) => [String(r.art?.id), r.puesto]));
+        const motivoDe = new Map(itemRows.map((r) => [String(r.art?.id), r.motivoRevisar]));
         const modosCel = [{ id: 'costo', label: 'Costo' }, { id: 'precio', label: 'Precio' }, { id: 'unidades', label: 'Unidades' }];
         const filas = items.map((a) => {
           const { costoArticulo, objetivoArticulo, precioParaCosto, costoPct, superaObjetivo } = calcCostoArt(a, agrupId);
@@ -3276,7 +3315,9 @@ export default function TablaArticulos({
           return {
             key: String(a.id),
             nombre: vistaVentas && puestoDe.get(String(a.id)) ? `${puestoDe.get(String(a.id))}. ${a.nombre}` : a.nombre,
-            sub: vistaVentas ? `${fmtCurrency(getVentasAmount(a.id) || 0)} facturado` : undefined,
+            // «A revisar»: en vez de lo facturado, por qué está en la lista.
+            sub: esARevisarGroup(agrupacionSeleccionada) ? motivoDe.get(String(a.id))
+              : vistaVentas ? `${fmtCurrency(getVentasAmount(a.id) || 0)} facturado` : undefined,
             medio,
             pct: costoPct > 0 ? `${fmt(costoPct, 1)} %` : '—',
             pctSub: staffVeObjetivo && objetivoArticulo > 0 ? `obj ${fmt(objetivoArticulo, 0)} %` : null,

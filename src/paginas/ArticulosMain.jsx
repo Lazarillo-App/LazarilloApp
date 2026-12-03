@@ -15,7 +15,7 @@ import { BusinessesAPI, httpBiz, RecetasAPI, PriceConfigAPI } from "../servicios
 import { BASE, api } from "../servicios/apiBase";
 import { applyCreateGroup, applyAppend, applyRemove, applyMove } from '../utils/groupMutations';
 import { obtenerAgrupaciones, actualizarAgrupacion, eliminarAgrupacion } from "../servicios/apiAgrupaciones";
-import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esVistaVentas } from '../utils/articuloGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar } from '../utils/articuloGruposEspeciales';
 import { ensureTop20 } from '../servicios/apiAgrupacionesTodo';
 import { emitGroupsChanged } from "../utils/groupsBus";
 import { buildAgrupacionesIndex, findGroupsForQuery } from '../servicios/agrupacionesIndex';
@@ -1447,6 +1447,7 @@ export default function ArticulosMain(props) {
             categoria: String(a.categoria ?? cat.categoria ?? 'Sin categoría'),
             subrubro: String(a.subrubro ?? sub.subrubro ?? 'Sin subrubro'),
             precio: Number(a.precio ?? 0),
+            costo: Number(a.costo ?? 0),
           });
         })
       )
@@ -1792,6 +1793,36 @@ export default function ArticulosMain(props) {
     };
   }, [top20Ids, rankingVentas]);
 
+  // «A revisar» (Diego 30/11, #167): artículos con la receta o el costo sospechoso. Mismo costo que la
+  // tabla (receta ÷ porciones; si no tiene receta, el costo del POS) y mismo precio (el de la lista de la
+  // sucursal elegida, si hay). Sin discontinuados. id → motivo ('supera' | 'alto' | 'sinCosto').
+  const aRevisar = useMemo(() => {
+    const m = new Map();
+    for (const [id, meta] of metaById) {
+      if (effectiveDiscIds.has(id)) continue;
+      const rec = recetasCostosVista[String(id)] || recetasCostosVista[id];
+      const costo = rec && Number(rec.costoTotal) > 0
+        ? (Number(rec.porciones) > 1 ? rec.costoTotal / rec.porciones : Number(rec.costoTotal))
+        : meta.costo;
+      const pSucursal = Number(preciosSucursal?.precios?.[String(id)]) || 0;
+      const precio = pSucursal > 0 ? pSucursal : meta.precio;
+      const vendio = (Number(ventasMap?.get?.(id)?.amount) || 0) > 0;
+      const motivo = motivoARevisar({ costo, precio, vendio });
+      if (motivo) m.set(id, motivo);
+    }
+    return m;
+  }, [metaById, effectiveDiscIds, recetasCostosVista, preciosSucursal, ventasMap]);
+  const aRevisarIds = useMemo(() => new Set(aRevisar.keys()), [aRevisar]);
+  const resumenARevisar = useMemo(() => {
+    const porMotivo = { supera: 0, alto: 0, sinCosto: 0 };
+    let montoSinCosto = 0;
+    for (const [id, mot] of aRevisar) {
+      porMotivo[mot] += 1;
+      if (mot === 'sinCosto') montoSinCosto += Number(ventasMap?.get?.(id)?.amount) || 0;
+    }
+    return { n: aRevisar.size, porMotivo, montoSinCosto, pctSinCosto: rankingVentas.total > 0 ? (montoSinCosto / rankingVentas.total) * 100 : 0 };
+  }, [aRevisar, ventasMap, rankingVentas]);
+
   // Números del panel lateral de «Venden poco».
   const resumenVendenPoco = useMemo(() => {
     let monto = 0;
@@ -2132,6 +2163,10 @@ export default function ArticulosMain(props) {
       return vendenPocoIds;
     }
 
+    if (esARevisarGroup(sel)) {
+      return aRevisarIds;
+    }
+
     if (isDiscontinuadosGroup(sel)) {
       return discIds;
     }
@@ -2173,7 +2208,7 @@ export default function ArticulosMain(props) {
       s.add(id);
     }
     return s;
-  }, [agrupacionSeleccionada, agrupaciones, todoInfo, todoIdsFromTree, discIds, top20Ids, vendenPocoIds, promoIdsResumen, isStaff]);
+  }, [agrupacionSeleccionada, agrupaciones, todoInfo, todoIdsFromTree, discIds, top20Ids, vendenPocoIds, aRevisarIds, promoIdsResumen, isStaff]);
 
   // Si hay lista activa en el sidebar → usar esos IDs como filtro
   const effectiveVisibleIds = useMemo(() => {
@@ -3265,6 +3300,7 @@ export default function ArticulosMain(props) {
             compacto={compacto}
             resumenTop20={resumenTop20}
             resumenVendenPoco={resumenVendenPoco}
+            resumenARevisar={resumenARevisar}
             staff={!!isStaff}
             businessId={activeBizId}
             categorias={categorias}
@@ -3418,6 +3454,7 @@ export default function ArticulosMain(props) {
             onUnidadesModo={setUnidadesModo}
             abcVentas={rankingVentas.abc}
             acumuladoVentas={rankingVentas.acumulado}
+            motivosARevisar={aRevisar}
             isStaff={isStaff}
             branches={[]}
             ventasMapByBranch={{}}
