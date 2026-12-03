@@ -3,11 +3,11 @@
 // configura general»). Mismas fuentes y misma cuenta que KpiFoodCost (useFoodCostKpi + itemsDe), para que el
 // celular y el Panel muestren exactamente el mismo número que Artículos, mes cerrado y proyectado.
 //
-// Devuelve un Map 'YYYY-MM' → { pct, proyPct } (fracciones: 0.279 = 27,9%), con los últimos 13 meses.
+// Devuelve un Map 'YYYY-MM' → { pct, proyPct, teoPct, teoCobertura } (fracciones: 0.279 = 27,9%), con los últimos 13 meses.
 // Sin alcance (bizId 0) no pide nada y devuelve null.
 import { useEffect, useMemo } from 'react';
 import { useFoodCostKpi } from './useFoodCostKpi';
-import { itemsDe, sumar } from '@/componentes/KpiFoodCost';
+import { itemsDe, sumar, foodCostTeorico } from '@/componentes/KpiFoodCost';
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -36,7 +36,9 @@ export function useFoodCostGeneral(alcance) {
       const mes = String(m.mes).slice(0, 7);
       const v = sumar(itemsDe(m.ventas ?? [], fc.kpis, general.id, 'ventas'));
       const c = sumar(itemsDe(m.compras ?? [], fc.kpis, general.id, 'compras'));
-      const fila = { pct: v > 0 ? c / v : null, proyPct: null };
+      // teoPct: food cost TEÓRICO del General (unidades × receta, #113), para el equilibrio con consumo teórico (#2).
+      const teo = foodCostTeorico(m.ventas ?? [], fc.kpis, general.id);
+      const fila = { pct: v > 0 ? c / v : null, proyPct: null, teoPct: teo ? teo.pct / 100 : null, teoCobertura: teo ? teo.cobertura / 100 : null };
       if (mes === mesHoy) {
         const pr = fc.proyeccion?.mes === mesHoy ? fc.proyeccion : null;
         const diasMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
