@@ -159,6 +159,14 @@ function InsumosARevisar({ revisar, onAbrirReceta }) {
             sx={{ color: '#1b7fa6', textDecoration: 'underline', cursor: 'pointer', whiteSpace: 'nowrap' }}>
             Ver su receta
           </Typography>
+        ) : onAbrirReceta ? (
+          // Pedido #4 de Container Bar (02/12/2026): «quiero ir al producto para modificar y figura sin receta».
+          // Un insumo comprado no tiene receta, pero se abre igual (compras, ficha, merma) para corregirlo.
+          <Typography component="span" fontSize="0.85rem" onClick={() => onAbrirReceta({ insumo_id: r.insumo_id, insumo_nombre: r.nombre, sinReceta: true })}
+            title="Es un insumo comprado (sin receta propia): abrir su ficha y compras"
+            sx={{ color: '#1b7fa6', textDecoration: 'underline', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            Abrir insumo
+          </Typography>
         ) : (
           <Typography component="span" fontSize="0.8rem" color="text.disabled">Sin receta propia</Typography>
         );
