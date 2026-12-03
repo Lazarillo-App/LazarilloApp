@@ -296,6 +296,22 @@ export default function InsumosMain() {
   const [jumpToInsumoId, setJumpToInsumoId] = useState(null);
   const [selectedInsumoId, setSelectedInsumoId] = useState(null);
   const [searchText, setSearchText] = useState('');
+  // Filtro de un momento (Diego 03/12/2026): el aviso «recetas sin costo» de Artículos trae acá solo los
+  // insumos sin precio de esas recetas. Viaja por sessionStorage ('filtroInsumos' = {ids, titulo}) y se
+  // saca con «Ver todos». No se guarda en ningún lado.
+  const leerFiltroTemp = () => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem('filtroInsumos') || 'null');
+      return v && Array.isArray(v.ids) && v.ids.length ? { ids: new Set(v.ids.map(Number)), titulo: v.titulo || 'Filtrados' } : null;
+    } catch { return null; }
+  };
+  const [filtroTemp, setFiltroTemp] = useState(leerFiltroTemp);
+  useEffect(() => {
+    const h = () => setFiltroTemp(leerFiltroTemp());
+    window.addEventListener('insumos:filtro', h);
+    return () => window.removeEventListener('insumos:filtro', h);
+  }, []);
+  const quitarFiltroTemp = () => { try { sessionStorage.removeItem('filtroInsumos'); } catch { /* */ } setFiltroTemp(null); };
   const [snack, setSnack] = useState({ open: false, msg: '', type: 'success' });
   const [uploadComprasOpen, setUploadComprasOpen] = useState(false);
   const [uploadInsumosOpen, setUploadInsumosOpen] = useState(false);
@@ -1181,9 +1197,10 @@ export default function InsumosMain() {
   }, [filteredBase, rubroSeleccionado, rubrosMap, resolveRubroInfo]);
 
   const tableRowsFiltrados = useMemo(() => {
+    if (filtroTemp) return (baseAll || []).filter((i) => filtroTemp.ids.has(Number(i?.id)));
     if (!soloConCompras) return tableRows;
     return tableRows.filter(pasaOjito);
-  }, [tableRows, soloConCompras, pasaOjito]);
+  }, [tableRows, soloConCompras, pasaOjito, filtroTemp, baseAll]);
 
   const navRecetaInsumo = useMemo(() => {
     const idx = tableRowsFiltrados.findIndex((r) => Number(r.id) === Number(recetaInsumoModal?.id));
@@ -1841,6 +1858,19 @@ export default function InsumosMain() {
         </h2>
       )}
 
+      {filtroTemp && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: celular ? '0 12px 8px' : '0 0 8px', padding: '8px 12px',
+          borderRadius: 10, background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13.5, flexShrink: 0 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b>{filtroTemp.titulo}</b>{` · ${tableRowsFiltrados.length} insumo${tableRowsFiltrados.length === 1 ? '' : 's'}. Tocá cada uno y cargale el precio.`}
+          </span>
+          <button type="button" onClick={quitarFiltroTemp}
+            style={{ height: celular ? 44 : 32, padding: '0 14px', borderRadius: 8, border: '1px solid #f59e0b', background: '#fff',
+              color: '#92400e', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            Ver todos ✕
+          </button>
+        </div>
+      )}
       <div className="lz-sectores" style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : '280px 1fr', gap: 0, alignItems: 'start', borderRadius: 12, overflow: 'hidden', flex: 1, minHeight: 0, boxShadow: '0 1px 4px rgba(0,0,0,.08)' }}>
         {!celular && (
         <div ref={tourSidebarRef} className="hide-scrollbar" style={{ borderRight: '1px solid #eee', background: '#fafafa', height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
