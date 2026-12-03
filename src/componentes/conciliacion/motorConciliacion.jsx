@@ -298,15 +298,57 @@ export function useSheetJS() {
   return ready;
 }
 
+// ─── Notas de crédito y lo que anulan (pedido #5 de Container FC, 03/12/2026) ──
+// Una factura con su nota de crédito se anulan entre sí: no se concilian ni suman. Antes se salteaba
+// solo la NC y la factura quedaba como venta (o deuda del cliente). Cada fila de NC (también las de
+// un cobro partido, que vienen sin comprobante y heredan el de arriba) se empareja con UNA fila de
+// factura del mismo importe, forma de cobro y cliente, de la misma fecha o anterior (la más cercana).
+// Devuelve los índices de fila que no cuentan: las NC y las facturas que anulan.
+export function filasAnuladas(rows) {
+  const out = new Set();
+  const comp = [];
+  let ultimo = "";
+  (rows || []).forEach((r, i) => {
+    const c = String(r["COMPROBANT"] || "").trim();
+    if (c) ultimo = c;
+    comp[i] = c || ultimo;
+  });
+  const esNC = (i) => /^NC/i.test(comp[i]);
+  const imp = (r) => Math.round(Math.abs(parseFloat(r["IMPORTE"]) || 0));
+  const cob = (r) => String(r["COBRO"] || "").trim().toUpperCase();
+  const cli = (r) => String(r["CLINOMBRE"] || "").trim().toUpperCase();
+  const fecha = (r) => excelSerialToISO(r["FECHA"]) || "";
+  (rows || []).forEach((r, i) => {
+    if (!esNC(i)) return;
+    out.add(i);
+    const monto = imp(r);
+    if (!monto) return;
+    let mejor = -1;
+    for (let j = 0; j < rows.length; j++) {
+      if (j === i || out.has(j) || esNC(j)) continue;
+      const f = rows[j];
+      if (imp(f) !== monto || cob(f) !== cob(r)) continue;
+      if (cli(r) && cli(f) !== cli(r)) continue;
+      if (fecha(f) > fecha(r)) continue;
+      // la más cercana antes de la NC; si está después en el informe (misma fecha), la primera
+      if (mejor < 0 || (j < i && (mejor > i || j > mejor))) mejor = j;
+    }
+    if (mejor >= 0) out.add(mejor);
+  });
+  return out;
+}
+
 // ─── Parsers (misma lógica validada del prototipo) ──────────────────
 // Ventas del informe 22 con cliente asignado = movimientos de la cuenta del cliente.
 // Guardamos el medio de cobro: las de CTA CTE son débito a cobrar; las de contado
 // (efectivo/MP) ya están pagas.
 export function parseFacturasCC(rows) {
   const out = [];
+  const anuladas = filasAnuladas(rows);
   (rows || []).forEach((r, i) => {
     const cli = String(r["CLINOMBRE"] || "").trim();
     if (!cli) return;
+    if (anuladas.has(i)) return; // notas de crédito y las facturas que anulan
     if (/^NC/i.test(String(r["COMPROBANT"] || "").trim())) return; // notas de crédito = anulaciones
     // IMPORTE = lo que el cliente debe/pagó (neto de descuentos, ej. SOCIO 20%); TOTAL es el
     // bruto antes del descuento. Usar TOTAL inflaba la cuenta: montaldo (Comercio) daba saldo
@@ -329,7 +371,9 @@ export const esMarketplace = (cobro) => /RAPPI|PEDIDOS\s*YA|UBER|DIDI|GLOVO/i.te
 export function parseVentas(rows) {
   const EXCL = ["EFECTIVO", "CTA CTE", "CUENTA CORRIENTE"];
   const out = [];
+  const anuladas = filasAnuladas(rows);
   rows.forEach((r, i) => {
+    if (anuladas.has(i)) return; // notas de crédito y las facturas que anulan (no se concilian)
     const cobro = String(r["COBRO"] || "").trim().toUpperCase();
     const imp = Math.abs(parseFloat(r["IMPORTE"]) || 0);
     if (!cobro || !imp) return;
