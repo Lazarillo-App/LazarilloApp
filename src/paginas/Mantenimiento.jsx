@@ -255,7 +255,7 @@ export default function Mantenimiento() {
                       <div key={e.id} onClick={abreFicha ? () => setEquipo({ id: e.id }) : undefined} style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 14, padding: 12, cursor: abreFicha ? 'pointer' : 'default',
                         boxShadow: T.sombraSuave, opacity: e.estado === 'baja' ? 0.55 : 1 }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                          <span style={{ fontSize: 24 }}>{RUBRO[e.rubro]?.emoji || '🔧'}</span>
+                          {e.foto_url ? <img src={e.foto_url} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 9, flexShrink: 0, border: `1px solid ${T.border}` }} /> : <span style={{ fontSize: 24 }}>{RUBRO[e.rubro]?.emoji || '🔧'}</span>}
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text }}>{e.nombre}</div>
                             <div style={{ fontSize: 12, color: T.text3 }}>{[e.categoria, [e.marca, e.modelo].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || RUBRO[e.rubro]?.label}{e.ubicacion ? ` · ${e.ubicacion}` : ''}{e.alias && e.alias !== e.nombre ? ` · «${e.alias}»` : ''}</div>
@@ -331,7 +331,7 @@ function MantenimientoEjemplo({ vista, cel, planifica, hoy, onNuevoEquipo }) {
               return (
                 <div key={e.id} style={{ background: '#fff', border: `1px solid ${T.border}`, borderRadius: 14, padding: 12, boxShadow: T.sombraSuave }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                    <span style={{ fontSize: 24 }}>{RUBRO[e.rubro]?.emoji || '🔧'}</span>
+                    {e.foto_url ? <img src={e.foto_url} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 9, flexShrink: 0, border: `1px solid ${T.border}` }} /> : <span style={{ fontSize: 24 }}>{RUBRO[e.rubro]?.emoji || '🔧'}</span>}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text }}>{e.nombre}</div>
                       <div style={{ fontSize: 12, color: T.text3 }}>{e.marca} · {e.ubicacion}</div>

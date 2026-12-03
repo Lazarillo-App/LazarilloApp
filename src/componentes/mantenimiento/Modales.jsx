@@ -127,6 +127,7 @@ export function TarjetaOrden({ o, onAbrir, hoy }) {
         </div>
         {o.urgente && o.estado === 'pendiente' && <Pastilla color="#fff" fondo={T.bad}>Urgente</Pastilla>}
         {o.foto_url && <VerAdjunto url={o.foto_url} chico />}
+        {o.foto_hecha_url && <VerAdjunto url={o.foto_hecha_url} chico />}
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5 }}>
         <Pastilla color={o.tipo === 'correctivo' ? T.bad : T.accentTxt} fondo={o.tipo === 'correctivo' ? '#FBE9E9' : '#E3F4FB'}>{o.tipo === 'correctivo' ? 'Falla' : o.frecuencia || 'Preventivo'}</Pastilla>
@@ -151,7 +152,9 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
   const [fecha, setFecha] = useState('');
   const [error, setError] = useState('');
   const [etq, setEtq] = useState(false);
-  useEffect(() => { if (abierto) { setO(orden); setNota(''); setCosto(''); setProveedor(''); setFecha(orden?.fecha || ''); setError(''); } }, [abierto, orden]);
+  // Foto o certificado al cerrarla (usuaria 03/12/2026): el «después» del arreglo o el comprobante del service.
+  const [fotoHecha, setFotoHecha] = useState(null);
+  useEffect(() => { if (abierto) { setO(orden); setNota(''); setCosto(''); setProveedor(''); setFecha(orden?.fecha || ''); setError(''); setFotoHecha(null); } }, [abierto, orden]);
   if (!abierto || !o) return null;
   const hacer = async (accion, body) => {
     setError('');
@@ -163,7 +166,7 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
       pie={puedeHacer ? <>
         {error && <span style={{ color: T.bad, fontFamily: FB, fontSize: 12.5, marginRight: 'auto' }}>{error}</span>}
         <Boton primario deshabilitado={o.nota_obligatoria && !nota.trim()} onClick={async () => {
-          if (await hacer('hacer', { nota, costo: costo === '' ? null : costo, proveedor })) onCerrar();
+          if (await hacer('hacer', { nota, costo: costo === '' ? null : costo, proveedor, foto_url: fotoHecha?.url || null, foto_public_id: fotoHecha?.public_id || null })) onCerrar();
         }} style={{ minHeight: 44, flex: cel ? 1 : undefined }}>✓ Hecho</Boton>
       </> : null}
       titulo={<div><div style={{ fontFamily: FT, fontWeight: 700, fontSize: 17, color: T.text }}>{o.titulo}</div>
@@ -177,6 +180,12 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
         </div>
         {o.descripcion && <Texto style={{ whiteSpace: 'pre-wrap' }}>{o.descripcion}</Texto>}
         {o.reporto && o.tipo === 'correctivo' && <Texto sutil>Lo reportó {o.reporto}.</Texto>}
+        {o.foto_url && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <VerAdjunto url={o.foto_url} />
+            <Texto sutil style={{ fontSize: 12 }}>{o.tipo === 'correctivo' ? 'Foto de la falla' : 'Foto o certificado'}</Texto>
+          </div>
+        )}
         {error && !puedeHacer && <div style={{ color: T.bad, fontSize: 13 }}>{error}</div>}
 
         {puedeHacer && (
@@ -190,6 +199,9 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
                 <Campo label="Lo hizo (técnico / proveedor)" style={{ flex: 2 }}><Entrada value={proveedor} maxLength={80} onChange={(e) => setProveedor(e.target.value)} /></Campo>
               </div>
             )}
+            <Campo label={o.tipo === 'correctivo' ? 'Foto del arreglo (opcional)' : 'Foto o certificado (opcional)'}>
+              <Adjuntar businessId={businessId} valor={fotoHecha} onCambio={setFotoHecha} pdf onError={setError} />
+            </Campo>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Campo label="Pasarlo a otro día" style={{ width: 160 }}><CampoFecha sx={sxFecha} value={fecha} onChange={setFecha} /></Campo>
               <Boton deshabilitado={!fecha || fecha === o.fecha} onClick={() => hacer('reprogramar', { fecha })}>Reprogramar</Boton>
@@ -201,7 +213,7 @@ export function OrdenModal({ businessId, orden, abierto, onCerrar, onCambio, ctx
             ✓ Hecha {fechaHora(o.hecha_at)}{o.hizo ? ` por ${o.hizo}` : ''}.{o.nota ? <div style={{ marginTop: 4, color: T.text2 }}>{o.nota}</div> : null}
             {o.costo != null && <div style={{ marginTop: 4, color: T.text2 }}>Costo {pesos(o.costo)}{o.proveedor ? ` · ${o.proveedor}` : ''}</div>}
             {o.costo == null && o.proveedor && <div style={{ marginTop: 4, color: T.text2 }}>{o.proveedor}</div>}
-            {o.foto_url && <div style={{ marginTop: 8 }}><VerAdjunto url={o.foto_url} /></div>}
+            {o.foto_hecha_url && <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10 }}><VerAdjunto url={o.foto_hecha_url} /><span style={{ fontSize: 12, color: T.text3 }}>{o.tipo === 'correctivo' ? 'Foto del arreglo' : 'Foto o certificado'}</span></div>}
             <div style={{ marginTop: 10 }}><Boton chico onClick={() => setEtq(true)} title="Etiqueta para pegar en el equipo: tarea, fecha, quién lo hizo y n.º de orden">🏷 Imprimir etiqueta</Boton></div>
           </div>
         )}
@@ -343,6 +355,33 @@ function FormPlan({ plan, ctx, onGuardar, onCancelar }) {
   );
 }
 
+/** Foto del equipo (usuaria 03/12/2026): arriba de la ficha; quien planifica la pone, la cambia o la saca. */
+function FotoEquipo({ businessId, equipo, puede, onListo, onError }) {
+  const [subiendo, setSubiendo] = useState(false);
+  const guardar = async (foto) => {
+    onError?.(''); setSubiendo(true);
+    try { onListo(await MantenimientoAPI.fotoEquipo(businessId, equipo.id, { foto_url: foto?.url || null, foto_public_id: foto?.public_id || null })); }
+    catch (x) { onError?.(textoError(x)); } finally { setSubiendo(false); }
+  };
+  if (!equipo.foto_url && !puede) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, padding: 8, background: T.head, border: `1px solid ${T.border}`, borderRadius: 12 }}>
+      {equipo.foto_url
+        ? <a href={equipo.foto_url} target="_blank" rel="noreferrer" title="Ver la foto entera"><img src={equipo.foto_url} alt={equipo.nombre} style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 9, display: 'block', border: `1px solid ${T.border}` }} /></a>
+        : <div style={{ width: 96, height: 72, borderRadius: 9, border: `1px dashed ${T.border2}`, display: 'grid', placeItems: 'center', color: T.text3, fontSize: 24 }}>📷</div>}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontFamily: FB, fontSize: 12.5, fontWeight: 600, color: T.text2, marginBottom: 6 }}>{equipo.foto_url ? 'Foto del equipo' : 'Sin foto del equipo todavía'}</div>
+        {puede && (subiendo ? <Texto sutil>Guardando…</Texto> : (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Adjuntar businessId={businessId} valor={null} onCambio={(f) => f && guardar(f)} onError={onError} />
+            {equipo.foto_url && <Boton chico peligro onClick={() => { if (window.confirm('¿Sacar la foto del equipo?')) guardar(null); }}>Sacar</Boton>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio, onAviso, ctx, cel, onFalla, onOrden }) {
   const [d, setD] = useState(null);
   const [solapa, setSolapa] = useState('mant');
@@ -444,6 +483,10 @@ export function EquipoModal({ businessId, equipoId, abierto, onCerrar, onCambio,
           <span style={{ flex: 1 }} />
           <Boton chico peligro onClick={() => onFalla(e.id)}>⚠ Reportar falla</Boton>
         </div>
+      )}
+      {!nuevo && d?.equipo && (
+        <FotoEquipo businessId={businessId} equipo={d.equipo} puede={puede} onError={setError}
+          onListo={(r) => { setD(r); onCambio?.(); }} />
       )}
 
       {solapa === 'datos' && (
@@ -573,6 +616,7 @@ function textoEvento(ev) {
     case 'orden_reabierta': return `Se reabrió «${d.titulo}»`;
     case 'registro_editado': return `Se corrigió un registro (${d.tipo === 'estado' ? 'observación' : String(d.tipo || '').replace('_', ' ')}): «${d.antes?.nota || (d.antes?.valor ?? '—')}» → «${d.despues?.nota || (d.despues?.valor ?? '—')}»`;
     case 'registro_borrado': return `Se borró un registro (${d.tipo === 'estado' ? 'observación' : String(d.tipo || '').replace('_', ' ')})${d.nota ? `: «${d.nota}»` : d.valor != null ? `: ${d.valor}` : ''}`;
+    case 'equipo_foto': return d.url ? 'Se cambió la foto del equipo' : 'Se sacó la foto del equipo';
     case 'historico_alta': return `Se cargó un mantenimiento pasado: «${d.titulo}» (${diaLargo(d.fecha)})`;
     default: return ev.tipo;
   }

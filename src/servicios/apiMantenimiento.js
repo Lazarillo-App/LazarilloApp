@@ -15,6 +15,7 @@ export const MantenimientoAPI = {
   guardarEquipo: (bid, e) => (e.id
     ? http(`${base(bid)}/equipos/${e.id}`, { method: 'PUT', body: e })
     : http(`${base(bid)}/equipos`, { method: 'POST', body: e })),
+  fotoEquipo: (bid, id, body) => http(`${base(bid)}/equipos/${id}/foto`, { method: 'PUT', body }),
   borrarEquipo: (bid, id) => http(`${base(bid)}/equipos/${id}`, { method: 'DELETE' }),
   guardarPlan: (bid, equipoId, p) => (p.id
     ? http(`${base(bid)}/equipos/${equipoId}/planes/${p.id}`, { method: 'PUT', body: p })
