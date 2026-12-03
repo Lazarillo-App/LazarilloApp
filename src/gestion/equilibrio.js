@@ -32,3 +32,22 @@ export function equilibrioProyectado(p) {
   const falta = base.equilibrio == null ? 0 : Math.max(0, base.equilibrio - p.facturado);
   return { ...base, facturado: p.facturado, diasRestantes: p.diasRestantes, falta, porDia: falta > 0 && p.diasRestantes > 0 ? falta / p.diasRestantes : null };
 }
+
+/**
+ * Equilibrio con consumo TEÓRICO (Diego 14/11/2026, #2: «promediar el % variable se manipula; medir lo
+ * CONSUMIDO»). La mercadería variable sale de las compras del mes, que suben o bajan con el stock; acá se
+ * cambia por lo que tendría que haberse consumido según las recetas: food cost teórico × ventas. Los fijos
+ * no cambian. `mercaderia` = la parte variable de Mercaderías ya incluida en `variable`.
+ * Cuando haya Stock, el consumo real (stock inicial + compras − stock final) va en el mismo lugar.
+ */
+export function equilibrioTeorico(ventas, egresos, variable, mercaderia, teoPct) {
+  if (!(ventas > 0) || teoPct == null || !(mercaderia > 0)) return null;
+  const fijos = egresos - variable;
+  const consumo = teoPct * ventas;
+  const variableTeo = variable - mercaderia + consumo;
+  const r = equilibrioMes(ventas, fijos + variableTeo, variableTeo);
+  return r ? { ...r, consumo, mercaderia } : null;
+}
+
+/** Parte variable de Mercaderías en el detalle del equilibrio del mes (por rubro o por concepto). */
+export const mercaderiaVariable = (detalle) => (detalle ?? []).filter((d) => /mercader/i.test(d.nombre ?? '')).reduce((s, d) => s + d.total, 0);

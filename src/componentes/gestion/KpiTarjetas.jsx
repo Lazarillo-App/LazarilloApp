@@ -19,7 +19,7 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import { useAnual, useCanasta, useEgresosProyeccion, useEquilibrio, useProyeccionIngresos } from '@/gestion/hooksPanel';
 import { usePanelGestion } from '@/gestion/panelContext';
 import { fmtMillones } from '@/gestion/proyeccion';
-import { equilibrioMes, equilibrioProyectado, pctVariableReciente } from '@/gestion/equilibrio';
+import { equilibrioMes, equilibrioProyectado, pctVariableReciente, equilibrioTeorico, mercaderiaVariable } from '@/gestion/equilibrio';
 import { alertasDelMes, conPersonalCompleto, mesCerrado, mesesCerrados, tarjetasDelMes } from '@/gestion/tarjetas';
 import { serieIndicador, sentido, INFO_INDICADOR } from '@/gestion/evolucion';
 import { resumirCanasta } from '@/gestion/canasta';
@@ -84,6 +84,10 @@ export default function KpiTarjetas() {
 
   const toggle = (k) => setAbierta((a) => (a === k ? null : k));
   const e = t.equilibrio;
+  // Con consumo teórico (#2): la mercadería que se compró se cambia por lo que se tendría que haber
+  // consumido según las recetas (food cost teórico del General × ventas). Mismos fijos.
+  const teoMes = fcGen?.get(`${year}-${String(t.mes).padStart(2, '0')}`) ?? null;
+  const eTeo = e ? equilibrioTeorico(t.ventas, t.gastos, e.variable, mercaderiaVariable(eq?.porMes[t.mes]?.detalle), teoMes?.teoPct ?? null) : null;
   const alertasTodas = [
     ...alertasDelMes(conPersonalCompleto([...anual.meses].sort((a, b) => a.mes - b.mes)), t, t.mes <= 6 ? (anualAnt?.meses ?? []).filter((m) => m.mes > t.mes + 6) : [],
       (m, delAnterior) => fcDe(delAnterior ? year - 1 : year, m.mes)),
@@ -138,6 +142,14 @@ export default function KpiTarjetas() {
             {ver('equilibrio') && <Tarjeta titulo="Equilibrio" activa={abierta === 'equilibrio'} onClick={() => toggle('equilibrio')} deshabilitada={!e?.equilibrio}>
               <Grande>{e?.equilibrio != null ? fmtMillones(e.equilibrio) : '—'}</Grande>
               {e?.equilibrio != null && <Chico color={e.diferencia >= 0 ? VERDE : ROJO}>{e.diferencia >= 0 ? '✓ superado' : `faltaron ${fmtMillones(-e.diferencia)}`}</Chico>}
+              {eTeo?.equilibrio != null && (
+                <Chico color="text.secondary">
+                  <Box component="span" title={`Con consumo teórico: en vez de la mercadería comprada (${fmtMillones(eTeo.mercaderia)}) se usa lo que se tendría que haber consumido según las recetas (${fmtMillones(eTeo.consumo)}, food cost teórico ${pc(teoMes.teoPct)}${teoMes.teoCobertura != null && teoMes.teoCobertura < 0.95 ? `, calculado sobre el ${Math.round(teoMes.teoCobertura * 100)}% de lo vendido` : ''}). Los gastos fijos son los mismos. Costo de las recetas de hoy.`}
+                    sx={{ whiteSpace: 'nowrap', cursor: 'help', borderBottom: '1px dotted', borderColor: 'divider' }}>
+                    teórico {fmtMillones(eTeo.equilibrio)}
+                  </Box>
+                </Chico>
+              )}
             </Tarjeta>}
             {ver('resultado') && <Tarjeta titulo="Resultado" activa={abierta === 'resultado'} onClick={() => toggle('resultado')}>
               <Grande color={t.resultado < 0 ? ROJO : VERDE}>{fmtMillones(t.resultado)}</Grande>

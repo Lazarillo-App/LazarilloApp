@@ -1571,6 +1571,19 @@ export default function KpiFoodCost({
                           <div className="kfc-gproy">{txt}</div>
                         );
                       })()}
+                      {/* Qué quieren decir los colores y el % (Diego 20/11/2026, #136: «no dicen qué significan»). */}
+                      <div className="kfc-gley">
+                        {(() => {
+                          const menosEsMejor = serie !== "ventas";
+                          const pt = (c, t) => <span className="kfc-gley-i"><i style={{ background: c }} />{t}</span>;
+                          return (<>
+                            {pt("#2E8B57", menosEsMejor ? "de los más bajos" : "de los más altos")}
+                            {pt("#E0921C", "en el medio")}
+                            {pt("#C0392B", menosEsMejor ? "de los más altos" : "de los más bajos")}
+                            <span className="kfc-gley-t">· comparado con los meses del gráfico · {serie === "foodcost" ? "los pts" : "el %"} de arriba: contra el mes anterior</span>
+                          </>);
+                        })()}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1845,6 +1858,10 @@ const CSS = `
 .kfc-gtabs span.on{border-color:#2E5248;background:rgba(46,82,72,.1);color:#2E5248;font-weight:700;}
 .kfc-gcanvas{flex:1;min-width:0;}
 .kfc-gproy{font-size:10px;color:#8B9A95;text-align:center;margin-top:2px;}
+.kfc-gley{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;font-size:10px;color:#8B9A95;margin-top:3px;}
+.kfc-gley-i{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+.kfc-gley-i i{display:inline-block;width:8px;height:8px;border-radius:2px;opacity:.75;}
+.kfc-gley-t{white-space:normal;text-align:center;}
 .kfc-graf-cel{border-top:1px solid #E8EDEB;}
 .kfc-graf-cel .kfc-gcuerpo{flex-direction:column;gap:8px;}
 .kfc-graf-cel .kfc-gtabs{flex-direction:row;justify-content:center;}

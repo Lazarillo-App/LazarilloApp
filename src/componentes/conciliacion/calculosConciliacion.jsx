@@ -6,7 +6,7 @@ import { esMP, fmtFecha, pagadorCoincide } from './motorConciliacion';
 // 20/11 (Diego): el grupo vuelve a ser como antes del 19/11: los TICKETS vendidos a cuenta corriente ese
 // día, con cómo dice el ERP que se cobraron. Es informativo (no se tilda): los cobros que hay que
 // conciliar van sueltos en la lista del día (calcCobrosCcPorDia).
-export function calcCcPorDia({ ccConc, data, facturasCC }) {
+export function calcCcPorDia({ ccConc, data, facturasCC, ccSaldadasMano = null }) {
     const m = {};
     const add = (f, r) => { if (!f) return; (m[f] = m[f] || { items: [], total: 0 }); m[f].items.push(r); };
     const nC = (s) => String(s || "").toUpperCase().replace(/\s+/g, " ").trim();
@@ -24,8 +24,9 @@ export function calcCcPorDia({ ccConc, data, facturasCC }) {
     };
     (facturasCC || []).filter((f) => f.c === "cc").forEach((t) => {
       const cs = cobPorTicket[nC(t.comp)] || [];
-      const e = estadoDe(cs);
-      add(t.fecha, { key: "t-" + t.id, tipo: "ticket", cliente: t.cli, comp: t.comp, hora: t.hora, imp: t.total, saldado: e.saldado,
+      // Saldada a mano (pedido #7, Container Bar 03/12/2026): manda sobre lo que diga el ERP.
+      const e = ccSaldadasMano && ccSaldadasMano.has(t.id) ? { estado: "mano", saldado: true, formas: [] } : estadoDe(cs);
+      add(t.fecha, { key: "t-" + t.id, fid: t.id, tipo: "ticket", cliente: t.cli, comp: t.comp, hora: t.hora, imp: t.total, saldado: e.saldado,
         estado: e.estado, formas: e.formas || [], cobroIds: [],
         cobroFecha: cs.map((p) => p.fecha).sort().slice(-1)[0] || "", cobrado: cs.reduce((a, p) => a + p.imp, 0) });
     });
@@ -89,7 +90,8 @@ export function calcView({ colFilterB, colFilterV, difFiltro, difSigno, filterB,
         if (subFilterV === "faltante") {
           // "con faltante": conciliado cuya diferencia supera el margen configurado
           const m = margenTipo === "pct" ? Math.round(v.imp * margenVal / 100) : margenVal;
-          return v.manual && Math.abs(v.manualDif || 0) > m;
+          // + los cruces por cupón donde el banco pagó menos que la venta (pedido #6, Container Bar 03/12)
+          return (v.manual && Math.abs(v.manualDif || 0) > m) || (v.matchTipo === "cupon" && (v.cuponDif || 0) <= -1);
         }
         return true;
       });

@@ -114,7 +114,7 @@ function CuentaMovs({ cuenta, diaFoco }) {
   // El FIFO se calcula en orden cronológico; después se ordena solo para mostrar.
   let rest = c.cob72 || 0;
   const fEst = c.fact.slice().sort((a, b) => ((a.fecha || "") + (a.hora || "")).localeCompare((b.fecha || "") + (b.hora || ""))).map((f) => {
-    if (f.c !== "cc") return { ...f, estado: "pagada" };
+    if (f.c !== "cc" || f.saldadaMano) return { ...f, estado: "pagada" }; // contado o saldada a mano (pedido #7)
     const cub = Math.max(0, Math.min(f.total, rest)); rest -= cub;
     const saldo = f.total - cub;
     return { ...f, estado: saldo <= 0 ? "pagada" : (cub > 0 ? "parcial" : "impaga") };
@@ -518,7 +518,7 @@ export function ColMenu({ allCols, visible, onToggle, grouped }) {
     </div>
   );
 }
-export function SubFilter({ active, onTab }) {
+export function SubFilter({ active, onTab, faltaCupon = null }) {
   const opts = [["all","Todos"],["cupon","por cupón"],["uno","1 a 1"],["iguales","iguales"],["consecutivos","consecutivos"],["cliente","grupo cliente"],["combinado","combinado"],["porhora","por hora"],["manual","manual"],["faltante","con faltante"]];
   // gradiente verde → naranja: cuanto más a la derecha, más chance de que la
   // automatización falle en ese tipo de match.
@@ -530,6 +530,10 @@ export function SubFilter({ active, onTab }) {
         {opts.map(([f, lbl]) => { const col = tono[f] || C.txt3; const on = active === f; return (
           <button key={f} onClick={() => onTab(f)} style={{ fontFamily: "'Sora',sans-serif", fontWeight: on ? 800 : 600, fontSize: 11.5, lineHeight: 1.1, padding: "3px 8px", borderRadius: 6, border: "none", cursor: "pointer", background: on ? col + "1f" : "transparent", color: col, boxShadow: on ? "inset 0 0 0 1.5px " + col : "none", display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
             {tono[f] && f !== "manual" && f !== "faltante" && f !== "all" && <span style={{ width: 6, height: 6, borderRadius: "50%", background: col, flexShrink: 0 }} />}{lbl}
+            {f === "faltante" && faltaCupon?.n > 0 && (
+              <span title={faltaCupon.n + " cruce" + (faltaCupon.n === 1 ? "" : "s") + " por cupón donde el banco pagó menos que la venta: " + fmt(faltaCupon.monto) + " en total"}
+                style={{ background: col, color: "#fff", borderRadius: 9, padding: "1px 6px", fontSize: 10.5, fontWeight: 800 }}>⚠ {faltaCupon.n} · {fmt(faltaCupon.monto)}</span>
+            )}
           </button>
         ); })}
       </div>

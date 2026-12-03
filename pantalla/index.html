@@ -32,6 +32,7 @@
     #nombre { font-weight: 800; font-size: 1.625rem; text-transform: uppercase; }
     #sector { font-family: Arial, Helvetica, sans-serif; color: #6b7280; font-size: 1.0625rem; margin-left: 1rem; flex: 1; }
     #hora { font-weight: 700; font-size: 1.5rem; margin-right: 1rem; }
+    #pagina { font-weight: 800; font-size: 1.125rem; color: #fff; background: #5BC2EA; border-radius: 0.75rem; padding: 0.125rem 0.625rem; margin-right: 1rem; }
     #cabeza .marca { font-weight: 800; letter-spacing: .14em; font-size: 0.8125rem; color: #5BC2EA; }
     #tarjetas { padding: 0.75rem 1rem 1rem; display: flex; flex-wrap: wrap; align-items: flex-start; }
     .tarjeta { width: 13.75rem; margin: 0 0.75rem 1.25rem; }
@@ -62,7 +63,7 @@
     </div>
   </div>
   <div id="plaza" class="oculto">
-    <div id="cabeza"><span id="nombre"></span><span id="sector"></span><span id="hora"></span><span class="marca">LAZARILLO</span></div>
+    <div id="cabeza"><span id="nombre"></span><span id="sector"></span><span id="pagina" class="oculto"></span><span id="hora"></span><span class="marca">LAZARILLO</span></div>
     <div id="tarjetas"></div>
   </div>
   <div id="sinred" class="oculto">Sin conexión · reintentando</div>
@@ -177,17 +178,61 @@
     // Se agranda para leer de lejos (~5 tarjetas por fila en Full HD) y se achica si no entra: la TV no scrollea.
     // Todo está en rem: se escala cambiando el tamaño de letra de la página (sin transform ni zoom, que en
     // los navegadores de TV crean capas de video que gastan memoria).
+    // Si ni al 55 % entra (tablero #25: plazas con muchos productos), en vez de cortar se muestra por
+    // páginas que rotan solas cada 12 s, con «1/2» arriba. Las páginas se arman por filas de tarjetas.
+    var paginas = [], pagina = 0, timerPag = null, CADA_PAGINA = 12000;
+    function tarjetasDe() { var out = [], hs = $('tarjetas').children; for (var i = 0; i < hs.length; i++) out.push(hs[i]); return out; }
+    function verPagina(n) {
+      pagina = n;
+      var ts = tarjetasDe();
+      for (var i = 0; i < ts.length; i++) ts[i].style.display = '';
+      if (paginas.length < 2) { mostrar('pagina', false); return; }
+      var en = {};
+      for (var k = 0; k < paginas[n].length; k++) en[paginas[n][k]] = true;
+      for (var j = 0; j < ts.length; j++) if (!en[j]) ts[j].style.display = 'none';
+      $('pagina').textContent = (n + 1) + '/' + paginas.length;
+      mostrar('pagina', true);
+    }
+    function armarPaginas(libre) {
+      paginas = [];
+      if (timerPag) { clearInterval(timerPag); timerPag = null; }
+      var ts = tarjetasDe();
+      for (var i = 0; i < ts.length; i++) ts[i].style.display = '';
+      // filas: tarjetas con el mismo offsetTop
+      var filas = [], tops = [];
+      for (var j = 0; j < ts.length; j++) {
+        var t = ts[j].offsetTop, f = -1;
+        for (var q = 0; q < tops.length; q++) if (Math.abs(tops[q] - t) < 4) { f = q; break; }
+        if (f < 0) { tops.push(t); filas.push({ top: t, alto: 0, items: [] }); f = filas.length - 1; }
+        filas[f].items.push(j);
+        filas[f].alto = Math.max(filas[f].alto, ts[j].offsetHeight + 20);
+      }
+      var actual = [], usado = 0;
+      for (var r = 0; r < filas.length; r++) {
+        if (actual.length && usado + filas[r].alto > libre) { paginas.push(actual); actual = []; usado = 0; }
+        actual = actual.concat(filas[r].items); usado += filas[r].alto;
+      }
+      if (actual.length) paginas.push(actual);
+      verPagina(0);
+      if (paginas.length > 1) timerPag = setInterval(function () { verPagina((pagina + 1) % paginas.length); }, CADA_PAGINA);
+    }
+
     function ajustar() {
       var html = document.documentElement, el = $('tarjetas');
+      paginas = []; if (timerPag) { clearInterval(timerPag); timerPag = null; }
+      var ts0 = tarjetasDe(); for (var i0 = 0; i0 < ts0.length; i0++) ts0[i0].style.display = '';
+      mostrar('pagina', false);
       var base = Math.max(1, window.innerWidth / 1280), z = base;
       html.style.fontSize = (16 * z) + 'px';
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 14; i++) {
         var libre = window.innerHeight - $('cabeza').offsetHeight;
         if (el.offsetHeight <= libre || z <= base * 0.55) break;
         z = Math.max(base * 0.55, z * Math.sqrt(libre / el.offsetHeight));
         html.style.fontSize = (16 * z) + 'px';
       }
       el.setAttribute('data-zoom', z.toFixed(2));
+      var libreFinal = window.innerHeight - $('cabeza').offsetHeight;
+      if (el.offsetHeight > libreFinal) armarPaginas(libreFinal);
     }
     window.addEventListener('resize', ajustar);
 
