@@ -91,6 +91,26 @@ function PanelOCelular() {
 export default function App() {
   const location = useLocation();
   useDocumentTitle();
+  // iPhone (Diego 03/12/2026: «si toco en agrupación me abre el modal de fecha y si toco en rubro no hace
+  // nada»): en las pantallas que no scrollean el documento (Artículos, Insumos… scrollean por dentro), Safari a
+  // veces deja la página corrida unos píxeles y lo que se ve deja de coincidir con lo que se toca. Si el
+  // documento no es más alto que la pantalla, cualquier corrimiento es de más: se vuelve a 0.
+  useEffect(() => {
+    const enderezar = () => {
+      const de = document.scrollingElement || document.documentElement;
+      if (!de || de.scrollHeight > window.innerHeight + 1) return;   // página que sí scrollea: no se toca
+      // escribiendo: Safari corre la página a propósito para que el campo quede arriba del teclado
+      const ae = document.activeElement;
+      if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+      if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
+    };
+    window.addEventListener('scroll', enderezar, { passive: true });
+    window.visualViewport?.addEventListener('resize', enderezar);
+    return () => {
+      window.removeEventListener('scroll', enderezar);
+      window.visualViewport?.removeEventListener('resize', enderezar);
+    };
+  }, []);
   const [bootReady, setBootReady] = useState(false);
   const [isLogged, setIsLogged] = useState(!!localStorage.getItem('token'));
   const [role, setRole] = useState(readRole());
