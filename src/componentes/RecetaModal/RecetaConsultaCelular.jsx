@@ -6,18 +6,69 @@
 // objetivo); abajo los ingredientes en tarjetas, con cuánto pesa cada uno en el costo. Sin campos ni
 // Guardar/Borrar: para editar, la receta se abre en la compu. Los números llegan calculados del modal
 // (index.jsx), con la misma lógica que la vista de escritorio (calcCosto).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, Typography, IconButton, CircularProgress, TextField } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { PRIMARY, ON_PRIMARY } from './helpers';
+import { showConfirm } from '@/servicios/appConfirm';
 
 // Negativos con menos adelante: «−$ 435» (regla Importes).
 const pesos = (v, d = 2) => `${Number(v) < 0 ? '−' : ''}$ ${Math.abs(Number(v || 0)).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 const pct = (v) => `${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const cant = (v) => Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 3 });
 const NUM = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+
+// Tarjeta de ingrediente que se desliza con el dedo (Diego 02/12/2026): hacia la IZQUIERDA la quita (con
+// confirmación) y hacia la DERECHA abre la cantidad. Mientras se arrastra se ve debajo qué va a pasar; si no
+// se pasa el umbral, vuelve a su lugar. Pointer events (mouse y touch) y touch-action pan-y: el scroll
+// vertical de la lista sigue andando.
+const UMBRAL = 84;
+function FilaDeslizable({ children, onQuitar, onEditar, onClick }) {
+  const [dx, setDx] = useState(0);
+  const ini = useRef(null);          // { x, y, horizontal }
+  const movio = useRef(false);
+  const fin = async () => {
+    const d = dx;
+    ini.current = null;
+    setDx(0);
+    if (d <= -UMBRAL && onQuitar) await onQuitar();
+    else if (d >= UMBRAL && onEditar) onEditar();
+  };
+  const tope = (v) => Math.max(onQuitar ? -140 : 0, Math.min(onEditar ? 140 : 0, v));
+  return (
+    <Box sx={{ position: 'relative', mb: 1, borderRadius: 2.5, overflow: 'hidden' }}>
+      {dx !== 0 && (
+        <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', px: 2.25,
+          justifyContent: dx < 0 ? 'flex-end' : 'flex-start', bgcolor: dx < 0 ? '#dc2626' : '#2492C8', color: '#fff', fontWeight: 700, fontSize: 14,
+          opacity: Math.abs(dx) >= UMBRAL ? 1 : 0.55, transition: 'opacity .12s' }}>
+          {dx < 0 ? 'Quitar' : 'Cantidad'}
+        </Box>
+      )}
+      <Box role={onClick ? 'button' : undefined}
+        onClick={(e) => { if (movio.current) { movio.current = false; e.preventDefault(); return; } onClick?.(e); }}
+        onPointerDown={(e) => { if (!onQuitar && !onEditar) return; ini.current = { x: e.clientX, y: e.clientY, horizontal: null }; movio.current = false; }}
+        onPointerMove={(e) => {
+          const st = ini.current; if (!st) return;
+          const mx = e.clientX - st.x, my = e.clientY - st.y;
+          if (st.horizontal == null) {
+            if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+            st.horizontal = Math.abs(mx) > Math.abs(my);
+            if (st.horizontal) { movio.current = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* */ } }
+          }
+          if (st.horizontal) setDx(tope(mx));
+        }}
+        onPointerUp={() => { if (ini.current?.horizontal) fin(); else ini.current = null; }}
+        onPointerCancel={() => { ini.current = null; setDx(0); }}
+        sx={{ position: 'relative', bgcolor: '#fff', px: 1.75, py: 1.5, boxShadow: '0 1px 2px rgba(15,23,42,.06)', touchAction: 'pan-y',
+          transform: `translateX(${dx}px)`, transition: ini.current?.horizontal ? 'none' : 'transform .18s ease',
+          cursor: onClick ? 'pointer' : 'default', '&:active': onClick && dx === 0 ? { bgcolor: '#f1f5f9' } : {} }}>
+        {children}
+      </Box>
+    </Box>
+  );
+}
 
 function Kpi({ titulo, valor, color }) {
   return (
@@ -170,12 +221,19 @@ export default function RecetaConsultaCelular({
             <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{`Ingredientes (${lista.length})`}</Typography>
             <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 600 }}>% del costo</Typography>
           </Box>
+          {lista.some((it) => it.onQuitar || it.onCantidad) && (
+            <Typography sx={{ fontSize: 12, color: 'text.disabled', mt: -0.5, mb: 1, px: 0.25 }}>
+              {lista.some((it) => it.onQuitar) ? 'Deslizá un ingrediente: ← lo quitás · → cambiás la cantidad' : 'Deslizá un ingrediente → para cambiar la cantidad'}
+            </Typography>
+          )}
           {lista.map((it, i) => {
             const share = costoTotal > 0 ? (it.costo / costoTotal) * 100 : 0;
             return (
-              <Box key={it.key ?? i} role={it.onClick ? 'button' : undefined} onClick={it.onClick}
-                sx={{ bgcolor: '#fff', borderRadius: 2.5, px: 1.75, py: 1.5, mb: 1, boxShadow: '0 1px 2px rgba(15,23,42,.06)',
-                  cursor: it.onClick ? 'pointer' : 'default', '&:active': it.onClick ? { bgcolor: '#f1f5f9' } : {} }}>
+              <FilaDeslizable key={it.key ?? i} onClick={it.onClick}
+                onQuitar={it.onQuitar ? async () => {
+                  if (await showConfirm(`¿Quitar ${it.nombre || 'este ingrediente'} de la receta?`, { danger: true, confirmText: 'Quitar' })) it.onQuitar();
+                } : null}
+                onEditar={it.onCantidad ? () => setEditando({ key: it.key ?? i, val: String(it.cantidad ?? '').replace('.', ',') }) : null}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5 }}>
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{it.nombre || 'Sin nombre'}</Typography>
@@ -229,7 +287,7 @@ export default function RecetaConsultaCelular({
                 <Box sx={{ height: 5, bgcolor: '#eef2f6', borderRadius: 1, mt: 1.1, overflow: 'hidden' }}>
                   <Box sx={{ height: '100%', width: `${Math.min(100, Math.max(0, share))}%`, bgcolor: '#5BC2EA' }} />
                 </Box>
-              </Box>
+              </FilaDeslizable>
             );
           })}
           {botonAgregar}
