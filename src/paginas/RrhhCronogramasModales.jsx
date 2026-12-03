@@ -374,6 +374,8 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onPropio, onCerrar }) {
   const d = new Date(iso + 'T12:00:00');
   const correr = async (fn) => { setGuardando(true); try { await fn(); } finally { setGuardando(false); } };
   const alcance = String(actual.zona || 'AR').split(',').some((z) => z !== 'AR') ? 'feriado de tu provincia' : 'feriado nacional';
+  // Víspera calculada sola (día anterior a un feriado): no se «abre», se marca sola.
+  const vispera = tipoNorm(actual.tipo) === 'prefer';
   return (
     <div data-rrhh-modal onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: 380, maxWidth: '94vw', background: T.band, borderRadius: 16, boxShadow: T.sombra, padding: 18, border: `1px solid ${T.border}`, boxSizing: 'border-box' }}>
@@ -382,9 +384,11 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onPropio, onCerrar }) {
           <span onClick={onCerrar} style={{ cursor: 'pointer', color: T.text3, fontSize: 18 }}>✕</span>
         </div>
         <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: T.head, border: `1px solid ${T.border}` }}>
-          <div style={{ fontFamily: FB, fontWeight: 700, fontSize: 14, color: actual.abrimos ? T.text3 : colorCat('feriado'), textDecoration: actual.abrimos ? 'line-through' : 'none' }}>🔒 {actual.nombre}</div>
+          <div style={{ fontFamily: FB, fontWeight: 700, fontSize: 14, color: actual.abrimos ? T.text3 : colorCat(vispera ? 'prefer' : 'feriado'), textDecoration: actual.abrimos ? 'line-through' : 'none' }}>🔒 {actual.nombre}</div>
           <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, marginTop: 3 }}>
-            {actual.abrimos
+            {vispera
+              ? `Es la víspera de ${actual.deNombre || 'un feriado'}${actual.de ? ` (${actual.de.slice(8, 10)}/${actual.de.slice(5, 7)})` : ''}: Lazarillo la marca sola. Si ese feriado abren, deja de marcarse.`
+              : actual.abrimos
               ? 'Este negocio marcó que ese día abre: no cuenta como feriado (proyección de ventas incluida).'
               : `Es ${alcance}: lo carga Lazarillo para todos los negocios, no hace falta tocarlo.`}
           </div>
@@ -393,9 +397,11 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onPropio, onCerrar }) {
           <Boton deshabilitado={guardando} onClick={onPropio}>+ Evento propio</Boton>
           <div style={{ display: 'flex', gap: 8 }}>
             <Boton onClick={onCerrar}>Cerrar</Boton>
-            <Boton activo deshabilitado={guardando} onClick={() => correr(() => onAbrimos(!actual.abrimos))}>
-              {guardando ? 'Guardando…' : actual.abrimos ? 'Volver a feriado' : 'Este día abrimos'}
-            </Boton>
+            {!vispera && (
+              <Boton activo deshabilitado={guardando} onClick={() => correr(() => onAbrimos(!actual.abrimos))}>
+                {guardando ? 'Guardando…' : actual.abrimos ? 'Volver a feriado' : 'Este día abrimos'}
+              </Boton>
+            )}
           </div>
         </div>
       </div>
