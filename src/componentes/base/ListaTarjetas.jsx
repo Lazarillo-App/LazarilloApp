@@ -11,12 +11,46 @@
 //   pie?: nodo al final de la lista (ej. «Ver 500 más»)
 //   vacio?: texto cuando no hay filas
 //   alTocar?(f): si la tarjeta no tiene detalle, tocarla hace esto (ej. abrir la edición)
-import React, { useState } from 'react';
+//   deslizar?: { izq?: acción, der?: acción }, acción = { texto, color, puede?(f), hacer(f) } → deslizar
+//     la tarjeta hacia ese lado hace la acción (ej. Nómina: izquierda = baja hoy, derecha = No aplica).
+//     Debajo se ve el texto; si se suelta antes de casi la mitad, vuelve a su lugar.
+//     Solo con el dedo y solo de costado: el scroll vertical sigue igual.
+import React, { useRef, useState } from 'react';
 
 const C = { txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)', celeste: '#5BC2EA' };
 
-export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, datos = [], pie, vacio = 'No hay nada para mostrar.', alTocar }) {
+export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, datos = [], pie, vacio = 'No hay nada para mostrar.', alTocar, deslizar }) {
   const [abierta, setAbierta] = useState(null);
+  // Deslizar: { id, x0, y0, dx, ancho, de costado (null = todavía no se sabe) }
+  const [arrastre, setArrastre] = useState(null);
+  const recienDeslizada = useRef(false);
+  const accionDe = (lado, f) => {
+    const a = deslizar && deslizar[lado];
+    return a && (!a.puede || a.puede(f)) ? a : null;
+  };
+  const empezar = (id, f) => (e) => {
+    if (!accionDe('izq', f) && !accionDe('der', f)) return;
+    const t = e.touches[0];
+    setArrastre({ id, x0: t.clientX, y0: t.clientY, dx: 0, ancho: e.currentTarget.offsetWidth, costado: null });
+  };
+  const mover = (f) => (e) => {
+    if (!arrastre) return;
+    const t = e.touches[0];
+    const dx = t.clientX - arrastre.x0; const dy = t.clientY - arrastre.y0;
+    let costado = arrastre.costado;
+    if (costado === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) costado = Math.abs(dx) > Math.abs(dy) * 1.5;
+    if (costado === false) { setArrastre(null); return; }
+    // solo hacia el lado que tiene acción
+    if (costado) setArrastre({ ...arrastre, costado, dx: dx < 0 ? (accionDe('izq', f) ? dx : 0) : (accionDe('der', f) ? dx : 0) });
+  };
+  const soltar = (f) => () => {
+    if (!arrastre) return;
+    const listo = arrastre.costado && Math.abs(arrastre.dx) > arrastre.ancho * 0.45;
+    const accion = accionDe(arrastre.dx < 0 ? 'izq' : 'der', f);
+    if (arrastre.costado) { recienDeslizada.current = true; setTimeout(() => { recienDeslizada.current = false; }, 350); }
+    setArrastre(null);
+    if (listo && accion) accion.hacer(f);
+  };
   const principales = datos.slice(0, 3);
   const resto = datos.slice(3);
   if (!filas.length) return <div style={{ padding: 16, fontSize: 13, color: C.txt3, textAlign: 'center' }}>{vacio}</div>;
@@ -26,14 +60,23 @@ export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, 
         const id = clave(f);
         const abierto = abierta === id;
         const tocable = resto.length > 0 || !!alTocar;
-        const tocar = () => { if (resto.length) setAbierta(abierto ? null : id); else if (alTocar) alTocar(f); };
-        return (
-          <div key={id} role="button" tabIndex={0} aria-expanded={resto.length ? abierto : undefined}
+        const tocar = () => {
+          if (recienDeslizada.current) return;
+          if (resto.length) setAbierta(abierto ? null : id); else if (alTocar) alTocar(f);
+        };
+        const dx = arrastre && arrastre.id === id ? arrastre.dx : 0;
+        const pasa = arrastre && arrastre.id === id && Math.abs(dx) > arrastre.ancho * 0.45;
+        const debajo = dx < 0 ? accionDe('izq', f) : dx > 0 ? accionDe('der', f) : null;
+        const tarjeta = (
+          <div role="button" tabIndex={0} aria-expanded={resto.length ? abierto : undefined}
             onClick={tocar}
+            onTouchStart={empezar(id, f)} onTouchMove={mover(f)} onTouchEnd={soltar(f)} onTouchCancel={() => setArrastre(null)}
             onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && tocable) { e.preventDefault(); tocar(); } }}
             style={{
               background: '#fff', border: `1px solid ${abierto ? C.celeste : C.line}`, borderRadius: 12, padding: '12px 14px',
               cursor: tocable ? 'pointer' : 'default', minWidth: 0, outline: 'none',
+              position: 'relative', transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? 'none' : 'transform .18s ease',
+              ...(deslizar ? { touchAction: 'pan-y' } : {}),
             }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -67,6 +110,19 @@ export default function ListaTarjetas({ filas, clave, titulo, subtitulo, marca, 
             {resto.length > 0 && !abierto && (
               <div style={{ fontSize: 11.5, color: C.txt3, textAlign: 'center', marginTop: 8 }}>Tocá para ver más</div>
             )}
+          </div>
+        );
+        if (!deslizar) return <React.Fragment key={id}>{tarjeta}</React.Fragment>;
+        // Debajo de la tarjeta, la acción que se hace al deslizarla (se ve a medida que se corre).
+        return (
+          <div key={id} style={{ position: 'relative', borderRadius: 12, overflow: 'hidden' }}>
+            {debajo && (
+              <div aria-hidden style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: dx < 0 ? 'flex-end' : 'flex-start', padding: '0 18px',
+                background: pasa ? debajo.color : `${debajo.color}22`, color: pasa ? '#fff' : debajo.color, fontWeight: 700, fontSize: 14, borderRadius: 12 }}>
+                {debajo.texto}
+              </div>
+            )}
+            {tarjeta}
           </div>
         );
       })}

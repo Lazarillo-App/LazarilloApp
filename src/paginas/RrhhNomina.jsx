@@ -331,9 +331,10 @@ export default function RrhhNomina() {
   const [eligiendo, setEligiendo] = useState(false);
   const [bajaDeQuien, setBajaDeQuien] = useState(null); // empleado al que se le está dando de baja
 
-  const avisar = useCallback((msj, tipo = 'ok') => {
-    setToast({ msj, tipo });
-    setTimeout(() => setToast((t) => (t && t.msj === msj ? null : t)), 3600);
+  // accion opcional: { label, fn } (ej. «Deshacer»); con acción el aviso queda un poco más.
+  const avisar = useCallback((msj, tipo = 'ok', accion = null) => {
+    setToast({ msj, tipo, accion });
+    setTimeout(() => setToast((t) => (t && t.msj === msj ? null : t)), accion ? 7000 : 3600);
   }, []);
 
   const cargar = useCallback(async () => {
@@ -437,6 +438,27 @@ export default function RrhhNomina() {
       avisar(e?.data?.message || e.message || 'No se pudo dar de baja.', 'error');
     }
   };
+  // Celular, deslizar a la derecha = No aplica a cronogramas (Diego 03/12/2026), con «Deshacer».
+  const noAplicaDeslizando = async (emp) => {
+    try {
+      const r = await RrhhAPI.editarEmpleado(emp.id, { noAplica: true });
+      reemplazar(r.empleado);
+      avisar(`${nombreDe(r.empleado)}: no aplica a cronogramas`, 'ok', { label: 'Deshacer', fn: () => cambiarNoAplica(r.empleado, false) });
+    } catch (e) {
+      avisar(e?.data?.message || e.message || 'No se pudo cambiar.', 'error');
+    }
+  };
+  // Celular: deslizar la tarjeta a la izquierda = baja con fecha de hoy (Diego 03/12/2026), con «Deshacer».
+  const bajaHoy = async (emp) => {
+    try {
+      const r = await RrhhAPI.editarEmpleado(emp.id, { activo: false, fechaBaja: hoyIso() });
+      reemplazar(r.empleado, { sugerirBaja: false });
+      avisar(`${nombreDe(r.empleado)} dado de baja · ${ddmmaaaa(r.empleado.fechaBaja)}`, 'ok', { label: 'Deshacer', fn: () => reactivar(r.empleado) });
+    } catch (e) {
+      avisar(e?.data?.message || e.message || 'No se pudo dar de baja.', 'error');
+    }
+  };
+
   const reactivar = async (emp) => {
     try {
       const r = await RrhhAPI.editarEmpleado(emp.id, { activo: true });
@@ -479,9 +501,11 @@ export default function RrhhNomina() {
     { k: 'nom-col-crono', s: 'tabla', t: <><b>Cronogramas</b> se completa solo con los puestos donde lo pusiste en las últimas 8 semanas. Tocá el chip para marcarlo <b>No aplica</b> o darle la <b>baja</b>.</> },
     { k: 'nom-col-origen', s: 'tabla', t: <>De dónde vino cada uno: de tu <b>punto de venta</b> o cargado <b>a mano</b>.</> },
     { k: 'nom-col-estado', s: 'tabla', t: <><b>Activo</b> o <b>Inactivo</b>: tocalo para darle la baja (con fecha) o reactivarlo. Nadie se borra: queda con su historia.</> },
-    { k: 'nom-fila', s: 'tabla', t: <>Tocá cualquier fila para <b>editar</b> sus datos.</> },
+    { k: 'nom-fila', s: 'tabla', t: celular
+      ? <>Tocá una tarjeta para <b>editar</b> sus datos. Deslizala <b>a la izquierda</b> para darle la baja con fecha de hoy, o <b>a la derecha</b> para marcarla <b>No aplica</b> a cronogramas. Tenés unos segundos para deshacer.</>
+      : <>Tocá cualquier fila para <b>editar</b> sus datos.</> },
     { k: 'nom-primer-paso', s: 'tabla', t: <>Arrancá cargando a tu equipo con <b>+ Nuevo empleado</b>{sync === null && hayNominaOtra ? <>, o usá la nómina de otro negocio tuyo</> : null}. Después lo ponés en los cronogramas.</> },
-  ], `${cargando}:${empleados.length}:${sync === null}:${filtro}:${hayNominaOtra}`);
+  ], `${cargando}:${empleados.length}:${sync === null}:${filtro}:${hayNominaOtra}:${celular}`);
   const pasosHeaderNom = usePasosHeader();
   const sectorNom = useSectorGuia('rrhh_nomina');
   const pasosTourNom = pasosNomina.concat(pasosHeaderNom).filter((p) => !sectorNom || p.s === sectorNom);
@@ -596,23 +620,28 @@ export default function RrhhNomina() {
           </div>
           {celular ? (
             // Celular: tarjetas (regla «Vista celular»). Tocar la tarjeta edita; los chips hacen lo mismo que en la tabla.
-            <div data-tour={empleados.length ? undefined : 'nom-ejemplo'} style={{ background: T.bg }}>
+            <div data-tour={empleados.length ? 'nom-fila' : 'nom-ejemplo'} style={{ background: T.bg }}>
               {empleados.length ? (
                 <ListaTarjetas
                   filas={visibles}
                   clave={(e) => e.id}
                   alTocar={(e) => setEditando(e)}
+                  deslizar={{
+                    izq: { texto: 'Dar de baja hoy ←', color: T.bad, puede: (e) => e.activo !== false, hacer: bajaHoy },
+                    der: { texto: '→ No aplica a cronogramas', color: T.text2, puede: (e) => e.activo !== false && !e.noAplica, hacer: noAplicaDeslizando },
+                  }}
                   titulo={(e) => <span style={{ fontFamily: FB, opacity: e.activo === false ? 0.6 : 1 }}>{nombreDe(e) || '—'}</span>}
-                  subtitulo={(e) => [e.origen === 'maxirest' ? `MaxiRest${e.codigoMaxi ? ` · cód. ${e.codigoMaxi}` : ''}` : 'Manual', e.fechaAlta ? `alta ${ddmmaaaa(e.fechaAlta)}` : null].filter(Boolean).join(' · ')}
-                  marca={(e) => <ChipEstado grande empleado={e} onBaja={setBajaDeQuien} onReactivar={reactivar} />}
-                  datos={[{ l: 'Cronogramas', v: (e) => (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+                  subtitulo={(e) => [e.origen === 'maxirest' ? (e.codigoMaxi ? `cód. ${e.codigoMaxi}` : 'POS') : 'Manual', e.fechaAlta ? `alta ${ddmmaaaa(e.fechaAlta)}` : null].filter(Boolean).join(' · ')}
+                  // Cronogramas y Estado juntos a la derecha (Diego 03/12/2026): la tarjeta queda en un solo bloque.
+                  marca={(e) => (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 6, maxWidth: 190 }}>
                       <ChipCrono grande empleado={e} onCambiar={cambiarNoAplica} onBaja={setBajaDeQuien} />
+                      <ChipEstado grande empleado={e} onBaja={setBajaDeQuien} onReactivar={reactivar} />
                       {e.sugerirBaja && (
                         <span onClick={(ev) => { ev.stopPropagation(); sigueActivo(e); }} style={{ ...CHIP_GRANDE, fontFamily: FB, fontWeight: 700, color: T.warn, cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}>Sigue activo</span>
                       )}
                     </span>
-                  ) }]}
+                  )}
                   vacio="Nadie coincide con el filtro."
                 />
               ) : (
@@ -622,8 +651,12 @@ export default function RrhhNomina() {
                     clave={(f) => f[0]}
                     titulo={(f) => <span style={{ fontFamily: FB }}>{f[0]}</span>}
                     subtitulo={(f) => (f[2] === 'MaxiRest' ? `${f[2]} · cód. ${f[1]}` : f[2])}
-                    marca={() => <Etiqueta color={T.ok}>Activo</Etiqueta>}
-                    datos={[{ l: 'Cronogramas', v: (f) => <Etiqueta color={f[3] === 'No aplica' ? T.text3 : T.accentTxt}>{f[3]}</Etiqueta> }]}
+                    marca={(f) => (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Etiqueta color={f[3] === 'No aplica' ? T.text3 : T.accentTxt}>{f[3]}</Etiqueta>
+                        <Etiqueta color={T.ok}>Activo</Etiqueta>
+                      </span>
+                    )}
                   />
                 </div>
               )}
@@ -713,8 +746,12 @@ export default function RrhhNomina() {
       )}
       {bajaDeQuien && <ModalBaja empleado={bajaDeQuien} onConfirmar={darDeBaja} onCerrar={() => setBajaDeQuien(null)} />}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: T.band, border: `1px solid ${toast.tipo === 'error' ? T.bad : T.accent}88`, color: toast.tipo === 'error' ? T.bad : T.text, fontFamily: FB, fontSize: 13.5, fontWeight: 600, padding: '11px 18px', borderRadius: 12, boxShadow: T.sombra, zIndex: 60 }}>
+        <div style={{ position: 'fixed', bottom: celular ? 96 : 24, left: '50%', transform: 'translateX(-50%)', background: T.band, border: `1px solid ${toast.tipo === 'error' ? T.bad : T.accent}88`, color: toast.tipo === 'error' ? T.bad : T.text, fontFamily: FB, fontSize: 13.5, fontWeight: 600, padding: '11px 18px', borderRadius: 12, boxShadow: T.sombra, zIndex: 60, maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', width: celular ? 'calc(100vw - 32px)' : undefined, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           {toast.msj}
+          {toast.accion && (
+            <span onClick={() => { const a = toast.accion; setToast(null); a.fn(); }} role="button"
+              style={{ color: T.accentTxt, fontWeight: 800, cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap', display: 'inline-block', padding: '10px 0', flexShrink: 0 }}>{toast.accion.label}</span>
+          )}
         </div>
       )}
     </div>
