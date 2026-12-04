@@ -1,7 +1,8 @@
 // src/componentes/etiquetas/EtiquetasConfig.jsx
 // Formato de las etiquetas del negocio (usuaria 01/12/2026): qué impresora / rollo usan, o hoja A4 si no tienen
 // impresora de etiquetas. Vista previa, «Imprimir una de prueba» y las últimas impresas.
-// Se usa como tarjeta en Configuración › General (antes Conexiones; se movió el 04/12/2026) y como ventana desde cada «Imprimir etiqueta» (⚙ Formato).
+// Se usa SOLO como ventana desde cada «Imprimir etiqueta» (⚙ Formato): usuaria 04/12/2026, «eso solo se ve si abro
+// en algún lugar para imprimir una etiqueta» (antes era una tarjeta en Configuración › Conexiones).
 import React, { useEffect, useState } from 'react';
 import { T, FT, FB } from '@/componentes/ui/temaDiego';
 import { Modal, Boton, Campo, Entrada, Texto } from '@/componentes/produccion/ui';
@@ -114,7 +115,7 @@ function Formulario({ businessId, onGuardado }) {
   );
 }
 
-/** Tarjeta para Configuración › General. */
+/** Tarjeta (hoy sin uso: el formato se elige desde «⚙ Formato» al imprimir). */
 export function EtiquetasConfigCard({ businessId }) {
   return (
     <div style={{ border: `1px solid ${T.border}`, borderRadius: 14, background: T.band, padding: '14px 16px', marginBottom: 16 }}>
