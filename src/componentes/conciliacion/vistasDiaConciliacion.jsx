@@ -3,6 +3,7 @@
 import React from "react";
 import { C, MESES_ES, fmt, fmtFecha } from './motorConciliacion';
 import { FormaEditor, NotaChip, NotaEditor, TipChip, TipEditor, cellValue, dot, rowBase, tag } from './piezasConciliacion';
+import { explicarDiferencia } from './calculosConciliacion';
 
 // Grupo de un mes de pendientes (open/onToggle controlado desde afuera, así se
 // abre/cierra de los dos lados a la vez)
@@ -164,7 +165,91 @@ function DiaFlotante({ dia, periodo }) {
     </div>
   );
 }
-export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, refBan, cntIng, cntBan, cntIngRef, cntBanRef, conc, onDif, difFiltro, tipsTotal, tipsDia, haySeleccion, readonly, selIngTotal, selBanTotal, selIngCount, selBanCount, onConciliar, onLimpiar, onDesarmar, onEditar }) {
+// «¿De dónde sale la diferencia?» (usuaria 04/12/2026): al tocar la diferencia del día se abre esto.
+// Dice qué registros pendientes explican lo que sobra o falta y, al tocarlos, los tilda en la tabla.
+function DesgloseDiferencia({ detalle, dif, onMarcar, onCerrar }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const fuera = (e) => { if (ref.current && !ref.current.contains(e.target) && !(e.target.closest && e.target.closest("[data-dif-boton]"))) onCerrar(); };
+    const esc = (e) => { if (e.key === "Escape") onCerrar(); };
+    document.addEventListener("mousedown", fuera); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", fuera); document.removeEventListener("keydown", esc); };
+  }, [onCerrar]);
+  const deMas = dif < 0; // el banco tiene más que los ingresos
+  const ingItems = [...detalle.ing.map((v) => ({ id: v.id, lado: "ing", imp: v.imp, nombre: v.cliente || v.comp || "Ingreso", extra: [v.hora, v.comp].filter(Boolean).join(" · "), row: v })),
+    ...detalle.fal.map((f) => ({ id: "fal:" + f.id, lado: "fal", imp: f.monto, nombre: "Faltante de una conciliación", extra: f.ingId ? "lo que no pagó el banco" : "", row: f }))];
+  const banItems = detalle.ban.map((b) => ({ id: b.id, lado: "ban", imp: b.imp, nombre: b.cliente || "Movimiento", extra: b.hora || "", row: b }));
+  const lado = deMas ? banItems : ingItems;
+  const opciones = React.useMemo(() => explicarDiferencia(lado, dif), [detalle, dif]);
+  const byId = Object.fromEntries([...ingItems, ...banItems].map((x) => [x.id, x]));
+  const marcar = (ids) => {
+    const its = ids.map((id) => byId[id]).filter(Boolean);
+    onMarcar({ ing: its.filter((x) => x.lado === "ing").map((x) => x.id), ban: its.filter((x) => x.lado === "ban").map((x) => x.id), fal: its.filter((x) => x.lado === "fal").map((x) => x.row) });
+    onCerrar();
+  };
+  const cierraSin = (ids) => {
+    const fuera = new Set(ids);
+    marcar([...ingItems, ...banItems].filter((x) => !fuera.has(x.id)).map((x) => x.id));
+  };
+  const hayFal = detalle.fal.length > 0;
+  const fila = (x, resaltar) => (
+    <button key={x.id} type="button" onClick={() => marcar([x.id])} title="Tildarlo y verlo en la tabla"
+      style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none", borderRadius: 7, padding: "5px 8px", cursor: "pointer", background: resaltar ? (deMas ? C.greenBg : "#d94f6314") : "transparent", fontFamily: "'Archivo',sans-serif" }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: C.tinta, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.nombre}</span>
+        {x.extra && <span style={{ display: "block", fontSize: 10.5, color: C.txt3, fontWeight: 600 }}>{x.extra}</span>}
+      </span>
+      <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 12.5, color: C.tinta, whiteSpace: "nowrap" }}>{fmt(x.imp)}</span>
+    </button>
+  );
+  const sub = { fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".5px", color: C.txt3, fontWeight: 700, margin: "10px 0 4px" };
+  const btn = (fondo, color) => ({ border: "1px solid " + color, background: fondo, color, borderRadius: 16, padding: "4px 11px", fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 11.5, cursor: "pointer", whiteSpace: "nowrap" });
+  const mejor = opciones[0];
+  return (
+    <div ref={ref} data-keep-sel style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, width: 440, maxWidth: "calc(100vw - 24px)", maxHeight: "60vh", overflowY: "auto", background: C.white, border: "1px solid " + C.line2, borderRadius: 12, boxShadow: "0 12px 34px rgba(21,33,62,.22)", padding: "12px 14px", zIndex: 70, textAlign: "left" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ flex: 1, fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 14, color: C.tinta }}>¿De dónde sale la diferencia?</div>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar" style={{ border: "none", background: "transparent", color: C.txt3, fontSize: 18, cursor: "pointer", padding: "0 4px" }}>×</button>
+      </div>
+      <div style={{ fontSize: 12, color: C.txt2, marginTop: 4, lineHeight: 1.45 }}>
+        Pendiente del banco {fmt(detalle.ban.reduce((a, b) => a + b.imp, 0))} − pendiente de ingresos {fmt(ingItems.reduce((a, x) => a + x.imp, 0))} = <b style={{ color: deMas ? C.green : C.red }}>{fmt(Math.abs(dif))} {deMas ? "de más" : "de menos"}</b>.
+        {deMas ? " Hay plata en el banco que no tiene su venta este día." : " Hay ventas de este día que no tienen su pago en el banco."}
+      </div>
+      {mejor ? (
+        <>
+          <div style={sub}>{mejor.error === 0 ? (deMas ? "Lo que sobra en el banco" : "Lo que falta en el banco") : "Lo que más se acerca"}</div>
+          {opciones.map((o, k) => (
+            <div key={k} style={{ border: "1px solid " + (k === 0 ? C.celeste : C.line), borderRadius: 10, padding: "6px 6px 8px", marginBottom: 6 }}>
+              {o.ids.map((id) => byId[id] && fila(byId[id], true))}
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", padding: "4px 8px 0" }}>
+                <span style={{ flex: 1, fontSize: 11, fontWeight: 700, color: o.error === 0 ? C.green : C.amber }}>
+                  {o.error === 0 ? "Explica toda la diferencia" : "Quedan " + fmt(o.error) + " sin explicar"}
+                </span>
+                <button type="button" onClick={() => marcar(o.ids)} style={btn("#5BC2EA14", C.celesteDeep)}>Verlos en la tabla</button>
+                {!hayFal && detalle.ing.length > 0 && detalle.ban.length > 0 && <button type="button" onClick={() => cierraSin(o.ids)} title="Tilda todo lo pendiente del día menos esto, para conciliarlo" style={btn(C.greenBg, C.green)}>Tildar el resto</button>}
+              </div>
+            </div>
+          ))}
+        </>
+      ) : (
+        <div style={{ fontSize: 12, color: C.txt2, marginTop: 8, padding: "8px 10px", background: C.bg || "#f5f7fb", borderRadius: 8 }}>
+          {lado.length === 0
+            ? (deMas ? "No hay movimientos del banco pendientes este día." : "No hay ventas pendientes este día.")
+            : "Ningún registro suelto (ni de a 2 o 3) explica la diferencia: puede ser una diferencia de importe dentro de un pago (propina, comisión o redondeo). Revisá la lista completa."}
+        </div>
+      )}
+      <div style={sub}>Ingresos pendientes del día · {ingItems.length}</div>
+      {ingItems.length ? ingItems.map((x) => fila(x, false)) : <div style={{ fontSize: 11.5, color: C.txt3, padding: "2px 8px" }}>Ninguno</div>}
+      <div style={sub}>Banco pendiente del día · {banItems.length}</div>
+      {banItems.length ? banItems.map((x) => fila(x, false)) : <div style={{ fontSize: 11.5, color: C.txt3, padding: "2px 8px" }}>Ninguno</div>}
+    </div>
+  );
+}
+
+export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, refBan, cntIng, cntBan, cntIngRef, cntBanRef, conc, onDif, difFiltro, tipsTotal, tipsDia, haySeleccion, readonly, selIngTotal, selBanTotal, selIngCount, selBanCount, onConciliar, onLimpiar, onDesarmar, onEditar, detalle, onMarcarDif }) {
+  const [desglose, setDesglose] = React.useState(false);
+  const cerrarDesglose = React.useCallback(() => setDesglose(false), []);
+  React.useEffect(() => { setDesglose(false); }, [dia]);
   if (haySeleccion) {
     const dif = selIngTotal - selBanTotal;
     const cierra = dif === 0;
@@ -205,7 +290,9 @@ export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, 
   const subPend = (ref, cntRef, cnt) => ref != null ? (cntRef + " mov · " + fmt(ref) + " en el período") : (cnt + " movimiento" + (cnt === 1 ? "" : "s"));
   const escala = refIng != null ? "del día" : "del período";
   return (
-    <div style={{ display: "flex", alignItems: "stretch", background: C.white, border: "1px solid " + C.line2, borderRadius: 12, overflow: "hidden", marginBottom: 14 }}>
+    <div style={{ position: "relative", marginBottom: 14 }}>
+    {desglose && detalle && onMarcarDif && dif !== 0 && <DesgloseDiferencia detalle={detalle} dif={dif} onMarcar={onMarcarDif} onCerrar={cerrarDesglose} />}
+    <div style={{ display: "flex", alignItems: "stretch", background: C.white, border: "1px solid " + C.line2, borderRadius: 12, overflow: "hidden" }}>
       <DiaFlotante dia={dia} periodo={periodo} />
       {conc && (
         <div style={{ flex: 1, padding: "11px 18px" }}>
@@ -227,12 +314,20 @@ export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, 
       </div>
       <div style={{ flexShrink: 0, padding: "11px 22px", textAlign: "center", background: (cierra || dif < 0) ? C.greenBg : "#d94f6314", borderLeft: "1px solid " + C.line }}>
         <div style={lbl}>Diferencia <span style={{ color: C.celesteDeep }}>· {escala}</span></div>
-        <div style={{ ...big, color: (cierra || dif < 0) ? C.green : C.red }}>{cierra ? "$0" : (<span>{dif > 0 ? "-" : ""}{fmt(Math.abs(dif))} <span style={{ fontSize: 12.5, fontWeight: 700 }}>{dif < 0 ? "de más" : "de menos"}</span></span>)}</div>
+        {(() => {
+          const monto = cierra ? "$0" : (<span>{dif > 0 ? "-" : ""}{fmt(Math.abs(dif))} <span style={{ fontSize: 12.5, fontWeight: 700 }}>{dif < 0 ? "de más" : "de menos"}</span></span>);
+          if (cierra || !detalle || !onMarcarDif) return <div style={{ ...big, color: (cierra || dif < 0) ? C.green : C.red }}>{monto}</div>;
+          return (
+            <button type="button" data-dif-boton onClick={() => setDesglose((x) => !x)} title="Ver de dónde sale la diferencia"
+              style={{ ...big, color: dif < 0 ? C.green : C.red, border: "none", background: "transparent", cursor: "pointer", padding: 0, textDecoration: "underline dotted", textUnderlineOffset: 4 }}>{monto} <span style={{ fontSize: 11 }}>{desglose ? "▴" : "▾"}</span></button>
+          );
+        })()}
         {refIng != null && (() => { const dr = refIng - refBan; return (
           <div style={{ ...sub, fontWeight: 700, color: (dr <= 0) ? C.green : C.red }}>{dr > 0 ? "-" : ""}{fmt(Math.abs(dr))}{dr === 0 ? "" : (dr < 0 ? " de más" : " de menos")} en el período</div>
         ); })()}
         {(() => { const tv = tipsDia != null ? tipsDia : tipsTotal; return tv > 0 ? <div style={{ marginTop: 5, paddingTop: 4, borderTop: "1px solid " + C.line, fontSize: 9.5, fontWeight: 700, color: C.amber, textTransform: "uppercase", letterSpacing: ".3px" }}>{"🪙"} propinas {fmt(tv)}</div> : null; })()}
       </div>
+    </div>
     </div>
   );
 }
