@@ -167,7 +167,7 @@ function DiaFlotante({ dia, periodo }) {
 }
 // «¿De dónde sale la diferencia?» (usuaria 04/12/2026): al tocar la diferencia del día se abre esto.
 // Dice qué registros pendientes explican lo que sobra o falta y, al tocarlos, los tilda en la tabla.
-function DesgloseDiferencia({ detalle, dif, onMarcar, onCerrar }) {
+export function DesgloseDiferencia({ detalle, dif, onMarcar, onCerrar }) {
   const ref = React.useRef(null);
   React.useEffect(() => {
     const fuera = (e) => { if (ref.current && !ref.current.contains(e.target) && !(e.target.closest && e.target.closest("[data-dif-boton]"))) onCerrar(); };
