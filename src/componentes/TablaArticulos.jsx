@@ -2202,11 +2202,16 @@ export default function TablaArticulos({
   const abiertoPorBusquedaRef = useRef(null);
   useEffect(() => {
     const id = Number(jumpToArticleId);
-    if (!celular || !Number.isFinite(id) || id === 0) return;
+    if (!Number.isFinite(id) || id === 0) return;
+    // En la compu solo si lo pidió una noticia («Abrir la receta», Diego 04/12/2026).
+    let pedida = false;
+    try { pedida = sessionStorage.getItem('pendingAbrirReceta') === String(id); } catch { /* */ }
+    if (!celular && !pedida) return;
     if (abiertoPorBusquedaRef.current === id) return;
     const a = baseById.get(id);
     if (!a) return;
     abiertoPorBusquedaRef.current = id;
+    try { sessionStorage.removeItem('pendingAbrirReceta'); } catch { /* */ }
     setTimeout(() => { if (abiertoPorBusquedaRef.current === id) abiertoPorBusquedaRef.current = null; }, 1500);
     const agrupId = String(agrupacionSeleccionada?.id || '');
     const esPromo = a.origen === 'promo' || promoIds.has(Number(getId(a))) || promoGroupIds.has(Number(getId(a)));
