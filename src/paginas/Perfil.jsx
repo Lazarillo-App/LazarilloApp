@@ -647,6 +647,7 @@ const [expandedEmail, setExpandedEmail] = useState(null); // fila expandida (det
 
 /* ─── Seguridad placeholder ─── */
 function SecuritySection() {
+  const celDlg = useCelular();
   const [pwdOpen, setPwdOpen] = useState(false);
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -709,7 +710,7 @@ function SecuritySection() {
         ))}
       </Stack>
 
-      <Dialog open={pwdOpen} onClose={closePwdDialog} maxWidth="xs" fullWidth>
+      <Dialog fullScreen={celDlg} open={pwdOpen} onClose={closePwdDialog} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '1rem' }}>Cambiar contraseña</DialogTitle>
         <DialogContent sx={{ pt: '12px !important' }}>
           <Stack spacing={2}>
@@ -764,6 +765,7 @@ function SecuritySection() {
 const COL_ACCIONES = { width: 44, pl: 0.5, pr: 1, position: 'sticky', right: 0 };
 
 function PerfilContenido() {
+  const celDlg = useCelular(); // ventanas a pantalla completa en el celular
   const { organization } = useOrganization() || {};
   const { items, refetchBusinesses } = useBusiness() || {};
   const { currentRole, highestRole, currentBusiness, isStaff } = useAccess() || {};
@@ -879,7 +881,7 @@ function PerfilContenido() {
           <Box sx={{ p: 3 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} alignItems={{ sm: 'flex-start' }}>
               {/* Avatar */}
-              <Box sx={{ position: 'relative', flexShrink: 0 }}>
+              <Box sx={{ position: 'relative', flexShrink: 0, alignSelf: 'flex-start' }}>
                 <Avatar sx={{
                   width: 80, height: 80, fontSize: '1.75rem', fontWeight: 700, bgcolor: tc,
                 }}>
@@ -907,7 +909,7 @@ function PerfilContenido() {
                     {meName}
                   </Typography>
                   <Tooltip title="Editar nombre">
-                    <IconButton size="small" onClick={openRename} sx={{ p: 0.5, color: tc }}>
+                    <IconButton size="small" onClick={openRename} sx={{ p: { xs: 1, sm: 0.5 }, color: tc }}>
                       <EditIcon sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
@@ -919,13 +921,14 @@ function PerfilContenido() {
                 </Stack>
 
                 {me?.email && (
-                  <Stack direction="row" alignItems="center" spacing={0.75}>
-                    <EmailIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
+                  <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
+                    <EmailIcon sx={{ fontSize: 14, color: 'text.secondary', flexShrink: 0 }} />
+                    {/* un mail largo se parte en vez de cortarse (y dejar el lápiz afuera) en el celular */}
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                       {me.email}
                     </Typography>
                     <Tooltip title="Cambiar email">
-                      <IconButton size="small" onClick={openEmail} sx={{ p: 0.25, color: tc }}>
+                      <IconButton size="small" onClick={openEmail} sx={{ p: { xs: 1, sm: 0.25 }, color: tc, flexShrink: 0 }}>
                         <EditIcon sx={{ fontSize: 14 }} />
                       </IconButton>
                     </Tooltip>
@@ -1018,7 +1021,7 @@ function PerfilContenido() {
 
       </Stack>
       {/* Diálogo editar nombre */}
-      <Dialog open={renameOpen} onClose={() => setRenameOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog fullScreen={celDlg} open={renameOpen} onClose={() => setRenameOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '1rem' }}>Editar tu nombre</DialogTitle>
         <DialogContent sx={{ pt: '12px !important' }}>
           <TextField
@@ -1039,7 +1042,7 @@ function PerfilContenido() {
       </Dialog>
 
       {/* Diálogo cambiar email */}
-      <Dialog open={emailOpen} onClose={() => !emailGuardando && setEmailOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog fullScreen={celDlg} open={emailOpen} onClose={() => !emailGuardando && setEmailOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '1rem' }}>Cambiar tu email</DialogTitle>
         <DialogContent sx={{ pt: '12px !important' }}>
           <Stack spacing={2}>
