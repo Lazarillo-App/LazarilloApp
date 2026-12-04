@@ -91,7 +91,27 @@ export function Formulario({ inicial, proximo, rubros, conceptos, onCerrar, onGu
     }
   }
   const original = (v) => (deMaxirest && orig ? <Box component="span" sx={sxOriginal} title="Original de MaxiRest">MaxiRest: {v || '—'}</Box> : null);
-  const opcionesRubro = rubros.map((r) => ({ valor: String(r.codigo), texto: `${r.codigo} · ${r.nombre}` }));
+  // Rubro nuevo desde acá (usuaria 04/12/2026: «Afip Cargas Sociales no va en Gastos en personal, tiene que ir solo»):
+  // se crea y queda elegido; si ya hay uno con ese nombre, se usa ese.
+  const [rubrosExtra, setRubrosExtra] = useState([]);
+  const [nuevoRubro, setNuevoRubro] = useState(null); // null = cerrado; texto = escribiendo
+  async function crearRubro() {
+    const n = (nuevoRubro || '').trim();
+    if (!n) return;
+    setGuardando(true); setError(null);
+    try {
+      const r = await GestionAPI.crearRubroCaja(n);
+      const cod = r?.codigo ?? r?.rubro?.codigo;
+      if (cod == null) throw new Error();
+      setRubrosExtra((x) => [...x.filter((y) => String(y.codigo) !== String(cod)), { codigo: cod, nombre: r?.nombre ?? r?.rubro?.nombre ?? n }]);
+      setF((x) => ({ ...x, codRubro: String(cod) }));
+      setNuevoRubro(null);
+    } catch (e) {
+      setError(e?.data?.error ?? 'No se pudo crear el rubro');
+    } finally { setGuardando(false); }
+  }
+  const opcionesRubro = [...rubros, ...rubrosExtra.filter((x) => !rubros.some((r) => String(r.codigo) === String(x.codigo)))]
+    .map((r) => ({ valor: String(r.codigo), texto: `${r.codigo} · ${r.nombre}` }));
   const opcionesPadrino = conceptos.map((c) => ({ valor: String(c.codigo), texto: `${c.codigo} · ${c.nombre}` }));
 
   return (
@@ -119,7 +139,19 @@ export function Formulario({ inicial, proximo, rubros, conceptos, onCerrar, onGu
           {original(orig ? TIPOS_CONCEPTO.find((t) => t.valor === orig.tipo)?.etiqueta ?? orig.tipo : null)}
         </Box>
         <Box sx={sxLabel}>Rubro
-          <Buscador valor={f.codRubro} opciones={opcionesRubro} placeholder="Elegí un rubro" ancho={256} onCambio={(v) => setF({ ...f, codRubro: v })} />
+          {nuevoRubro == null ? (
+            <>
+              <Buscador valor={f.codRubro} opciones={opcionesRubro} placeholder="Elegí un rubro" ancho={256} onCambio={(v) => setF({ ...f, codRubro: v })} />
+              <Box component="button" type="button" onClick={() => setNuevoRubro('')} sx={{ all: 'unset', fontFamily: 'inherit', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'primary.main', mt: 0.25 }}>+ Crear rubro nuevo</Box>
+            </>
+          ) : (
+            <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
+              <TextField size="small" autoFocus value={nuevoRubro} placeholder="Ej.: Cargas sociales" slotProps={{ htmlInput: { maxLength: 60 } }}
+                onChange={(e) => setNuevoRubro(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void crearRubro(); if (e.key === 'Escape') setNuevoRubro(null); }} sx={{ width: 200 }} />
+              <Button size="small" variant="contained" disabled={guardando || !nuevoRubro.trim()} onClick={() => void crearRubro()}>Crear</Button>
+              <Button size="small" onClick={() => setNuevoRubro(null)}>✕</Button>
+            </Box>
+          )}
           {original(orig ? `${orig.codRubro ?? ''} · ${orig.rubro ?? ''}` : null)}
         </Box>
         <Box sx={{ display: 'flex', gap: 1 }}>
