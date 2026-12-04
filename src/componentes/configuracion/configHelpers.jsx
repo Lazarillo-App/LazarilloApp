@@ -11,6 +11,7 @@ import SaveIcon        from '@mui/icons-material/Save';
 import PercentIcon     from '@mui/icons-material/Percent';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import { sxTarjeta, sxTarjetaCabecera, sxTarjetaTitulo, colorIcono } from '@/componentes/ui/estiloPantalla';
 
 export function authHeaders(bizId) {
   const token = localStorage.getItem('token') || '';
@@ -26,22 +27,13 @@ export function TabPanel({ value, index, children }) {
   return <Box sx={{ pt: 3 }}>{children}</Box>;
 }
 
+// Estilo de las pantallas nuevas (usuaria 04/12/2026): ver componentes/ui/estiloPantalla.js.
 export function SectionCard({ icon, title, children, accent }) {
-  const themeColor = 'var(--color-primary, #3b82f6)';
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        borderRadius: 2, overflow: 'hidden', height: '100%',
-        ...(accent && { borderColor: `${themeColor}40` }),
-      }}
-    >
-      <Stack direction="row" alignItems="center" spacing={1} sx={{
-        px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider',
-        ...(accent && { bgcolor: `${themeColor}06` }),
-      }}>
-        {icon && React.cloneElement(icon, { sx: { color: themeColor, fontSize: 18 } })}
-        <Typography variant="subtitle2" fontWeight={700}>{title}</Typography>
+    <Paper variant="outlined" sx={{ ...sxTarjeta, height: '100%' }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2.5, py: 1.5, ...sxTarjetaCabecera }}>
+        {icon && React.cloneElement(icon, { sx: { color: colorIcono, fontSize: 18 } })}
+        <Typography sx={sxTarjetaTitulo}>{title}</Typography>
       </Stack>
       <Box sx={{ p: 2.5 }}>{children}</Box>
     </Paper>
