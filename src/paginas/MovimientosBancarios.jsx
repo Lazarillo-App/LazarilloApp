@@ -10,6 +10,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useBusiness } from '@/context/BusinessContext';
+import useCelular from '@/componentes/base/useCelular';
 import { useBranch } from '@/hooks/useBranch';
 import { ConciliacionAPI, MercadoPagoAPI, sucursalNum } from '@/servicios/apiConciliacion';
 import MenuColumna from '@/componentes/base/MenuColumna';
@@ -145,6 +146,7 @@ export default function MovimientosBancarios() {
   const suc = activeBranchId == null ? (reales.length ? null : 0) : sucursalNum(activeBranchId);
   const sucNombre = suc === null ? '' : (branches.find((b) => sucursalNum(b.id) === suc)?.name || '');
 
+  const cel = useCelular(); // en el celular: comisiones y movimientos en renglones/tarjetas (#68)
   const [datos, setDatos] = useState(null);   // { filas, origen }
   const [mp, setMp] = useState(null);
   const [error, setError] = useState('');
@@ -339,7 +341,7 @@ export default function MovimientosBancarios() {
     };
   }, [delPeriodo, personales]);
 
-  const pagina = { maxWidth: 1180, margin: '0 auto', padding: '18px 22px 40px', fontFamily: "'Archivo', system-ui, sans-serif", color: T.txt };
+  const pagina = { maxWidth: 1180, margin: '0 auto', padding: cel ? '14px 12px 32px' : '18px 22px 40px', fontFamily: "'Archivo', system-ui, sans-serif", color: T.txt };
   const chip = (on) => ({
     fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 500, height: 34, padding: '0 12px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
     border: `1px solid ${on ? T.celeste : 'rgba(21,33,62,.16)'}`, background: on ? '#5BC2EA1F' : '#fff', color: on ? '#12627F' : T.txt,
@@ -522,6 +524,29 @@ export default function MovimientosBancarios() {
           <div style={{ fontSize: 12, color: T.txt3, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 6 }}>
             Comisiones por medio de cobro
           </div>
+          {cel ? (
+            // celular: un renglón por medio (la tabla tenía 7 columnas)
+            tot.porMedio.slice().sort((a, b) => b[1].comision - a[1].comision).map(([m, v]) => {
+              const pm = v.bruto ? (v.comision / v.bruto) * 100 : 0;
+              const peso = tot.comision ? (v.comision / tot.comision) * 100 : 0;
+              return (
+                <div key={m} style={{ padding: '8px 0', borderTop: `1px solid ${T.line2}` }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                    <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m}</span>
+                    <b style={{ fontFamily: "'Sora', sans-serif", color: T.rojo, fontSize: 14 }}>{pesos(-v.comision)}</b>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: T.txt2, marginTop: 3 }}>
+                    <span>{v.n.toLocaleString('es-AR')} cobros · {pesos(v.bruto)} · <b>{pm.toFixed(2).replace('.', ',')}%</b>{v.cuotas ? ` · cuotas ${pesos(v.cuotas)}` : ''}</span>
+                    <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <span style={{ display: 'inline-block', width: 44, height: 5, borderRadius: 3, background: T.line2, overflow: 'hidden' }}>
+                        <span style={{ display: 'block', width: `${Math.min(100, peso)}%`, height: '100%', background: T.rojo }} />
+                      </span>{peso.toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead><tr style={{ color: T.txt3, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '.3px' }}>
               <th style={{ textAlign: 'left', padding: '4px 6px', fontWeight: 700 }}>Medio</th>
@@ -557,6 +582,7 @@ export default function MovimientosBancarios() {
               })}
             </tbody>
           </table>
+          )}
         </div>
       )}
 
@@ -565,15 +591,15 @@ export default function MovimientosBancarios() {
         style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: T.celesteDeep, padding: '0 2px', margin: '0 0 10px' }}>
         {verDetalle ? 'Ocultar detalle por medio y por tipo ▴' : `Ver detalle: ${tot.porMedio.length} medios de cobro y ${tot.porTipo.length} tipos de salida ▾`}
       </button>
-      {verDetalle && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 10, marginBottom: 14 }}>
+      {verDetalle && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 10, marginBottom: 14 }}>
         <div style={{ ...tarjeta, padding: '10px 14px' }}>
           <div style={{ fontSize: 12, color: T.txt3, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 6 }}>Entradas por medio</div>
           {tot.porMedio.length ? tot.porMedio.map(([m, v]) => (
             <button key={m} type="button" onClick={() => { const on = filtros.medio?.valores?.length === 1 && filtros.medio.valores[0] === m; setLado('entrada'); ponerFiltro('medio', on ? null : { valores: [m] }); }}
               style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, padding: '5px 6px', border: 'none', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: T.txt, background: filtros.medio?.valores?.length === 1 && filtros.medio.valores[0] === m ? '#5BC2EA1F' : 'transparent' }}>
               <span style={{ flex: 1, textAlign: 'left' }}>{m} <span style={{ color: T.txt3 }}>· {v.n}</span></span>
-              <span style={{ color: T.txt3, fontSize: 12 }}>comisión {pesos(v.comision)}</span>
-              <b style={{ fontFamily: "'Sora', sans-serif", minWidth: 110, textAlign: 'right' }}>{pesos(v.bruto)}</b>
+              {!cel && <span style={{ color: T.txt3, fontSize: 12 }}>comisión {pesos(v.comision)}</span>}
+              <b style={{ fontFamily: "'Sora', sans-serif", minWidth: cel ? 0 : 110, textAlign: 'right' }}>{pesos(v.bruto)}</b>
             </button>
           )) : <div style={{ fontSize: 13, color: T.txt3 }}>Sin cobros en el período</div>}
         </div>
@@ -600,13 +626,13 @@ export default function MovimientosBancarios() {
             <button type="button" onClick={() => setFiltros({})} style={{ ...chip(false), color: T.rojo }}>✕ Quitar filtros de columnas</button>
           )}
           <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar pagador, email, importe, Nº de operación o cupón del POS"
-            style={{ ...campo, flex: '1 1 0', minWidth: 180 }} />
+            style={{ ...campo, flex: cel ? '1 1 100%' : '1 1 0', minWidth: cel ? 0 : 180, height: cel ? 40 : campo.height }} />
           <button type="button" onClick={exportar} disabled={!visibles.length || exportando} title="Bajar a Excel lo que se ve: período y filtros elegidos"
             style={{ ...chip(false), fontWeight: 700, background: T.celeste, border: 'none', color: '#12111F', opacity: !visibles.length || exportando ? 0.5 : 1 }}>
             {/* La cantidad va en el botón, como en Clientes: así entra la barra con varias cuentas. */}
             {exportando ? 'Armando…' : `Exportar a Excel (${visibles.length.toLocaleString('es-AR')})`}
           </button>
-          <span style={{ position: 'relative' }}>
+          {!cel && <span style={{ position: 'relative' }}>
             <button type="button" onClick={() => setVerCols((v) => !v)} style={chip(verCols)} aria-expanded={verCols}>Columnas ▾</button>
             {verCols && (
               <>
@@ -622,8 +648,41 @@ export default function MovimientosBancarios() {
                 </div>
               </>
             )}
-          </span>
+          </span>}
         </div>
+        {cel ? (
+          // celular: una tarjeta por movimiento (la tabla tiene hasta 16 columnas). Sin filtros por columna:
+          // se filtra con las solapas de arriba, los totales y el buscador.
+          <div>
+            {visibles.slice(0, 500).map((f) => (
+              <div key={f.id} style={{ padding: '10px 12px', borderBottom: `1px solid ${T.line2}` }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', ...PILL[f.lado] }}>{f.tipo}</span>
+                  <span style={{ fontSize: 12, color: T.txt3 }}>{dma(f.fecha)}{f.hora ? ` · ${f.hora}` : ''}</span>
+                  <b style={{ marginLeft: 'auto', fontFamily: "'Sora', sans-serif", fontSize: 15, color: f.lado === 'entrada' ? T.txt : T.rojo, whiteSpace: 'nowrap' }}>{pesos(f.bruto)}</b>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: f.lado === 'salida' ? T.txt : (f.quien ? T.txt : T.txt3) }}>
+                    {f.lado === 'salida' ? (f.detalle || '—') : (f.quien || 'sin nombre')}
+                  </span>
+                  {f.neto != null && f.neto !== f.bruto && <span style={{ fontSize: 12, color: f.neto >= 0 ? T.verde : T.rojo, fontWeight: 700, whiteSpace: 'nowrap' }}>neto {pesos(f.neto)}</span>}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3, fontSize: 12, color: T.txt2, flexWrap: 'wrap' }}>
+                  {[f.medio, f.cuotas ? `${f.cuotas} cuotas` : null, f.comision ? `comisión ${pesos(-f.comision)}` : null, f.op ? `op. ${f.op}` : null].filter(Boolean).join(' · ')}
+                  {verPersonal && f.lado === 'salida' && !f.id.startsWith('mpc:') && (
+                    <button type="button" onClick={() => marcarPersonal(f)}
+                      style={{ marginLeft: 'auto', height: 36, padding: '0 12px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
+                        ...(personales.has(f.id) ? { border: `1px solid ${T.violeta}`, background: T.violeta, color: '#fff' } : { border: '1px solid rgba(21,33,62,.18)', background: '#fff', color: T.txt2 }) }}>
+                      {personales.has(f.id) ? '✓ Personal' : 'Gasto personal'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {visibles.length > 500 && <div style={{ padding: 10, fontSize: 12.5, color: T.txt3, textAlign: 'center' }}>Se muestran los 500 más nuevos: achicá el período o buscá para ver el resto.</div>}
+            {!visibles.length && <div style={{ padding: 16, fontSize: 13, color: T.txt3, textAlign: 'center' }}>Nada coincide con los filtros.</div>}
+          </div>
+        ) : (
         <div style={{ maxHeight: 620, overflow: 'auto' }} onScroll={() => setAbierto(null)}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
@@ -694,6 +753,7 @@ export default function MovimientosBancarios() {
           )}
           {!visibles.length && <div style={{ padding: 16, fontSize: 13, color: T.txt3, textAlign: 'center' }}>Nada coincide con los filtros.</div>}
         </div>
+        )}
       </div>
       {abierto && (
         <MenuColumna col={COLUMNAS.find((c) => c.k === abierto.k)} pos={abierto} filtro={filtros[abierto.k]}
