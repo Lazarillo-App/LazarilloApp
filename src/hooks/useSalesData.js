@@ -26,6 +26,7 @@ export function useSalesData({
   syncVersion = 0,
   branchId = null,       // number = sucursal real, null = todas, 'main' = principal sin branch
   unidades = 'ventas',   // 'ventas' | 'stock' | 'todo' — qué unidades cuenta qty (pendiente #109)
+  servicio = null,       // nombre del servicio del POS (SALON, TAKEAWAY…) o null = todos (Diego 04/12/2026)
 }) {
   const [ventasMap, setVentasMap] = useState(() => new Map());
   const [isLoading, setIsLoading] = useState(false);
@@ -47,7 +48,7 @@ export function useSalesData({
     }
 
     // La cacheKey incluye syncVersion del ref → invalida cache en cada sync
-    const cacheKey = `${businessId}|${from}|${to}|${syncVersionRef.current}|${branchId === "main" ? "main" : (branchId ?? "all")}`;
+    const cacheKey = `${businessId}|${from}|${to}|${syncVersionRef.current}|${branchId === "main" ? "main" : (branchId ?? "all")}|${servicio || ''}`;
 
     if (cacheRef.current.has(cacheKey)) {
       console.log("🔄 [useSalesData] Usando CACHE");
@@ -70,6 +71,7 @@ export function useSalesData({
       const branchParam = branchId && branchId !== 'main' ? `&branch_id=${branchId}`
                         : branchId === 'main'             ? `&branch_id=main`
                         : '';
+      const servicioParam = servicio ? `&servicio=${encodeURIComponent(servicio)}` : '';
       // Siempre /summary: trae UNA fila por artículo con el total del período.
       // Antes, con MaxiRest activo, se pedía /items (una fila por artículo y
       // por DÍA) y el armado de abajo pisaba cada día con el siguiente: cada
@@ -80,8 +82,8 @@ export function useSalesData({
       // además respeta branch_id (que /items ignoraba). Son ~20 veces menos
       // filas para bajar.
       const url = MAXI_ENABLED
-        ? `${BASE}/businesses/${businessId}/sales/summary?from=${from}&to=${to}${branchParam}`
-        : `${BASE}/businesses/${businessId}/sales/summary?from=${from}&to=${to}&source=csv${branchParam}`;
+        ? `${BASE}/businesses/${businessId}/sales/summary?from=${from}&to=${to}${branchParam}${servicioParam}`
+        : `${BASE}/businesses/${businessId}/sales/summary?from=${from}&to=${to}&source=csv${branchParam}${servicioParam}`;
 
       const response = await fetch(url, {
         headers: {
@@ -165,7 +167,7 @@ export function useSalesData({
     } finally {
       if (myId === reqIdRef.current) setIsLoading(false);
     }
-  }, [businessId, from, to, branchId]);
+  }, [businessId, from, to, branchId, servicio]);
   // ✅ syncVersion NO está en las deps — se lee del ref adentro
 
   useEffect(() => {
