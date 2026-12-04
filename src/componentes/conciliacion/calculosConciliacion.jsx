@@ -323,13 +323,62 @@ export function calcBarTotals({ dayCenter, dayView, faltantes, filterV, result }
       const ing = pendV.filter((v) => v.fecha === dayCenter).reduce((a, v) => a + v.imp, 0)
         + faltantes.filter((f) => f.fecha === dayCenter).reduce((a, f) => a + f.monto, 0);
       const ban = pendB.filter((b) => b.fecha === dayCenter).reduce((a, b) => a + b.imp, 0);
-      return { ing, ban, ctxIng: "pendientes del día", ctxBan: "pendientes del día", refIng: perIng, refBan: perBan,
+      // detalle de lo pendiente del día, para «¿De dónde sale la diferencia?» (usuaria 04/12/2026)
+      const detalle = {
+        ing: pendV.filter((v) => v.fecha === dayCenter),
+        fal: faltantes.filter((f) => f.fecha === dayCenter),
+        ban: pendB.filter((b) => b.fecha === dayCenter),
+      };
+      return { ing, ban, detalle, ctxIng: "pendientes del día", ctxBan: "pendientes del día", refIng: perIng, refBan: perBan,
         cntIng: pendV.filter((v) => v.fecha === dayCenter).length, cntBan: pendB.filter((b) => b.fecha === dayCenter).length,
         cntIngRef: pendV.length, cntBanRef: pendB.length };
     }
     return { ing: perIng, ban: perBan, ctxIng: "pendientes del período", ctxBan: "pendientes del período",
       cntIng: pendV.length, cntBan: pendB.length };
   }
+
+// ¿Qué registros explican la diferencia del día? (usuaria 04/12/2026: «que diga dónde está la diferencia
+// de lo que sobra o falta, para verlo en los movimientos de abajo»).
+// Busca, en el lado que tiene DE MÁS, los 1 a 3 registros cuya suma más se acerca a la diferencia: si los
+// sacás, lo que queda de los dos lados cierra. Devuelve hasta 3 opciones, la mejor primero
+// ({ ids, suma, error }); error = cuánto queda sin explicar. Sin opciones si ese lado está vacío.
+export function explicarDiferencia(items, dif) {
+  const objetivo = Math.round(Math.abs(dif) * 100);
+  const v = items.map((x) => Math.round((x.imp || 0) * 100));
+  const n = items.length;
+  if (!n || !objetivo) return [];
+  const ops = [];
+  const meter = (idx) => {
+    const suma = idx.reduce((a, i) => a + v[i], 0);
+    ops.push({ idx, suma, error: Math.abs(objetivo - suma) });
+  };
+  for (let a = 0; a < n; a++) {
+    meter([a]);
+    if (n > 150) continue;
+    for (let b = a + 1; b < n; b++) {
+      meter([a, b]);
+      if (n > 60) continue;
+      for (let c = b + 1; c < n; c++) {
+        // poda: con 3 solo interesa si no se pasa de largo
+        if (v[a] + v[b] + v[c] <= objetivo * 1.05) meter([a, b, c]);
+      }
+    }
+  }
+  ops.sort((x, y) => x.error - y.error || x.idx.length - y.idx.length);
+  const out = []; const vistos = new Set();
+  for (const o of ops) {
+    if (out.length >= 3) break;
+    // si ya hay una exacta, no ofrecer otras que no lo son
+    if (out.length && out[0].error === 0 && o.error > 0) break;
+    // que una opción no sea la misma con un registro de más
+    const k = o.idx.join(",");
+    if (vistos.has(k)) continue; vistos.add(k);
+    // que valga la pena: que explique al menos la mitad de la diferencia
+    if (o.error > objetivo / 2) break;
+    out.push({ ids: o.idx.map((i) => items[i].id), suma: o.suma / 100, error: o.error / 100 });
+  }
+  return out;
+}
 
 // resComp (useMemo de ModuloConciliacion)
 export function calcResComp({ busqComp, ccConc, data, efecById, efecReclas, result }) {
