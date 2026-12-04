@@ -54,6 +54,9 @@ import AprobacionesTab from '../componentes/configuracion/AprobacionesTab';
 import ConexionesTab from '../componentes/configuracion/ConexionesTab';
 import { listarPropuestas } from '@/servicios/apiRecetaProposals';
 import { TabPanel, SectionCard } from '../componentes/configuracion/configHelpers';
+import EncabezadoPagina from '@/componentes/base/EncabezadoPagina';
+import { cargarFuentes } from '@/componentes/ui/temaDiego';
+import { sxPagina, sxPestanas, estiloTituloPagina } from '@/componentes/ui/estiloPantalla';
 import { ArticuloNuevoModal, InsumoNuevoModal } from '../componentes/configuracion/ABMModals';
 import '../css/global.css';
 import '../css/theme-layout.css';
@@ -91,6 +94,7 @@ export default function ConfiguracionMain() {
   }, [businessId, puedeGestionarNegocio]);
   const [searchParams, setSearchParams] = useSearchParams();
   const themeColor = 'var(--color-primary, #3b82f6)';
+  useEffect(() => { cargarFuentes(); }, []);
 
   // ── Tabs ──
   // Al cambiar de negocio la pantalla se desmonta un instante (se recargan los permisos)
@@ -525,12 +529,11 @@ export default function ConfiguracionMain() {
 
   // ── RENDER ──
   return (
-    <Box className="zoom-reset" sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 3 } }}>
+    <Box sx={sxPagina}>
+    <Box className="zoom-reset" sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 1.5, md: 3 } }}>
 
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <TuneIcon sx={{ color: themeColor, fontSize: 26 }} />
-        <Typography variant="h5" fontWeight={800}>Configuración</Typography>
-      </Stack>
+      {/* Estilo de las pantallas nuevas (usuaria 04/12/2026): título Sora, pestañas redondeadas, tarjetas suaves */}
+      <EncabezadoPagina titulo="Configuración" bajada="Artículos, insumos, el negocio, las conexiones y quién hace qué." estiloTitulo={estiloTituloPagina} />
       {recConfig.visible && pasoTab && (
         <SpotlightTour key={pasoTab.k} targetRef={pasoTab.ref || refsTabs[pasoTab.k]} pose={recConfig.paso === 1 ? 'presenta' : 'senala'} placement="bottom"
           text={pasoTab.t} {...recConfig.props(recConfig.paso)} />
@@ -552,12 +555,7 @@ export default function ConfiguracionMain() {
             scrollButtons="auto"
             allowScrollButtonsMobile
             onChange={(_, v) => { setTab(v); setSearchParams({}, { replace: true }); }}
-            sx={{
-              borderBottom: 1, borderColor: 'divider',
-              '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, minHeight: 44 },
-              '& .Mui-selected': { color: themeColor },
-              '& .MuiTabs-indicator': { bgcolor: themeColor },
-            }}
+            sx={sxPestanas}
           >
             <Tab ref={refsTabs.art} icon={<RestaurantMenuIcon fontSize="small" />} iconPosition="start"
               label={
@@ -986,6 +984,7 @@ export default function ConfiguracionMain() {
           } : {})}
         />
       )}
+    </Box>
     </Box>
   );
 }

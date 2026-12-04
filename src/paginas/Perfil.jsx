@@ -3,6 +3,9 @@
 // src/paginas/Perfil.jsx
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import useCelular from '@/componentes/base/useCelular';
+import EncabezadoPagina from '@/componentes/base/EncabezadoPagina';
+import { cargarFuentes } from '@/componentes/ui/temaDiego';
+import { sxPagina, sxTarjeta, sxTarjetaCabecera, sxTarjetaTitulo, colorIcono, estiloTituloPagina } from '@/componentes/ui/estiloPantalla';
 import { PASSWORD_REGLA, passwordValida, mensajePassword } from '@/utils/password';
 import {
   Box, Stack, Typography, Avatar, Chip, Button, Paper,
@@ -59,12 +62,12 @@ const tc = 'var(--color-primary, #3b82f6)';
 /* ─── Sección genérica ─── */
 function Section({ icon, title, badge, children, action }) {
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
+    <Paper variant="outlined" sx={sxTarjeta}>
       <Stack direction="row" alignItems="center" justifyContent="space-between"
-        sx={{ px: 2.5, py: 1.75, borderBottom: '1px solid', borderColor: 'divider' }}>
+        sx={{ px: 2.5, py: 1.75, ...sxTarjetaCabecera }}>
         <Stack direction="row" alignItems="center" spacing={1}>
-          {React.cloneElement(icon, { sx: { color: tc, fontSize: 18 } })}
-          <Typography fontWeight={700} sx={{ fontSize: '0.88rem' }}>{title}</Typography>
+          {React.cloneElement(icon, { sx: { color: colorIcono, fontSize: 18 } })}
+          <Typography sx={sxTarjetaTitulo}>{title}</Typography>
           {badge && (
             <Chip label={badge} size="small"
               sx={{ fontSize: '0.62rem', height: 18, bgcolor: '#f1f5f9', color: '#64748b' }} />
@@ -647,6 +650,7 @@ const [expandedEmail, setExpandedEmail] = useState(null); // fila expandida (det
 
 /* ─── Seguridad placeholder ─── */
 function SecuritySection() {
+  const celDlg = useCelular();
   const [pwdOpen, setPwdOpen] = useState(false);
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -709,7 +713,7 @@ function SecuritySection() {
         ))}
       </Stack>
 
-      <Dialog open={pwdOpen} onClose={closePwdDialog} maxWidth="xs" fullWidth>
+      <Dialog fullScreen={celDlg} open={pwdOpen} onClose={closePwdDialog} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '1rem' }}>Cambiar contraseña</DialogTitle>
         <DialogContent sx={{ pt: '12px !important' }}>
           <Stack spacing={2}>
@@ -764,6 +768,8 @@ function SecuritySection() {
 const COL_ACCIONES = { width: 44, pl: 0.5, pr: 1, position: 'sticky', right: 0 };
 
 function PerfilContenido() {
+  const celDlg = useCelular(); // ventanas a pantalla completa en el celular
+  React.useEffect(() => { cargarFuentes(); }, []);
   const { organization } = useOrganization() || {};
   const { items, refetchBusinesses } = useBusiness() || {};
   const { currentRole, highestRole, currentBusiness, isStaff } = useAccess() || {};
@@ -861,25 +867,21 @@ function PerfilContenido() {
   const roleLabel = ROL_LABEL[rolPerfil] || 'Usuario';
 
   return (
-    <Box className="zoom-reset" sx={{ maxWidth: 960, mx: 'auto', p: { xs: 2, md: 3 } }}>
+    <Box sx={sxPagina}>
+    <Box className="zoom-reset" sx={{ maxWidth: 960, mx: 'auto', p: { xs: 1.5, md: 3 } }}>
 
-      {/* ── Header ── */}
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <PersonIcon sx={{ color: tc, fontSize: 26 }} />
-        <Typography variant="h5" fontWeight={800}>Mi perfil</Typography>
-      </Stack>
+      {/* ── Header (estilo de las pantallas nuevas, 04/12/2026) ── */}
+      <EncabezadoPagina titulo="Mi perfil" bajada="Tu nombre, tu mail y tu contraseña." estiloTitulo={estiloTituloPagina} />
 
       <Stack spacing={2.5}>
 
         {/* ── Card usuario ── */}
-        <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
-          {/* Banda superior */}
-          <Box sx={{ height: 5, bgcolor: tc }} />
+        <Paper variant="outlined" sx={sxTarjeta}>
 
           <Box sx={{ p: 3 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} alignItems={{ sm: 'flex-start' }}>
               {/* Avatar */}
-              <Box sx={{ position: 'relative', flexShrink: 0 }}>
+              <Box sx={{ position: 'relative', flexShrink: 0, alignSelf: 'flex-start' }}>
                 <Avatar sx={{
                   width: 80, height: 80, fontSize: '1.75rem', fontWeight: 700, bgcolor: tc,
                 }}>
@@ -907,7 +909,7 @@ function PerfilContenido() {
                     {meName}
                   </Typography>
                   <Tooltip title="Editar nombre">
-                    <IconButton size="small" onClick={openRename} sx={{ p: 0.5, color: tc }}>
+                    <IconButton size="small" onClick={openRename} sx={{ p: { xs: 1, sm: 0.5 }, color: tc }}>
                       <EditIcon sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
@@ -919,13 +921,14 @@ function PerfilContenido() {
                 </Stack>
 
                 {me?.email && (
-                  <Stack direction="row" alignItems="center" spacing={0.75}>
-                    <EmailIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
+                  <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
+                    <EmailIcon sx={{ fontSize: 14, color: 'text.secondary', flexShrink: 0 }} />
+                    {/* un mail largo se parte en vez de cortarse (y dejar el lápiz afuera) en el celular */}
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                       {me.email}
                     </Typography>
                     <Tooltip title="Cambiar email">
-                      <IconButton size="small" onClick={openEmail} sx={{ p: 0.25, color: tc }}>
+                      <IconButton size="small" onClick={openEmail} sx={{ p: { xs: 1, sm: 0.25 }, color: tc, flexShrink: 0 }}>
                         <EditIcon sx={{ fontSize: 14 }} />
                       </IconButton>
                     </Tooltip>
@@ -1018,7 +1021,7 @@ function PerfilContenido() {
 
       </Stack>
       {/* Diálogo editar nombre */}
-      <Dialog open={renameOpen} onClose={() => setRenameOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog fullScreen={celDlg} open={renameOpen} onClose={() => setRenameOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '1rem' }}>Editar tu nombre</DialogTitle>
         <DialogContent sx={{ pt: '12px !important' }}>
           <TextField
@@ -1039,7 +1042,7 @@ function PerfilContenido() {
       </Dialog>
 
       {/* Diálogo cambiar email */}
-      <Dialog open={emailOpen} onClose={() => !emailGuardando && setEmailOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog fullScreen={celDlg} open={emailOpen} onClose={() => !emailGuardando && setEmailOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '1rem' }}>Cambiar tu email</DialogTitle>
         <DialogContent sx={{ pt: '12px !important' }}>
           <Stack spacing={2}>
@@ -1084,6 +1087,7 @@ function PerfilContenido() {
         </div>
       </Snackbar>
     </Box>
+    </Box>
   );
 }
 
@@ -1109,14 +1113,14 @@ function LineaSoporteLazarillo() {
 }
 
 export function MiEquipo() {
+  React.useEffect(() => { cargarFuentes(); }, []);
   return (
-    <Box className="zoom-reset" sx={{ maxWidth: 960, mx: 'auto', p: { xs: 2, md: 3 } }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <GroupsIcon sx={{ color: tc, fontSize: 26 }} />
-        <Typography variant="h5" fontWeight={800}>Mi equipo</Typography>
-      </Stack>
+    <Box sx={sxPagina}>
+    <Box className="zoom-reset" sx={{ maxWidth: 960, mx: 'auto', p: { xs: 1.5, md: 3 } }}>
+      <EncabezadoPagina titulo="Mi equipo" bajada="Quién entra a tus negocios y con qué rol." estiloTitulo={estiloTituloPagina} />
       <LineaSoporteLazarillo />
       <TeamSection />
+    </Box>
     </Box>
   );
 }
