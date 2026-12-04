@@ -136,11 +136,11 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .cgrid .big.txt{font-size:24px;line-height:1.15;}
 .cgrid .lbl{font-size:15px;}
 .integra{padding:80px 0;background:var(--paper);}
-.igrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;}
+.igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
 .iotro{border-style:dashed;cursor:pointer;text-align:left;font:inherit;}
 .iotro:hover{border-color:var(--sky);}
 .iotro .mk{color:var(--skydeep);}
-@media(max-width:1100px){.igrid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:1100px){.igrid{grid-template-columns:repeat(2,1fr);}.igrid>:last-child:nth-child(odd){grid-column:1 / -1;}}
 .icard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px;display:flex;align-items:center;gap:16px;}
 .icard .mk{width:52px;height:52px;border-radius:14px;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:'Sora',system-ui,sans-serif;font-weight:800;color:var(--ink);font-size:16px;flex:none;}
 .icard .t{font-family:'Sora',system-ui,sans-serif;font-weight:700;color:var(--ink);font-size:17px;line-height:1.2;}
@@ -382,6 +382,7 @@ const funcionalidades = [
 const integraciones = [
   { mk: 'MX', t: 'MaxiRest', d: 'POS · ventas, compras y stock', st: 'on' },
   { mk: 'FU', t: 'Fudo', d: 'POS · ventas', st: 'on' },
+  { mk: 'CG', t: 'Cucina Go', d: 'POS · ventas', st: 'on' },
   { mk: 'MP', t: 'Mercado Pago', d: 'Cobros y acreditaciones', st: 'on' },
   { mk: 'ML', t: 'Mercado Libre', d: 'Compras de insumos', st: 'on' },
   { mk: 'AR', t: 'ARCA', d: 'Comprobantes recibidos', st: 'on' },
