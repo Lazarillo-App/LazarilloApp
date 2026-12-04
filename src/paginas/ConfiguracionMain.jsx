@@ -51,6 +51,7 @@ import ImportarExportarDatos from '../componentes/configuracion/ImportarExportar
 import ConfigHistorialTab from '../componentes/configuracion/ConfigHistorialTab';
 import SectoresTab from '../componentes/configuracion/SectoresTab';
 import AprobacionesTab from '../componentes/configuracion/AprobacionesTab';
+import { EtiquetasConfigCard } from '@/componentes/etiquetas/EtiquetasConfig';
 import ConexionesTab from '../componentes/configuracion/ConexionesTab';
 import { listarPropuestas } from '@/servicios/apiRecetaProposals';
 import { TabPanel, SectionCard } from '../componentes/configuracion/configHelpers';
@@ -744,6 +745,10 @@ export default function ConfiguracionMain() {
                     </Typography>
                   </Stack>
                 </SectionCard>
+              </Grid>
+              {/* Impresión de etiquetas (usuaria 04/12/2026: «en Conexiones no va»): ajuste del negocio, va en General */}
+              <Grid size={{ xs: 12 }}>
+                <EtiquetasConfigCard businessId={businessId} />
               </Grid>
             </Grid>
           </TabPanel>
