@@ -125,14 +125,17 @@ export default function Conciliacion() {
   // Deshacer el día (usuaria 03/12/2026): el módulo ya limpió el trabajo guardado; acá vuelven a su PDV los
   // traslados de esa fecha y se trae todo de nuevo (se vuelve a armar el período).
   const deshacerDia = useCallback(async (dia) => {
-    avisar(`Deshaciendo el ${dia.split('-').reverse().join('/')}…`, 0);
+    const dd = dia.split('-').reverse().join('/');
+    avisar({ tipo: 'espera', titulo: `Deshaciendo el ${dd}…` }, 0);
     try {
       const r = await ConciliacionAPI.deshacerDia(bid, suc, dia);
       setVer((n) => n + 1);
-      avisar(`Listo: el ${dia.split('-').reverse().join('/')} quedó como antes${r?.devueltos ? ` y ${r.devueltos} registro${r.devueltos === 1 ? '' : 's'} mandado${r.devueltos === 1 ? '' : 's'} a otro PDV volvi${r.devueltos === 1 ? 'ó' : 'eron'}` : ''}.`, 7000);
+      const n = r?.devueltos || 0;
+      avisar({ tipo: 'ok', titulo: `Listo, el ${dd} quedó como antes`,
+        texto: n ? `${n === 1 ? 'Volvió' : 'Volvieron'} ${n} registro${n === 1 ? '' : 's'} que se ${n === 1 ? 'había' : 'habían'} mandado a otro PDV o negocio.` : 'Lo que se hizo a mano volvió a pendiente; lo automático se recalculó.' }, 7000);
     } catch {
       setVer((n) => n + 1);
-      avisar('Se deshizo lo del día, pero no se pudieron devolver los registros mandados a otro PDV. Probá de nuevo.', 8000);
+      avisar({ tipo: 'error', titulo: 'Se deshizo lo del día, pero faltó algo', texto: 'No se pudieron traer los registros mandados a otro PDV o negocio. Probá de nuevo.' }, 9000);
     }
   }, [bid, suc, avisar]);
   const trasladar = useCallback(async (items, dest) => {
@@ -228,12 +231,28 @@ export default function Conciliacion() {
 
   return (
     <div style={{ position: 'relative' }}>
-      {aviso && (
+      {aviso && typeof aviso === 'string' && (
         <div style={{
           position: 'fixed', left: 20, bottom: 20, zIndex: 1300, background: '#15213E', color: '#fff',
           borderRadius: 10, padding: '8px 14px', fontSize: 13, boxShadow: '0 6px 20px rgba(0,0,0,.25)',
         }}>{aviso}</div>
       )}
+      {/* aviso lindo (usuaria 04/12/2026): tarjeta con ícono, título y detalle; se cierra sola o con la × */}
+      {aviso && typeof aviso === 'object' && (() => {
+        const est = { ok: { c: '#1f9d6b', bg: '#e9f8f1', ic: '✓' }, error: { c: '#d94f63', bg: '#fdecef', ic: '!' }, espera: { c: '#2492C8', bg: '#e8f5fc', ic: '↺' } }[aviso.tipo] || { c: '#2492C8', bg: '#e8f5fc', ic: 'i' };
+        return (
+          <div role="status" style={{ position: 'fixed', left: 20, bottom: 20, zIndex: 1300, display: 'flex', gap: 12, alignItems: 'flex-start', maxWidth: 380,
+            background: '#fff', borderRadius: 14, padding: '12px 14px', borderLeft: `4px solid ${est.c}`, boxShadow: '0 12px 32px rgba(21,33,62,.22)', fontFamily: "'Archivo',sans-serif", animation: 'lzAvisoEntra .25s ease-out' }}>
+            <style>{'@keyframes lzAvisoEntra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}'}</style>
+            <span style={{ flexShrink: 0, width: 28, height: 28, borderRadius: '50%', background: est.bg, color: est.c, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 15 }}>{est.ic}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13.5, color: '#15213E' }}>{aviso.titulo}</div>
+              {aviso.texto && <div style={{ fontSize: 12.5, color: '#5a6478', marginTop: 2, lineHeight: 1.4 }}>{aviso.texto}</div>}
+            </div>
+            {aviso.tipo !== 'espera' && <button type="button" onClick={() => setAviso('')} aria-label="Cerrar" style={{ border: 'none', background: 'transparent', color: '#9aa3b5', fontSize: 17, cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>}
+          </div>
+        );
+      })()}
       {guiaConc}
       <TraerSolo bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxi}
         guardadas={inicial.fuentes} onTraido={() => setVer((n) => n + 1)} avisar={avisar} />

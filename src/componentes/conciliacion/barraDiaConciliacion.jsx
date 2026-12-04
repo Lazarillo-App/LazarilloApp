@@ -23,6 +23,8 @@ export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, re
   const f0 = enPend ? dayCenter : diaFiltro;
   const foco = f0 && (!desde || f0 >= desde) && (!hasta || f0 <= hasta) ? f0 : null; // fuera del período no hay foco
   const [fechasAb, setFechasAb] = React.useState(false);
+  const [confDes, setConfDes] = React.useState(false); // confirmación de «Deshacer el día» (recuadro propio, no la ventana del navegador)
+  React.useEffect(() => { setConfDes(false); }, [foco]);
   const [fD, setFD] = React.useState(desde || "");
   const [fH, setFH] = React.useState(hasta || "");
   React.useEffect(() => { setFD(desde || ""); setFH(hasta || ""); }, [desde, hasta]);
@@ -108,9 +110,23 @@ export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, re
             {/* Deshacer el día (usuaria 03/12/2026): todo lo que se hizo a mano con los registros de este día vuelve a
                 como estaba (lo automático se recalcula). Por ahora, hasta ver si hace falta. */}
             {onDeshacerDia && foco && (
-              <button type="button" onClick={() => onDeshacerDia(foco)}
-                title="Deshace lo que se hizo a mano con los registros de este día: conciliaciones, cambios de forma de pago, saldadas a mano, efectivo reclasificado, propinas, faltantes y lo mandado a otro PDV. Las notas quedan."
-                style={{ ...chip, borderColor: "#e8a3a3", color: C.red, background: "#fff" }}>↺ Deshacer el día</button>
+              <span style={{ position: "relative", display: "inline-block" }}>
+                <button type="button" onClick={() => setConfDes((x) => !x)}
+                  title="Deshace lo que se hizo a mano con los registros de este día: conciliaciones, cambios de forma de pago, saldadas a mano, efectivo reclasificado, propinas, faltantes y lo mandado a otro PDV o negocio. Las notas quedan."
+                  style={{ ...chip, borderColor: "#e8a3a3", color: C.red, background: confDes ? "#d94f6310" : "#fff" }}>↺ Deshacer el día</button>
+                {confDes && (
+                  <div data-keep-sel style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", width: 330, background: "#fff", border: "1px solid " + C.line2, borderRadius: 12, boxShadow: "0 12px 30px rgba(21,33,62,.2)", padding: "12px 14px", zIndex: 80, textAlign: "left" }}>
+                    <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 13.5, color: C.tinta, marginBottom: 4 }}>¿Deshacer el {dm(foco)}?</div>
+                    <div style={{ fontSize: 12, color: C.txt2, lineHeight: 1.45 }}>
+                      Lo que hiciste a mano con los registros de ese día vuelve a pendiente: conciliaciones, formas de pago, saldadas a mano, efectivo, propinas y faltantes. <b>Lo que mandaste a otro PDV o negocio vuelve acá.</b> Lo automático se recalcula y las notas quedan.
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+                      <button type="button" onClick={() => setConfDes(false)} style={{ ...chip, borderColor: C.line2, color: C.txt2, background: "#fff" }}>Cancelar</button>
+                      <button type="button" onClick={() => { setConfDes(false); onDeshacerDia(foco); }} style={{ ...chip, borderColor: C.red, color: "#fff", background: C.red }}>↺ Sí, deshacer</button>
+                    </div>
+                  </div>
+                )}
+              </span>
             )}
           </div>
         </div>

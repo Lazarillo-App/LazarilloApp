@@ -1118,8 +1118,7 @@ export default function ModuloConciliacion({
   const [deshaciendo, setDeshaciendo] = React.useState(false);
   async function deshacerDia(dia) {
     if (!result || !persist || !persist.guardarEstado || deshaciendo) return;
-    const dd = dia.split("-").reverse().join("/");
-    if (!window.confirm(`¿Deshacer todo lo que se hizo a mano con los registros del ${dd}?\n\nVuelven a pendiente las conciliaciones a mano de ese día (y sus pares de otros días), los cambios de forma de pago, las saldadas a mano, el efectivo reclasificado, las propinas y faltantes, y lo que se mandó a otro PDV vuelve a su local. Lo automático se vuelve a calcular. Las notas quedan.`)) return;
+    // la confirmación la pide la barra del día (recuadro propio, usuaria 04/12/2026)
     setDeshaciendo(true);
     try {
       const delDia = (x) => x && String(x.fecha || "").slice(0, 10) === dia;
