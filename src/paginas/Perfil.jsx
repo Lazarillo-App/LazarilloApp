@@ -2,6 +2,7 @@
 /* eslint-disable no-empty */
 // src/paginas/Perfil.jsx
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import useCelular from '@/componentes/base/useCelular';
 import { PASSWORD_REGLA, passwordValida, mensajePassword } from '@/utils/password';
 import {
   Box, Stack, Typography, Avatar, Chip, Button, Paper,
@@ -140,6 +141,7 @@ const [expandedEmail, setExpandedEmail] = useState(null); // fila expandida (det
   const [snack, setSnack] = useState(null);
 
   const puedeGestionar = canDo('manage_team') && !!bizId;
+  const cel = useCelular(); // en el celular, una tarjeta por persona (la tabla tenía 640 px de mínimo)
 
   const fetchMembers = useCallback(async () => {
     setLoading(true); setError(null);
@@ -377,6 +379,58 @@ const [expandedEmail, setExpandedEmail] = useState(null); // fila expandida (det
                 Invitar miembro
               </Button>
             )}
+          </Stack>
+        ) : cel ? (
+          <Stack spacing={1}>
+            {members.map((m) => {
+              const estaInvitado = m.account_status === 'invited';
+              const vencida = estaInvitado && !!m.invitation_expires_at && new Date(m.invitation_expires_at) < new Date();
+              const expandido = expandedEmail === m.email;
+              const varios = m.negocios.length > 1;
+              return (
+                <Box key={m.email} sx={{ border: '1px solid #e5e9f0', borderRadius: 2, p: 1.25, bgcolor: '#fff' }}>
+                  <Stack direction="row" alignItems="center" spacing={1.25}>
+                    <Avatar sx={{ width: 34, height: 34, fontSize: '0.85rem', bgcolor: tc, flexShrink: 0 }}>
+                      {(m.alias || m.name || m.email || 'U')[0].toUpperCase()}
+                    </Avatar>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography fontWeight={700} noWrap sx={{ fontSize: '0.95rem' }}>{m.alias || m.name || String(m.email || '').split('@')[0] || '—'}</Typography>
+                      <Typography noWrap title={m.email} sx={{ fontSize: '0.78rem', color: 'text.secondary' }}>{m.email}</Typography>
+                    </Box>
+                    {puedeGestionar && (
+                      <IconButton aria-label={`Opciones de ${m.alias || m.email}`} onClick={(e) => { setMenuRow(m); setMenuAnchor(e.currentTarget); }} sx={{ width: 40, height: 40 }}>
+                        <MoreVertIcon />
+                      </IconButton>
+                    )}
+                  </Stack>
+                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 1, flexWrap: 'wrap', rowGap: 0.75 }}>
+                    <Chip size="small" label={m.nAjustes ? `${m.rolNombre} + ${m.nAjustes}` : m.rolNombre}
+                      icon={m.esTitular ? <StarRoundedIcon sx={{ fontSize: '0.95rem !important', color: '#f5b301 !important' }} /> : <AdminPanelSettingsIcon sx={{ fontSize: '0.8rem !important' }} />}
+                      sx={{ fontSize: '0.72rem', bgcolor: `${tc}15`, color: tc, fontWeight: 600 }} />
+                    <Chip size="small" label={vencida ? 'Invitación vencida' : estaInvitado ? 'Pendiente' : 'Activo'}
+                      color={vencida ? 'error' : estaInvitado ? 'warning' : 'success'} variant={estaInvitado ? 'outlined' : 'filled'} sx={{ fontSize: '0.72rem' }} />
+                    {varios ? (
+                      <Chip size="small" variant="outlined" label={`${m.negocios.length} negocios ${expandido ? '▴' : '▾'}`}
+                        onClick={() => setExpandedEmail(expandido ? null : m.email)} sx={{ fontSize: '0.72rem', borderColor: tc, color: tc }} />
+                    ) : (
+                      <Typography sx={{ fontSize: '0.78rem', color: 'text.secondary' }} noWrap>{m.negocios[0]?.scopeName}</Typography>
+                    )}
+                  </Stack>
+                  {varios && expandido && (
+                    <Stack spacing={0.5} sx={{ mt: 1, pl: 0.5 }}>
+                      {m.negocios.map((n) => (
+                        <Stack key={n.assignmentId ?? `${n.scopeType}-${n.scopeId}`} direction="row" alignItems="center" spacing={1}>
+                          <BusinessIcon sx={{ fontSize: 15, color: 'text.secondary' }} />
+                          <Typography sx={{ fontSize: '0.8rem', flex: 1, minWidth: 0 }} noWrap>{n.scopeName}</Typography>
+                          <Chip label={`${n.customRoleNombre || ROL_LABEL[n.role] || n.role}${cantidadAjustes(n.ajustes) ? ` + ${cantidadAjustes(n.ajustes)}` : ''}`} size="small"
+                            sx={{ height: 20, fontSize: '0.66rem', bgcolor: `${tc}12`, color: tc }} />
+                        </Stack>
+                      ))}
+                    </Stack>
+                  )}
+                </Box>
+              );
+            })}
           </Stack>
         ) : (
           <Box sx={{ overflowX: 'auto' }}>

@@ -10,6 +10,7 @@
 // Recibe la persona consolidada: { email, alias, negocios: [{assignmentId, scopeType, scopeId, scopeName, role, account_status}] }
 
 import React, { useState, useMemo, useEffect } from 'react';
+import useCelular from '@/componentes/base/useCelular';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Button, Stack, Typography, Box, Chip, IconButton, MenuItem,
@@ -399,6 +400,7 @@ function PasarTitularidadDialog({ onClose, equipo, yoEmail, businessId, onHecho 
 }
 
 export default function EditarAccesoModal({ open, onClose, persona, equipo = [], esYo = false, onChanged }) {
+  const celDlg = useCelular(); // en el celular, a pantalla completa
   const { items: allBusinesses, activeId } = useBusiness() || {};
   const { canDo, isOwner } = useAccess() || {};
   const puedeInvitarAdmin = canDo?.('invite_admin');
@@ -520,7 +522,7 @@ export default function EditarAccesoModal({ open, onClose, persona, equipo = [],
   if (!persona) return null;
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: '16px', bgcolor: T.bg, fontFamily: FB } }}>
+    <Dialog fullScreen={celDlg} open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: celDlg ? 0 : '16px', bgcolor: T.bg, fontFamily: FB } }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 18px', background: T.band, borderBottom: `1px solid ${T.border}` }}>
         <ManageAccountsOutlinedIcon sx={{ color: T.ink }} />
         <div style={{ flex: 1, minWidth: 0 }}>

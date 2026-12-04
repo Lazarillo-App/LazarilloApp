@@ -1,6 +1,7 @@
 /* eslint-disable no-empty */
 // src/componentes/InvitarMiembroModal.jsx
 import React, { useState, useEffect, useMemo } from 'react';
+import useCelular from '@/componentes/base/useCelular';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Button, TextField, Stack, MenuItem, Alert, Typography, Box,
@@ -80,6 +81,7 @@ function SectorPickerBox({ businessId, businessName, selected, onToggle }) {
 }
 
 export default function InvitarMiembroModal({ open, onClose, scopeType, scopeId, scopeName, onCreated }) {
+  const celDlg = useCelular(); // en el celular, a pantalla completa
   const { isOwner, canDo }       = useAccess();
   const { items: allBusinesses } = useBusiness() || {};
   const { organization }         = useOrganization() || {};
@@ -284,7 +286,7 @@ export default function InvitarMiembroModal({ open, onClose, scopeType, scopeId,
   
   return (
     <>
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog fullScreen={celDlg} open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
         <GroupAddOutlinedIcon sx={{ color: tc }} />
         Invitar miembro
