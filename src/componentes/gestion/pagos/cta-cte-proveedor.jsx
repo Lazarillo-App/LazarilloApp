@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { numeroPago } from "@/gestion/pagosImputar";
 import { FormPagoProveedor } from "./pago-proveedor";
 import { abrirComprobante, facturasQueSuman } from "@/gestion/comprobantePago";
+import { BASE, getSession } from "@/servicios/apiBase";
+import { achicarFoto } from "@/utils/achicarFoto";
 import { useSucursalModales } from "@/gestion/sucursalModales";
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const MESES_LARGO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -74,6 +76,46 @@ function BuscadorProveedor({ valor, onElegir, autoFocus }) {
     </div>);
 }
 // Encabezado de un grupo (mes) en la lista.
+// Archivo de la factura (usuaria 04/12/2026: «poder cargar la imagen o PDF de una factura, aunque ya esté paga»).
+const aBase64 = (file) => new Promise((ok, mal) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => mal(new Error("No se pudo leer el archivo."));
+    r.readAsDataURL(file);
+});
+async function abrirAdjuntoFactura(id) {
+    const w = window.open("", "_blank");
+    const { token, activeBusinessId } = getSession();
+    try {
+        const r = await fetch(`${BASE}/businesses/${activeBusinessId}/gestion/facturas-adjuntos/${id}`, { headers: { Authorization: `Bearer ${token}`, "X-Business-Id": activeBusinessId } });
+        if (!r.ok) throw new Error("No se pudo abrir el archivo.");
+        const url = URL.createObjectURL(await r.blob());
+        if (w) w.location.href = url; else window.open(url, "_blank");
+    } catch (e) { if (w) w.close(); throw e; }
+}
+function ArchivosFactura({ lista = [], onSubir, onQuitar, subiendo }) {
+    const input = useRef(null);
+    const [quitando, setQuitando] = useState(null);
+    return (<div className="mb-2 rounded-xl border border-zinc-200 px-3 py-2 text-[12.5px] dark:border-zinc-700">
+        <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10.5px] font-bold uppercase tracking-wide text-zinc-500">Archivo de la factura</span>
+            <button type="button" disabled={subiendo} onClick={() => input.current?.click()} className="ml-auto rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-800">
+                {subiendo ? "Subiendo…" : "📎 Adjuntar foto o PDF"}
+            </button>
+            <input ref={input} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onSubir(f); }}/>
+        </div>
+        {lista.length === 0 && <div className="mt-1 text-zinc-500">Sin archivo todavía.</div>}
+        {lista.map((a) => (<div key={a.id} className="mt-1 flex items-center gap-2">
+            <button type="button" onClick={() => void abrirAdjuntoFactura(a.id).catch((e) => toast.error(e.message))} className="min-w-0 truncate text-left text-[#0d6fa8] hover:underline" title="Abrir">
+                {a.mime === "application/pdf" ? "📄" : "🖼"} {a.nombre}
+            </button>
+            <span className="shrink-0 text-[11px] text-zinc-400">{Math.max(1, Math.round(a.bytes / 1024))} KB</span>
+            {quitando === a.id
+                ? <span className="ml-auto shrink-0 text-red-600">¿Quitar? <button type="button" onClick={() => { setQuitando(null); void onQuitar(a); }} className="font-semibold underline">Sí</button> · <button type="button" onClick={() => setQuitando(null)} className="underline">No</button></span>
+                : <button type="button" onClick={() => setQuitando(a.id)} className="ml-auto shrink-0 text-zinc-400 hover:text-red-600" title="Quitar este archivo">✕</button>}
+        </div>))}
+    </div>);
+}
 // Fecha de un pago de MaxiRest (usuaria 04/12/2026: «si cargo pagos de hace años, el usuario tiene que poder
 // reorganizar en qué mes van»). La de MaxiRest es la de la orden de pago, que puede ser el día en que se cargó; acá
 // se corrige (queda «a mano»: MaxiRest no la pisa al volver a subir) y la vista Financiera la toma. «↺» vuelve a la de la OP.
@@ -114,6 +156,40 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
     const sinProveedor = !origen?.codPro;
     const { data, isLoading, isError } = useFetchQuery(["cta-cte", origen.codPro, origen.pdvId ?? null, origen.nombre ?? null], urlDe(origen), { enabled: !sinProveedor });
     const [sel, setSel] = useState(resaltado ? claveF(resaltado) : null);
+    // Archivos de las facturas de este proveedor: { 'pdvId|comprobante': [...] }
+    const [adjuntos, setAdjuntos] = useState({});
+    const [subiendoAdj, setSubiendoAdj] = useState(false);
+    const codProAdj = data?.codPro ?? origen.codPro ?? null;
+    const cargarAdjuntos = async (cp) => {
+        if (!cp) { setAdjuntos({}); return; }
+        try {
+            const r = await gestionFetch(`/api/facturas-adjuntos?codPro=${encodeURIComponent(cp)}`);
+            const j = await r.json().catch(() => null);
+            if (r.ok) setAdjuntos(j?.porFactura ?? {});
+        } catch { /* sin archivos */ }
+    };
+    useEffect(() => { void cargarAdjuntos(codProAdj); }, [codProAdj]);
+    async function subirAdjunto(f, file) {
+        if (file.size > 5 * 1024 * 1024 && !file.type.startsWith("image/")) { toast.error("El archivo pasa los 5 MB."); return; }
+        setSubiendoAdj(true);
+        try {
+            const liviano = file.type.startsWith("image/") ? await achicarFoto(file, { lado: 2200, calidad: 0.85 }) : file;
+            if (liviano.size > 5 * 1024 * 1024) throw new Error("El archivo pasa los 5 MB.");
+            const archivo = await aBase64(liviano);
+            const r = await gestionFetch("/api/facturas-adjuntos", { method: "POST", body: JSON.stringify({ pdvId: f.pdvId, comprobante: f.comprobante, codPro: codProAdj, archivo, mime: liviano.type || file.type, nombre: file.name }) });
+            const j = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(j?.error || "No se pudo subir el archivo.");
+            toast.success("Archivo de la factura guardado");
+            await cargarAdjuntos(codProAdj);
+        } catch (e) { toast.error(e?.message || "No se pudo subir el archivo."); }
+        finally { setSubiendoAdj(false); }
+    }
+    async function quitarAdjunto(a) {
+        const r = await gestionFetch(`/api/facturas-adjuntos/${a.id}`, { method: "DELETE" });
+        if (!r.ok) { toast.error("No se pudo quitar el archivo."); return; }
+        toast.success("Archivo quitado");
+        await cargarAdjuntos(codProAdj);
+    }
     const [verFact, setVerFact] = useState(null);
     const [nuevaFact, setNuevaFact] = useState(false); // «+ Cargar factura» con el proveedor puesto (Diego 12/11/2026)
     const [per, setPer] = useState("hist");
@@ -453,6 +529,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
                 ? <span role="button" title="Ver la factura" onClick={(e) => { e.stopPropagation(); setVerFact({ rowId: f.rowId, detalle: fmtComprobante(f.comprobante) }); }} className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-all text-[#0369a1] underline decoration-dotted underline-offset-2 hover:decoration-solid cursor-pointer">{fmtComprobante(f.comprobante)}</span>
                 : <span className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-all">{fmtComprobante(f.comprobante)}</span>}
           {f.solo80 && <span className="text-[10px] text-muted-foreground shrink-0" title="El pago está en el informe 80 pero la factura no está en el 14">solo 80</span>}
+          {adjuntos[claveF(f)]?.length > 0 && <span role="button" title={`Abrir el archivo de la factura${adjuntos[claveF(f)].length > 1 ? ` (${adjuntos[claveF(f)].length})` : ""}`} onClick={(e) => { e.stopPropagation(); void abrirAdjuntoFactura(adjuntos[claveF(f)][0].id).catch((er) => toast.error(er.message)); }} className="shrink-0 cursor-pointer text-[12px]">📎</span>}
           <span className="truncate text-[11.5px] text-zinc-500 max-sm:hidden" title={f.pdv}>{f.pdv}</span>
         </span>
         <span className="hidden max-sm:block max-sm:order-4 basis-full h-0"/>
@@ -596,6 +673,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
               </span>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">
+              {fact && <ArchivosFactura lista={adjuntos[claveF(fact)] ?? []} subiendo={subiendoAdj} onSubir={(file) => subirAdjunto(fact, file)} onQuitar={quitarAdjunto}/>}
               {pagosLista.length === 0 && pagosLzLista.length === 0 && <p className="py-2 text-[13px] text-zinc-500">Sin pagos registrados.</p>}
               {pagosLzLista.map(({ p, f }) => (<div key={`lz-${p.pagoId}-${claveF(f)}`} className={cn("mb-2 rounded-xl border px-3.5 py-2.5", p.conciliado ? "border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900/60" : "border-[#bfe6f6] bg-white dark:border-sky-900 dark:bg-zinc-900")}>
                   <div className="flex items-center justify-between gap-3 text-[13.5px]">
