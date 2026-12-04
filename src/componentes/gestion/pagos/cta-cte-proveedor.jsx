@@ -1,6 +1,6 @@
 /* eslint-disable */
 // Traído de lazarillo_gestion/components/cta-cte/cta-cte-proveedor.tsx (mismas pantallas; datos de Lazarillo vía @/gestion/compat).
-import { gestionFetch } from "@/servicios/apiGestion";
+import { gestionFetch, GestionAPI } from "@/servicios/apiGestion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/gestion/compat";
@@ -74,6 +74,29 @@ function BuscadorProveedor({ valor, onElegir, autoFocus }) {
     </div>);
 }
 // Encabezado de un grupo (mes) en la lista.
+// Fecha de un pago de MaxiRest (usuaria 04/12/2026: «si cargo pagos de hace años, el usuario tiene que poder
+// reorganizar en qué mes van»). La de MaxiRest es la de la orden de pago, que puede ser el día en que se cargó; acá
+// se corrige (queda «a mano»: MaxiRest no la pisa al volver a subir) y la vista Financiera la toma. «↺» vuelve a la de la OP.
+function FechaPagoMx({ p, onCambiar, guardando }) {
+    const [ed, setEd] = useState(false);
+    const [val, setVal] = useState(p.fecha);
+    useEffect(() => { setVal(p.fecha); }, [p.fecha]);
+    if (!p.rowId) return <span className="text-[11px] text-zinc-400" title="Viene del informe 80 de MaxiRest">MaxiRest</span>;
+    if (!ed) {
+        return (<span className="flex items-center gap-2 text-[11.5px] text-zinc-500">
+            {p.manual && <span title={`Fecha corregida a mano. La de la orden de pago es ${dmy(p.original)}`} className="rounded border border-amber-300 bg-amber-50 px-1 text-[10px] font-semibold text-amber-700">corregida · OP {dmy(p.original)}</span>}
+            {p.manual && <button type="button" disabled={guardando} onClick={() => void onCambiar(p, null)} title={`Volver a la fecha de la orden de pago (${dmy(p.original)})`} className="hover:text-zinc-800">↺</button>}
+            <button type="button" disabled={guardando} onClick={() => setEd(true)} title="Cambiar la fecha de este pago (define el mes en la vista Financiera)" className="hover:text-zinc-800">✎ fecha</button>
+        </span>);
+    }
+    const ok = /^\d{4}-\d{2}-\d{2}$/.test(val || "");
+    return (<span className="flex flex-wrap items-center justify-end gap-1.5 text-[11.5px]">
+        <input type="date" value={val || ""} onChange={(e) => setVal(e.target.value)} className="h-7 rounded-md border border-zinc-300 px-1.5 text-[12px] dark:border-zinc-600 dark:bg-zinc-900"/>
+        {p.f?.fecha && p.f.fecha !== val && <button type="button" onClick={() => setVal(p.f.fecha)} title="Poner la fecha de la factura" className="rounded-md border border-zinc-300 px-1.5 py-0.5 hover:bg-zinc-50 dark:border-zinc-600">= factura {dmy(p.f.fecha)}</button>}
+        <button type="button" disabled={!ok || guardando} onClick={async () => { const err = await onCambiar(p, val === p.original ? null : val); if (!err) setEd(false); }} className="rounded-md bg-zinc-900 px-2 py-0.5 font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">Guardar</button>
+        <button type="button" onClick={() => { setVal(p.fecha); setEd(false); }} className="text-zinc-500 hover:text-zinc-800">✕</button>
+    </span>);
+}
 function FilaMes({ ym, n, total, unidad }) {
     return (<div className="sticky top-0 z-[1] flex items-center gap-2.5 px-3 py-1.5 mt-1 rounded-md bg-zinc-100 dark:bg-zinc-800 text-[12px] font-semibold">
       <span>{nombreMes(ym)}</span>
@@ -213,6 +236,36 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
         finally {
             setGuardando(false);
         }
+    }
+    // Fecha de pagos de MaxiRest: uno (✎) o todos los que se ven con la fecha de su factura.
+    async function cambiarFechaPago(p, fecha) {
+        setGuardando(true);
+        try {
+            await GestionAPI.editarPago(p.rowId, { negocio: p.negocio, fechaPagoManual: fecha });
+            toast.success(fecha ? `Pago del ${dmy(fecha)}` : `Vuelve a la fecha de la orden de pago (${dmy(p.original)})`);
+            for (const k of ["cta-cte", "impagas", "detalle", "pivot", "actividad"]) void queryClient.invalidateQueries({ queryKey: [k] });
+            return null;
+        } catch (e) {
+            const msg = e?.message || "No se pudo cambiar la fecha.";
+            toast.error(msg);
+            return msg;
+        } finally { setGuardando(false); }
+    }
+    const [confFechas, setConfFechas] = useState(false); // confirmación de «Pagos con la fecha de su factura»
+    async function pagosConFechaDeFactura(lista) {
+        setConfFechas(false);
+        const cambiar = lista.filter((x) => x.rowId && x.f?.fecha && x.fecha !== x.f.fecha);
+        if (!cambiar.length) return;
+        setGuardando(true);
+        let fallas = 0;
+        for (const x of cambiar) {
+            try { await GestionAPI.editarPago(x.rowId, { negocio: x.negocio, fechaPagoManual: x.f.fecha === x.original ? null : x.f.fecha }); }
+            catch { fallas++; }
+        }
+        setGuardando(false);
+        for (const k of ["cta-cte", "impagas", "detalle", "pivot", "actividad"]) void queryClient.invalidateQueries({ queryKey: [k] });
+        if (fallas) toast.error(`${cambiar.length - fallas} cambiados · ${fallas} no se pudieron cambiar`);
+        else toast.success(`${cambiar.length} pago${cambiar.length === 1 ? "" : "s"} con la fecha de su factura`);
     }
     async function confirmarPago(b) {
         if (!form || data?.modo !== "facturas")
@@ -565,10 +618,23 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
                   <div className="mt-0.5 text-[12.5px] text-[#0d6fa8]">Pagado por: <b>{p.pdvPaga}</b></div>
                   {p.conciliado && <div className="mt-1 text-[11.5px] text-zinc-500">También está en MaxiRest (mismo importe y fecha): se cuenta una sola vez.</div>}
                 </div>))}
+              {(() => {
+                  const n = pagosLista.filter((x) => x.rowId && x.f?.fecha && x.fecha !== x.f.fecha).length;
+                  return n > 0 && (<div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-[12px] text-zinc-600 dark:border-zinc-600 dark:text-zinc-300">
+                      {!confFechas ? (<>
+                      <span>{n} pago{n === 1 ? "" : "s"} de MaxiRest con otra fecha que su factura.</span>
+                      <button type="button" disabled={guardando} onClick={() => setConfFechas(true)} title="Si se pagaron en la fecha de cada factura (por ejemplo, pagos viejos cargados tarde): la vista Financiera los pone en su mes" className="ml-auto rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-800">Pagos con la fecha de su factura</button>
+                      </>) : (<>
+                      <span className="flex-1 min-w-[200px]">¿Poner a {n === 1 ? "ese pago" : `los ${n} pagos`} la fecha de su factura? La vista Financiera {n === 1 ? "lo" : "los"} va a mostrar en el mes de cada factura. Se vuelve atrás con ↺ en cada pago.</span>
+                      <button type="button" onClick={() => setConfFechas(false)} className="rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 dark:border-zinc-600">Cancelar</button>
+                      <button type="button" disabled={guardando} onClick={() => void pagosConFechaDeFactura(pagosLista)} className="rounded-lg bg-zinc-900 px-2.5 py-1 font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">Sí, cambiar</button>
+                      </>)}
+                  </div>);
+              })()}
               {pagosLista.map((p, i) => (<div key={`${claveF(p.f)}-${i}`} className="mb-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[#fafaf8] dark:bg-zinc-900/60 px-3.5 py-2.5">
                   <div className="flex items-center justify-between text-[13.5px]">
                     <b className="tabular-nums">{dmy(p.fecha)} · {fmtPesos(p.importe)}</b>
-                    <span className="text-[11px] text-zinc-400" title="Viene del informe 80 de MaxiRest: se corrige allá">solo lectura</span>
+                    <FechaPagoMx p={p} onCambiar={cambiarFechaPago} guardando={guardando}/>
                   </div>
                   {!fact && <div className="mt-0.5 text-[12px] text-zinc-500">a {fmtComprobante(p.f.comprobante)} · {dmy(p.f.fecha)}</div>}
                   <div className="mt-0.5 text-[12.5px] text-zinc-600 dark:text-zinc-300">
