@@ -90,33 +90,41 @@ const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400
   .gc td,.gc th{padding:8px 6px}.gc table{font-size:13.5px}
 }
 @media print{
-  @page{size:A4;margin:12mm 12mm 14mm}
+  /* PDF en 2 carillas (Diego 04/12/2026): sin capturas, todo más compacto. La web queda completa. */
+  @page{size:A4;margin:9mm 10mm}
   html,body,#root{zoom:1!important;background:#fff!important}
-  .gc{font-size:12.5px;min-height:0}
-  .gc .no-pdf{display:none!important}
+  .gc{font-size:10.5px;line-height:1.4;min-height:0}
+  .gc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .gc .no-pdf,.gc nav,.gc figure,.gc .hero img.dog{display:none!important}
   .gc .solo-pdf{display:block}
-  .gc nav{display:none}
-  .gc .hero{padding:26px 0 28px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gc .hero h1{font-size:30px}.gc .hero p.lead{font-size:14.5px}.gc .hero img.dog{width:120px}
-  .gc .hero .wrap{grid-template-columns:1fr 130px}
-  .gc section{padding:22px 0}.gc h2{font-size:21px}.gc p.sub{font-size:13.5px;margin-bottom:14px}
-  .gc .wrap{max-width:none;padding:0 2mm}
-  .gc .card,.gc .kpi,.gc figure,.gc .factura,.gc .nota,.gc ol.pasos li,.gc table{box-shadow:none;break-inside:avoid}
-  .gc section.gris,.gc .cierre,.gc .factura,.gc .ico,.gc .n,.gc ol.pasos li::before,.gc .nota{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gc .salto{break-before:page}
-  .gc .dos{grid-template-columns:minmax(0,1fr);gap:12px}
-  .gc .flujo{grid-template-columns:minmax(0,1fr)}
-  .gc .flecha{transform:rotate(90deg);padding:2px 0;font-size:20px}
-  .gc .factura{padding:12px 16px}.gc .factura .r{padding:3px 0}
-  .gc .card{padding:12px 14px}.gc .card h3{font-size:14px;margin:6px 0 4px}.gc .card p{font-size:12px}
-  .gc .ico{width:32px;height:32px;font-size:17px}
-  .gc table{font-size:12.5px}.gc td{padding:5px 8px}.gc th{padding:5px 8px;font-size:10.5px}
-  .gc .grande{margin-top:0;gap:10px}.gc .kpi{padding:10px 12px}.gc .kpi .v{font-size:20px}
-  .gc .nota{padding:9px 12px;font-size:12px;margin-top:10px}
-  .gc ol.pasos{gap:8px}.gc ol.pasos li{padding:9px 12px;font-size:12.5px}
-  .gc figure{margin-top:12px}
-  .gc figure img{max-height:72mm;object-fit:contain;object-position:left top}
-  .gc .cierre{padding:24px 0}.gc footer{padding:8px 0 0}
+  .gc figure.en-pdf{display:block!important;margin-top:8px;border-radius:10px}
+  .gc figure.en-pdf img{max-height:92mm;width:auto;max-width:100%;margin:0 auto}
+  .gc figure.en-pdf figcaption{font-size:9px;padding:4px 10px}
+  .gc .wrap{max-width:none;padding:0 1mm}
+  .gc .hero{padding:12px 0 13px;border-radius:10px}
+  .gc .hero .wrap{grid-template-columns:1fr;padding:0 12px}
+  .gc .hero h1{font-size:22px;margin:4px 0 6px}.gc .hero p.lead{font-size:11px;max-width:none}
+  .gc .kick{font-size:8.5px;letter-spacing:1.6px}
+  .gc section{padding:9px 0}.gc section.gris{background:#fff}
+  .gc h2{font-size:15px;margin:2px 0 4px}.gc p.sub{font-size:10.5px;margin-bottom:6px;max-width:none}
+  .gc .salto{break-before:auto}.gc .p2{break-before:page}
+  .gc .card,.gc .kpi,.gc .factura,.gc .nota,.gc ol.pasos li,.gc table{box-shadow:none;break-inside:avoid}
+  .gc .flujo{grid-template-columns:150px 22px minmax(0,1fr)}
+  .gc .flecha{font-size:15px}
+  .gc .factura{padding:8px 10px;border-radius:10px}.gc .factura .t{font-size:11px;margin-bottom:4px}.gc .factura .r{padding:2px 0;font-size:9.5px}
+  .gc .tres{gap:7px}.gc .card{padding:7px 9px;border-radius:10px}.gc .card h3{font-size:11px;margin:3px 0 2px}.gc .card p{font-size:9.5px}
+  .gc .tres .n{font-size:8.5px;padding:1px 7px}
+  .gc .ico{width:22px;height:22px;font-size:12px;border-radius:7px}
+  .gc .dos{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px}
+  .gc table{font-size:9.8px}.gc td{padding:2.5px 6px;font-size:9.8px!important;line-height:1.3!important}.gc th{padding:3px 6px;font-size:8px!important}
+  .gc .dos,.gc .tres,.gc .flujo,.gc ol.pasos{break-inside:avoid}.gc h2,.gc .kick,.gc p.sub{break-after:avoid}
+  .gc .grande{margin-top:0;gap:7px}.gc .kpi{padding:6px 9px;border-radius:10px;flex-basis:120px}.gc .kpi .l{font-size:8px}.gc .kpi .v{font-size:15px}.gc .kpi .d{font-size:9px}
+  .gc .nota{padding:6px 9px;font-size:9.5px;margin-top:6px;border-radius:9px}
+  .gc ol.pasos{grid-template-columns:1fr 1fr;gap:6px;max-width:none}
+  .gc ol.pasos li{padding:6px 9px;font-size:9.8px;grid-template-columns:22px 1fr;gap:7px;border-radius:9px}
+  .gc ol.pasos li::before{width:20px;height:20px;font-size:10px}
+  .gc .cierre{padding:10px 0;border-radius:10px;margin-top:8px}.gc .cierre h2{font-size:14px}.gc .cierre p{font-size:10px;margin:0 auto 4px;max-width:none}
+  .gc footer{padding:5px 0 0;font-size:8.5px}
 }`;
 
 const pesos = (n) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
@@ -180,7 +188,7 @@ export default function GuiaCompras() {
           <div className="flecha">➜</div>
           <div className="tres">
             <div className="card"><span className="n">1</span><h3>El costo de tus platos</h3><p>El precio nuevo de cada insumo pasa solo a todas las recetas que lo usan: ves el costo, el costo % y a cuánto te conviene vender.</p></div>
-            <div className="card"><span className="n">2</span><h3>Tu estado de resultados</h3><p>El gasto cae en su rubro y en su mes. Con tus ventas al lado, ves tu food cost real y tu ganancia del mes.</p></div>
+            <div className="card"><span className="n">2</span><h3>Tu estado de resultados</h3><p>El gasto cae en su rubro y en su mes. Con tus ventas al lado, ves tu food cost y tu ganancia del mes.</p></div>
             <div className="card"><span className="n">3</span><h3>Tus proveedores y tu inflación</h3><p>Queda la cuenta corriente con cada proveedor (qué pagaste y qué debés) y tu canasta: cuánto te aumentan de verdad.</p></div>
           </div>
         </div>
@@ -242,9 +250,9 @@ export default function GuiaCompras() {
           <div>
             <div className="grande" style={{ marginTop: 0 }}>
               <div className="kpi"><div className="l">Food cost teórico</div><div className="v">27,0 %</div><div className="d">lo que dicen tus recetas</div></div>
-              <div className="kpi"><div className="l">Food cost real</div><div className="v rojo">30,0 %</div><div className="d">compras de mercadería ÷ ventas</div></div>
+              <div className="kpi"><div className="l">Food cost por compras</div><div className="v rojo">30,0 %</div><div className="d">compras de mercadería ÷ ventas</div></div>
             </div>
-            <div className="nota">Esos <b>3 puntos</b> de diferencia son <b>{M(VENTAS * 0.03)} por mes</b> que se van en merma, porciones más grandes o mercadería que no aparece. Sin tus compras cargadas, esa diferencia no se ve.</div>
+            <div className="nota">Esos <b>3 puntos</b> son <b>{M(VENTAS * 0.03)} por mes</b>: si la diferencia se sostiene mes a mes, hay merma, porciones más grandes o mercadería que no aparece. Cuando sumes el <b>inventario</b>, Lazarillo calcula el food cost <b>real</b> con lo que de verdad consumiste: stock inicial + compras − stock final.</div>
             <div className="nota">Cada gasto cuenta en el mes de su factura (vista <b>Económica</b>, para ver la rentabilidad) o en el mes en que lo pagaste (vista <b>Financiera</b>, para ver la caja).</div>
           </div>
         </div>
@@ -255,7 +263,7 @@ export default function GuiaCompras() {
       </div></section>
 
       {/* 4 · Proveedores y canasta */}
-      <section className="gris salto"><div className="wrap">
+      <section className="gris salto p2"><div className="wrap">
         <div className="kick">3 · Con tus proveedores</div>
         <h2>Qué debés, qué pagaste y cuánto te aumentan</h2>
         <div className="tres">
@@ -275,7 +283,7 @@ export default function GuiaCompras() {
           <div className="card"><div className="ico">💡</div><h3>Gasto vario</h3><p>Alquiler, servicios, arreglos: lo que no tiene renglones de mercadería. Va directo a su rubro del mes.</p></div>
           <div className="card"><div className="ico">👥</div><h3>Empleados</h3><p>Sueldos y adelantos de cada persona: arman tu gasto en personal.</p></div>
         </div>
-        <figure>
+        <figure className="en-pdf">
           <img src={img(20)} alt="Renglones de una factura en Lazarillo" />
           <figcaption>Los renglones de la factura: cada uno con su insumo, cantidad y precio.</figcaption>
         </figure>
@@ -289,7 +297,7 @@ export default function GuiaCompras() {
           <li><span>Cargá las facturas del mes de tus <b>3 proveedores principales</b> de mercadería: con eso ya se mueve la mayor parte de tus costos.</span></li>
           <li><span>En cada renglón elegí su <b>insumo</b>: así el precio nuevo llega a tus recetas. Lazarillo recuerda el IVA y el descuento de cada insumo para la próxima carga.</span></li>
           <li><span>Sumá alquiler, servicios y sueldos del mes como gastos varios y de empleados.</span></li>
-          <li><span>Abrí el <b>Panel de gestión</b> y la tabla de <b>Artículos</b>: vas a ver tu food cost real, tu ganancia del mes y qué platos se pasaron del objetivo.</span></li>
+          <li><span>Abrí el <b>Panel de gestión</b> y la tabla de <b>Artículos</b>: vas a ver tu food cost, tu ganancia del mes y qué platos se pasaron del objetivo.</span></li>
         </ol>
       </div></section>
 
