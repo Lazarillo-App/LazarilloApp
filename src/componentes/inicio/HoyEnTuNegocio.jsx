@@ -1,5 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { Dialog, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { http, BusinessesAPI } from '@/servicios/apiBusinesses';
@@ -28,9 +29,10 @@ const AREA = {
   compras: { label: 'Compras', fg: '#1B6F99', bg: '#DCEFF8', icono: '🧾' },
   ventas: { label: 'Ventas', fg: '#1a7f5a', bg: '#dff5ec', icono: '📈' },
   equipo: { label: 'Equipo', fg: '#9a4d0b', bg: '#F4EAD2', icono: '🎂' },
+  recetas: { label: 'Recetas', fg: '#7c3aed', bg: '#efe7fd', icono: '🍔' },
 };
 const SORA = "'Sora',sans-serif";
-const NB = ' ';
+const NB = ' ';
 const DIAS_HISTORIAL = 63;
 
 const pesos = (n, dec = 0) => `$${NB}${Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
@@ -58,7 +60,7 @@ export function useHoyEnTuNegocio(businessId) {
 function noticias(data) {
   if (!data) return [];
   const out = [];
-  const grupos = { revisar: [], ventas: [], precio: [], equipo: [] };
+  const grupos = { revisar: [], recetas: [], ventas: [], precio: [], equipo: [] };
   for (const c of data.cargas || []) {
     grupos.revisar.push({
       key: `carga-${c.insumoId}`, area: 'compras', etiqueta: 'Para revisar', tour: 'hoy-revisar', revisar: true,
@@ -86,6 +88,19 @@ function noticias(data) {
       cuerpo: <>{nada ? `La semana anterior fueron ${cant(v.antes)}.` : `${cant(v.ahora)} unidades del ${fecha(v.desde)} al ${fecha(v.hasta)}, contra ${cant(v.antes)} la semana anterior.`}</>,
     });
   }
+  // Receta para revisar (Diego 04/12/2026): cuesta mucho menos que las demás de su subrubro.
+  for (const r of data.recetas || []) {
+    const pc = (v) => `${Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 })}${NB}%`;
+    grupos.recetas.push({
+      key: `receta-${r.articleId}`, area: 'recetas', etiqueta: 'Para revisar', tour: 'hoy-recetas', revisar: true,
+      titulo: `¿A ${lindo(r.nombre)} le falta algo?`,
+      linea: <span>Cuesta el <b>{pc(r.pct)}</b> del precio; {r.otras === 1 ? 'la otra' : `las otras ${r.otras}`} de {lindo(r.subrubro)}, el {pc(r.pctSubrubro)}.</span>,
+      cuerpo: r.falta
+        ? <>{r.faltaEn} de {r.otras + 1} llevan {lindo(r.falta)} y esta no. Si va, cargalo; si no, todo bien.</>
+        : <>Puede faltarle un ingrediente o tener una cantidad baja. Si está bien, ignorala.</>,
+      accion: 'Abrir la receta', articulo: { id: r.articleId, nombre: r.nombre },
+    });
+  }
   for (const e of data.cumples || []) {
     grupos.equipo.push({
       key: `cumple-${e.empleadoId}`, area: 'equipo', etiqueta: 'Celebramos', tour: 'hoy-equipo',
@@ -94,7 +109,7 @@ function noticias(data) {
     });
   }
   // Intercaladas por tipo (como en la idea de Martín): la primera fila muestra un poco de cada área.
-  const orden = [grupos.revisar, grupos.ventas, grupos.precio, grupos.equipo];
+  const orden = [grupos.revisar, grupos.recetas, grupos.ventas, grupos.precio, grupos.equipo];
   for (let i = 0; orden.some((g) => g.length > i); i += 1) orden.forEach((g) => { if (g[i]) out.push(g[i]); });
   return out;
 }
@@ -222,6 +237,7 @@ const PASOS_GUIA = [
   { k: 'hoy-revisar', t: <><b>Para revisar</b> son las cargas raras: la misma plata cargada con cantidades distintas. Corregí la unidad en esa factura y el costo de tus recetas vuelve a estar bien.</> },
   { k: 'hoy-cambios', t: <>Los <b>cambios de precio</b> son insumos de tus recetas que subieron o bajaron 10% o más. Tocalo y ves todas sus compras.</> },
   { k: 'hoy-ventas', t: <>En <b>Ventas</b> aparecen los platos de tu Top 20 que vendieron 20% más o menos la semana pasada que la anterior.</> },
+  { k: 'hoy-recetas', t: <>En <b>Recetas</b> aparecen las que cuestan mucho menos que las demás de su subrubro: suele ser un ingrediente que no se cargó.</> },
   { k: 'hoy-equipo', t: <>En <b>Equipo</b> te avisa los cumpleaños, si cargaste la fecha de nacimiento en la Nómina.</> },
   { k: 'hoy-fuente', t: <>Abajo siempre dice <b>de dónde sale</b> cada número. Así un pico de un día no te asusta.</> },
 ];
@@ -253,7 +269,16 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   // El primer elemento de cada tipo es el que señala la guía.
   const vistos = new Set();
   for (const n of lista) { if (!vistos.has(n.tour)) { vistos.add(n.tour); n.tourAqui = true; } }
-  const onAccion = (n) => { if (n.insumo) setInsumo(n.insumo); };
+  const navigate = useNavigate();
+  const onAccion = (n) => {
+    if (n.insumo) setInsumo(n.insumo);
+    if (n.articulo) {
+      // Artículos busca el artículo y abre su receta (pendingAbrirReceta, en TablaArticulos).
+      try { sessionStorage.setItem('pendingFocusArticulo', String(n.articulo.id)); sessionStorage.setItem('pendingAbrirReceta', String(n.articulo.id)); } catch { /* */ }
+      window.dispatchEvent(new CustomEvent('focus:pendingArticulo', { detail: { id: n.articulo.id } }));
+      navigate('/menu');
+    }
+  };
   const toggleMin = () => { setMin((m) => { try { localStorage.setItem(CLAVE_MIN, m ? '0' : '1'); } catch { /* sin almacenamiento */ } return !m; }); };
 
   const LIM = celular ? 3 : 4;
@@ -261,6 +286,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const resumen = [
     data?.cargas?.length ? `${data.cargas.length} para revisar` : null,
     data?.cambios?.length ? `${data.cambios.length} ${data.cambios.length === 1 ? 'cambio' : 'cambios'} de precio` : null,
+    data?.recetas?.length ? `${data.recetas.length} ${data.recetas.length === 1 ? 'receta' : 'recetas'} para revisar` : null,
     data?.ventas?.length ? `${data.ventas.length} de ventas` : null,
     data?.cumples?.length ? `${data.cumples.length === 1 ? '1 cumpleaños' : `${data.cumples.length} cumpleaños`}` : null,
   ].filter(Boolean).join(' · ');
