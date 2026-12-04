@@ -1,6 +1,6 @@
 /* eslint-disable */
 // Traído de lazarillo_gestion/components/cta-cte/cta-cte-proveedor.tsx (mismas pantallas; datos de Lazarillo vía @/gestion/compat).
-import { gestionFetch } from "@/servicios/apiGestion";
+import { gestionFetch, GestionAPI } from "@/servicios/apiGestion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/gestion/compat";
@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { numeroPago } from "@/gestion/pagosImputar";
 import { FormPagoProveedor } from "./pago-proveedor";
 import { abrirComprobante, facturasQueSuman } from "@/gestion/comprobantePago";
+import { BASE, getSession } from "@/servicios/apiBase";
+import { achicarFoto } from "@/utils/achicarFoto";
 import { useSucursalModales } from "@/gestion/sucursalModales";
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 const MESES_LARGO = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -74,6 +76,69 @@ function BuscadorProveedor({ valor, onElegir, autoFocus }) {
     </div>);
 }
 // Encabezado de un grupo (mes) en la lista.
+// Archivo de la factura (usuaria 04/12/2026: «poder cargar la imagen o PDF de una factura, aunque ya esté paga»).
+const aBase64 = (file) => new Promise((ok, mal) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => mal(new Error("No se pudo leer el archivo."));
+    r.readAsDataURL(file);
+});
+async function abrirAdjuntoFactura(id) {
+    const w = window.open("", "_blank");
+    const { token, activeBusinessId } = getSession();
+    try {
+        const r = await fetch(`${BASE}/businesses/${activeBusinessId}/gestion/facturas-adjuntos/${id}`, { headers: { Authorization: `Bearer ${token}`, "X-Business-Id": activeBusinessId } });
+        if (!r.ok) throw new Error("No se pudo abrir el archivo.");
+        const url = URL.createObjectURL(await r.blob());
+        if (w) w.location.href = url; else window.open(url, "_blank");
+    } catch (e) { if (w) w.close(); throw e; }
+}
+function ArchivosFactura({ lista = [], onSubir, onQuitar, subiendo }) {
+    const input = useRef(null);
+    const [quitando, setQuitando] = useState(null);
+    return (<div className="mb-2 rounded-xl border border-zinc-200 px-3 py-2 text-[12.5px] dark:border-zinc-700">
+        <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10.5px] font-bold uppercase tracking-wide text-zinc-500">Archivo de la factura</span>
+            <button type="button" disabled={subiendo} onClick={() => input.current?.click()} className="ml-auto rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-800">
+                {subiendo ? "Subiendo…" : "📎 Adjuntar foto o PDF"}
+            </button>
+            <input ref={input} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onSubir(f); }}/>
+        </div>
+        {lista.length === 0 && <div className="mt-1 text-zinc-500">Sin archivo todavía.</div>}
+        {lista.map((a) => (<div key={a.id} className="mt-1 flex items-center gap-2">
+            <button type="button" onClick={() => void abrirAdjuntoFactura(a.id).catch((e) => toast.error(e.message))} className="min-w-0 truncate text-left text-[#0d6fa8] hover:underline" title="Abrir">
+                {a.mime === "application/pdf" ? "📄" : "🖼"} {a.nombre}
+            </button>
+            <span className="shrink-0 text-[11px] text-zinc-400">{Math.max(1, Math.round(a.bytes / 1024))} KB</span>
+            {quitando === a.id
+                ? <span className="ml-auto shrink-0 text-red-600">¿Quitar? <button type="button" onClick={() => { setQuitando(null); void onQuitar(a); }} className="font-semibold underline">Sí</button> · <button type="button" onClick={() => setQuitando(null)} className="underline">No</button></span>
+                : <button type="button" onClick={() => setQuitando(a.id)} className="ml-auto shrink-0 text-zinc-400 hover:text-red-600" title="Quitar este archivo">✕</button>}
+        </div>))}
+    </div>);
+}
+// Fecha de un pago de MaxiRest (usuaria 04/12/2026: «si cargo pagos de hace años, el usuario tiene que poder
+// reorganizar en qué mes van»). La de MaxiRest es la de la orden de pago, que puede ser el día en que se cargó; acá
+// se corrige (queda «a mano»: MaxiRest no la pisa al volver a subir) y la vista Financiera la toma. «↺» vuelve a la de la OP.
+function FechaPagoMx({ p, onCambiar, guardando }) {
+    const [ed, setEd] = useState(false);
+    const [val, setVal] = useState(p.fecha);
+    useEffect(() => { setVal(p.fecha); }, [p.fecha]);
+    if (!p.rowId) return <span className="text-[11px] text-zinc-400" title="Viene del informe 80 de MaxiRest">MaxiRest</span>;
+    if (!ed) {
+        return (<span className="flex items-center gap-2 text-[11.5px] text-zinc-500">
+            {p.manual && <span title={`Fecha corregida a mano. La de la orden de pago es ${dmy(p.original)}`} className="rounded border border-amber-300 bg-amber-50 px-1 text-[10px] font-semibold text-amber-700">corregida · OP {dmy(p.original)}</span>}
+            {p.manual && <button type="button" disabled={guardando} onClick={() => void onCambiar(p, null)} title={`Volver a la fecha de la orden de pago (${dmy(p.original)})`} className="hover:text-zinc-800">↺</button>}
+            <button type="button" disabled={guardando} onClick={() => setEd(true)} title="Cambiar la fecha de este pago (define el mes en la vista Financiera)" className="hover:text-zinc-800">✎ fecha</button>
+        </span>);
+    }
+    const ok = /^\d{4}-\d{2}-\d{2}$/.test(val || "");
+    return (<span className="flex flex-wrap items-center justify-end gap-1.5 text-[11.5px]">
+        <input type="date" value={val || ""} onChange={(e) => setVal(e.target.value)} className="h-7 rounded-md border border-zinc-300 px-1.5 text-[12px] dark:border-zinc-600 dark:bg-zinc-900"/>
+        {p.f?.fecha && p.f.fecha !== val && <button type="button" onClick={() => setVal(p.f.fecha)} title="Poner la fecha de la factura" className="rounded-md border border-zinc-300 px-1.5 py-0.5 hover:bg-zinc-50 dark:border-zinc-600">= factura {dmy(p.f.fecha)}</button>}
+        <button type="button" disabled={!ok || guardando} onClick={async () => { const err = await onCambiar(p, val === p.original ? null : val); if (!err) setEd(false); }} className="rounded-md bg-zinc-900 px-2 py-0.5 font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">Guardar</button>
+        <button type="button" onClick={() => { setVal(p.fecha); setEd(false); }} className="text-zinc-500 hover:text-zinc-800">✕</button>
+    </span>);
+}
 function FilaMes({ ym, n, total, unidad }) {
     return (<div className="sticky top-0 z-[1] flex items-center gap-2.5 px-3 py-1.5 mt-1 rounded-md bg-zinc-100 dark:bg-zinc-800 text-[12px] font-semibold">
       <span>{nombreMes(ym)}</span>
@@ -91,6 +156,40 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
     const sinProveedor = !origen?.codPro;
     const { data, isLoading, isError } = useFetchQuery(["cta-cte", origen.codPro, origen.pdvId ?? null, origen.nombre ?? null], urlDe(origen), { enabled: !sinProveedor });
     const [sel, setSel] = useState(resaltado ? claveF(resaltado) : null);
+    // Archivos de las facturas de este proveedor: { 'pdvId|comprobante': [...] }
+    const [adjuntos, setAdjuntos] = useState({});
+    const [subiendoAdj, setSubiendoAdj] = useState(false);
+    const codProAdj = data?.codPro ?? origen.codPro ?? null;
+    const cargarAdjuntos = async (cp) => {
+        if (!cp) { setAdjuntos({}); return; }
+        try {
+            const r = await gestionFetch(`/api/facturas-adjuntos?codPro=${encodeURIComponent(cp)}`);
+            const j = await r.json().catch(() => null);
+            if (r.ok) setAdjuntos(j?.porFactura ?? {});
+        } catch { /* sin archivos */ }
+    };
+    useEffect(() => { void cargarAdjuntos(codProAdj); }, [codProAdj]);
+    async function subirAdjunto(f, file) {
+        if (file.size > 5 * 1024 * 1024 && !file.type.startsWith("image/")) { toast.error("El archivo pasa los 5 MB."); return; }
+        setSubiendoAdj(true);
+        try {
+            const liviano = file.type.startsWith("image/") ? await achicarFoto(file, { lado: 2200, calidad: 0.85 }) : file;
+            if (liviano.size > 5 * 1024 * 1024) throw new Error("El archivo pasa los 5 MB.");
+            const archivo = await aBase64(liviano);
+            const r = await gestionFetch("/api/facturas-adjuntos", { method: "POST", body: JSON.stringify({ pdvId: f.pdvId, comprobante: f.comprobante, codPro: codProAdj, archivo, mime: liviano.type || file.type, nombre: file.name }) });
+            const j = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(j?.error || "No se pudo subir el archivo.");
+            toast.success("Archivo de la factura guardado");
+            await cargarAdjuntos(codProAdj);
+        } catch (e) { toast.error(e?.message || "No se pudo subir el archivo."); }
+        finally { setSubiendoAdj(false); }
+    }
+    async function quitarAdjunto(a) {
+        const r = await gestionFetch(`/api/facturas-adjuntos/${a.id}`, { method: "DELETE" });
+        if (!r.ok) { toast.error("No se pudo quitar el archivo."); return; }
+        toast.success("Archivo quitado");
+        await cargarAdjuntos(codProAdj);
+    }
     const [verFact, setVerFact] = useState(null);
     const [nuevaFact, setNuevaFact] = useState(false); // «+ Cargar factura» con el proveedor puesto (Diego 12/11/2026)
     const [per, setPer] = useState("hist");
@@ -213,6 +312,36 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
         finally {
             setGuardando(false);
         }
+    }
+    // Fecha de pagos de MaxiRest: uno (✎) o todos los que se ven con la fecha de su factura.
+    async function cambiarFechaPago(p, fecha) {
+        setGuardando(true);
+        try {
+            await GestionAPI.editarPago(p.rowId, { negocio: p.negocio, fechaPagoManual: fecha });
+            toast.success(fecha ? `Pago del ${dmy(fecha)}` : `Vuelve a la fecha de la orden de pago (${dmy(p.original)})`);
+            for (const k of ["cta-cte", "impagas", "detalle", "pivot", "actividad"]) void queryClient.invalidateQueries({ queryKey: [k] });
+            return null;
+        } catch (e) {
+            const msg = e?.message || "No se pudo cambiar la fecha.";
+            toast.error(msg);
+            return msg;
+        } finally { setGuardando(false); }
+    }
+    const [confFechas, setConfFechas] = useState(false); // confirmación de «Pagos con la fecha de su factura»
+    async function pagosConFechaDeFactura(lista) {
+        setConfFechas(false);
+        const cambiar = lista.filter((x) => x.rowId && x.f?.fecha && x.fecha !== x.f.fecha);
+        if (!cambiar.length) return;
+        setGuardando(true);
+        let fallas = 0;
+        for (const x of cambiar) {
+            try { await GestionAPI.editarPago(x.rowId, { negocio: x.negocio, fechaPagoManual: x.f.fecha === x.original ? null : x.f.fecha }); }
+            catch { fallas++; }
+        }
+        setGuardando(false);
+        for (const k of ["cta-cte", "impagas", "detalle", "pivot", "actividad"]) void queryClient.invalidateQueries({ queryKey: [k] });
+        if (fallas) toast.error(`${cambiar.length - fallas} cambiados · ${fallas} no se pudieron cambiar`);
+        else toast.success(`${cambiar.length} pago${cambiar.length === 1 ? "" : "s"} con la fecha de su factura`);
     }
     async function confirmarPago(b) {
         if (!form || data?.modo !== "facturas")
@@ -400,6 +529,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
                 ? <span role="button" title="Ver la factura" onClick={(e) => { e.stopPropagation(); setVerFact({ rowId: f.rowId, detalle: fmtComprobante(f.comprobante) }); }} className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-all text-[#0369a1] underline decoration-dotted underline-offset-2 hover:decoration-solid cursor-pointer">{fmtComprobante(f.comprobante)}</span>
                 : <span className="tabular-nums shrink-0 max-sm:shrink max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-all">{fmtComprobante(f.comprobante)}</span>}
           {f.solo80 && <span className="text-[10px] text-muted-foreground shrink-0" title="El pago está en el informe 80 pero la factura no está en el 14">solo 80</span>}
+          {adjuntos[claveF(f)]?.length > 0 && <span role="button" title={`Abrir el archivo de la factura${adjuntos[claveF(f)].length > 1 ? ` (${adjuntos[claveF(f)].length})` : ""}`} onClick={(e) => { e.stopPropagation(); void abrirAdjuntoFactura(adjuntos[claveF(f)][0].id).catch((er) => toast.error(er.message)); }} className="shrink-0 cursor-pointer text-[12px]">📎</span>}
           <span className="truncate text-[11.5px] text-zinc-500 max-sm:hidden" title={f.pdv}>{f.pdv}</span>
         </span>
         <span className="hidden max-sm:block max-sm:order-4 basis-full h-0"/>
@@ -543,6 +673,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
               </span>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">
+              {fact && <ArchivosFactura lista={adjuntos[claveF(fact)] ?? []} subiendo={subiendoAdj} onSubir={(file) => subirAdjunto(fact, file)} onQuitar={quitarAdjunto}/>}
               {pagosLista.length === 0 && pagosLzLista.length === 0 && <p className="py-2 text-[13px] text-zinc-500">Sin pagos registrados.</p>}
               {pagosLzLista.map(({ p, f }) => (<div key={`lz-${p.pagoId}-${claveF(f)}`} className={cn("mb-2 rounded-xl border px-3.5 py-2.5", p.conciliado ? "border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900/60" : "border-[#bfe6f6] bg-white dark:border-sky-900 dark:bg-zinc-900")}>
                   <div className="flex items-center justify-between gap-3 text-[13.5px]">
@@ -565,10 +696,23 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
                   <div className="mt-0.5 text-[12.5px] text-[#0d6fa8]">Pagado por: <b>{p.pdvPaga}</b></div>
                   {p.conciliado && <div className="mt-1 text-[11.5px] text-zinc-500">También está en MaxiRest (mismo importe y fecha): se cuenta una sola vez.</div>}
                 </div>))}
+              {(() => {
+                  const n = pagosLista.filter((x) => x.rowId && x.f?.fecha && x.fecha !== x.f.fecha).length;
+                  return n > 0 && (<div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-[12px] text-zinc-600 dark:border-zinc-600 dark:text-zinc-300">
+                      {!confFechas ? (<>
+                      <span>{n} pago{n === 1 ? "" : "s"} de MaxiRest con otra fecha que su factura.</span>
+                      <button type="button" disabled={guardando} onClick={() => setConfFechas(true)} title="Si se pagaron en la fecha de cada factura (por ejemplo, pagos viejos cargados tarde): la vista Financiera los pone en su mes" className="ml-auto rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-800">Pagos con la fecha de su factura</button>
+                      </>) : (<>
+                      <span className="flex-1 min-w-[200px]">¿Poner a {n === 1 ? "ese pago" : `los ${n} pagos`} la fecha de su factura? La vista Financiera {n === 1 ? "lo" : "los"} va a mostrar en el mes de cada factura. Se vuelve atrás con ↺ en cada pago.</span>
+                      <button type="button" onClick={() => setConfFechas(false)} className="rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 dark:border-zinc-600">Cancelar</button>
+                      <button type="button" disabled={guardando} onClick={() => void pagosConFechaDeFactura(pagosLista)} className="rounded-lg bg-zinc-900 px-2.5 py-1 font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">Sí, cambiar</button>
+                      </>)}
+                  </div>);
+              })()}
               {pagosLista.map((p, i) => (<div key={`${claveF(p.f)}-${i}`} className="mb-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[#fafaf8] dark:bg-zinc-900/60 px-3.5 py-2.5">
                   <div className="flex items-center justify-between text-[13.5px]">
                     <b className="tabular-nums">{dmy(p.fecha)} · {fmtPesos(p.importe)}</b>
-                    <span className="text-[11px] text-zinc-400" title="Viene del informe 80 de MaxiRest: se corrige allá">solo lectura</span>
+                    <FechaPagoMx p={p} onCambiar={cambiarFechaPago} guardando={guardando}/>
                   </div>
                   {!fact && <div className="mt-0.5 text-[12px] text-zinc-500">a {fmtComprobante(p.f.comprobante)} · {dmy(p.f.fecha)}</div>}
                   <div className="mt-0.5 text-[12.5px] text-zinc-600 dark:text-zinc-300">
