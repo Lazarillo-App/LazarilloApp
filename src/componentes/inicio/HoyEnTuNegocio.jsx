@@ -32,7 +32,7 @@ const AREA = {
   recetas: { label: 'Recetas', fg: '#7c3aed', bg: '#efe7fd', icono: '🍔' },
 };
 const SORA = "'Sora',sans-serif";
-const NB = ' ';
+const NB = String.fromCharCode(160);   // espacio duro: «$ 1.000» no se corta
 const DIAS_HISTORIAL = 63;
 
 const pesos = (n, dec = 0) => `$${NB}${Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
