@@ -37,6 +37,8 @@ function Formulario({ businessId, onGuardado }) {
   if (!cfg) return <Texto sutil>Cargando…</Texto>;
   const f = FORMATOS.find((x) => x.id === cfg.formato) || FORMATOS[0];
   const set = (k, v) => { setCfg((c) => ({ ...c, [k]: v })); setMsg(''); };
+  // al cambiar de formato, las medidas vuelven a las de fábrica de ese formato
+  const elegir = (id) => { setCfg((c) => ({ ...c, formato: id, ancho_mm: null, alto_mm: null })); setMsg(''); };
 
   const guardar = async () => {
     setGuardando(true); setError(''); setMsg('');
@@ -54,7 +56,7 @@ function Formulario({ businessId, onGuardado }) {
       <Texto sutil>Elegí cómo imprimís. Se imprime desde el navegador, con la impresora que tenga la compu, tablet o celular. Si no tienen impresora de etiquetas, la hoja A4 sale en cualquier impresora.</Texto>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
         {FORMATOS.map((x) => (
-          <button key={x.id} type="button" disabled={!puede} onClick={() => set('formato', x.id)}
+          <button key={x.id} type="button" disabled={!puede} onClick={() => elegir(x.id)}
             style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 12, cursor: puede ? 'pointer' : 'default', fontFamily: FB,
               border: `1.5px solid ${cfg.formato === x.id ? T.ink : T.border2}`, background: cfg.formato === x.id ? '#EEF3FA' : T.band }}>
             <div style={{ fontWeight: 700, fontSize: 13.5, color: T.text }}>{x.nombre}</div>
@@ -62,14 +64,18 @@ function Formulario({ businessId, onGuardado }) {
           </button>
         ))}
       </div>
-      {(f.largo || f.medida) && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {f.medida && <Campo label="Ancho (mm)" style={{ width: 120 }}><Entrada inputMode="decimal" disabled={!puede} value={cfg.ancho_mm ?? ''} onChange={(e) => set('ancho_mm', e.target.value)} /></Campo>}
-          <Campo label={f.largo ? 'Largo de cada etiqueta (mm)' : 'Alto (mm)'} style={{ width: 190 }}>
-            <Entrada inputMode="decimal" disabled={!puede} value={cfg.alto_mm ?? (f.largo ? 40 : '')} onChange={(e) => set('alto_mm', e.target.value)} />
-          </Campo>
-        </div>
-      )}
+      {/* medidas: se pueden ajustar en todos los formatos (usuaria 04/12/2026: «cuando elijo Brother no me deja editar») */}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <Campo label={f.hoja ? 'Ancho de cada etiqueta (mm)' : 'Ancho (mm)'} style={{ width: 170 }}>
+          <Entrada inputMode="decimal" disabled={!puede} placeholder={String(f.ancho)} value={cfg.ancho_mm ?? ''} onChange={(e) => set('ancho_mm', e.target.value)} />
+        </Campo>
+        <Campo label={f.largo ? 'Largo de cada etiqueta (mm)' : f.hoja ? 'Alto de cada etiqueta (mm)' : 'Alto (mm)'} style={{ width: 190 }}>
+          <Entrada inputMode="decimal" disabled={!puede} placeholder={String(f.alto)} value={cfg.alto_mm ?? ''} onChange={(e) => set('alto_mm', e.target.value)} />
+        </Campo>
+        {!f.medida && (cfg.ancho_mm || cfg.alto_mm) && puede && (
+          <span onClick={() => { set('ancho_mm', null); set('alto_mm', null); }} style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer', paddingBottom: 10 }}>↺ Medida de fábrica ({f.ancho} × {f.alto})</span>
+        )}
+      </div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: T.text2 }}>
         <input type="checkbox" disabled={!puede} checked={!!cfg.con_logo} onChange={(e) => set('con_logo', e.target.checked)} />
         Con el logo del negocio{!logo ? ' (el negocio todavía no tiene logo cargado)' : ''}

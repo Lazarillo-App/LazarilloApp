@@ -20,8 +20,10 @@ export const CONFIG_INICIAL = { formato: 'a4', ancho_mm: null, alto_mm: null, co
 
 export function medidas(cfg) {
   const f = FORMATOS.find((x) => x.id === cfg?.formato) || FORMATOS[0];
-  const ancho = f.medida ? Number(cfg.ancho_mm) || f.ancho : f.ancho;
-  const alto = (f.medida || f.largo) ? Number(cfg.alto_mm) || f.alto : f.alto;
+  // cualquier formato se puede ajustar (usuaria 04/12/2026); sin ajuste, la medida de fábrica
+  const n = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
+  const ancho = n(cfg?.ancho_mm) || f.ancho;
+  const alto = n(cfg?.alto_mm) || f.alto;
   return { ancho, alto, hoja: !!f.hoja, nombre: f.nombre };
 }
 

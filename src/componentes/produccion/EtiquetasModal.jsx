@@ -10,6 +10,7 @@ import { isoHoy, sumarDias, fmtCant } from './util';
 import { medidas, imprimir as imprimirEtiquetas, EtiquetasAPI } from '@/componentes/etiquetas/formatos';
 import EtiquetasConfigModal, { VistaEtiqueta } from '@/componentes/etiquetas/EtiquetasConfig';
 import { useFormatoEtiquetas, useLogoNegocio } from '@/componentes/etiquetas/useEtiquetas';
+import { useEdicionEtiqueta } from '@/componentes/etiquetas/EditorEtiqueta';
 
 const sxFecha = {
   '& .MuiInputBase-root': { height: 40, fontFamily: FB, fontSize: 14, color: T.text, bgcolor: '#fff', borderRadius: '10px' },
@@ -39,19 +40,20 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
     setVenc(etiqueta?.dias_vida != null ? sumarDias(e, etiqueta.dias_vida) : '');
     setCopias('1'); setContenido('');
   }, [abierto, tarea, etiqueta]);
-  if (!abierto || !tarea) return null;
-
   const conserva = [etiqueta?.heladera && `Heladera: ${etiqueta.heladera}`, etiqueta?.freezer && `Freezer: ${etiqueta.freezer}`].filter(Boolean).join(' · ');
-  const datos = { nombre: tarea.titulo, elab, venc, lote: etiqueta?.lote, quien: tarea.responsable || '', conserva, contenido: contenido.trim() };
+  const datos = { nombre: tarea?.titulo || '', elab, venc, lote: etiqueta?.lote, quien: tarea?.responsable || '', conserva, contenido: contenido.trim() };
 
-  const una = {
+  const base = {
     titulo: datos.nombre, texto: datos.contenido,
     lineas: [{ k: 'Elab.', v: ddmm(datos.elab) }, { k: 'Vence', v: datos.venc ? ddmm(datos.venc) : '—', grande: true }],
     pie: [datos.lote || '', datos.quien], nota: datos.conserva,
   };
+  const [una, editor, reiniciar] = useEdicionEtiqueta(base);
+  useEffect(() => { if (!abierto) reiniciar(); }, [abierto]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!abierto || !tarea) return null;
   const imprimir = () => {
-    imprimirEtiquetas({ cfg, etiquetas: [una], copias, titulo: `Etiquetas ${datos.nombre}`, logo });
-    EtiquetasAPI.registrar(businessId, { tipo: 'produccion', titulo: datos.nombre, copias: Number(copias) || 1,
+    imprimirEtiquetas({ cfg, etiquetas: [una], copias, titulo: `Etiquetas ${una.titulo}`, logo });
+    EtiquetasAPI.registrar(businessId, { tipo: 'produccion', titulo: una.titulo, copias: Number(copias) || 1,
       datos: { tarea_id: tarea.id, elab: datos.elab, venc: datos.venc, lote: datos.lote, quien: datos.quien } });
   };
 
@@ -79,6 +81,7 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
           </div>
           <VistaEtiqueta cfg={cfg} etiqueta={una} logo={logo} maxAncho={cel ? 260 : 300} />
         </div>
+        {editor}
       </div>
       <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={() => { recargar(); setFormato(false); }} />
     </Modal>
