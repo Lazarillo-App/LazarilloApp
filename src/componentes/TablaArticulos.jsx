@@ -42,6 +42,7 @@ import { useAbrirGuia, useSectorGuia, pasosDelSector } from '@/componentes/asist
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from './SpotlightTour';
 import AvisoSinCosto from '@/componentes/AvisoSinCosto';
+import ChipsServicio from '@/componentes/ChipsServicio';
 import ListaCelular from '@/componentes/base/ListaCelular';
 import { usePasosHeader, refTour, seVe } from '@/componentes/asistente/pasosHeader';
 
@@ -397,6 +398,8 @@ export default function TablaArticulos({
   // Celular (Diego 20/11/2026): lista de 3 columnas en vez de la tabla. arribaCelular = los filtros.
   celular = false,
   arribaCelular = null,
+  // Ventas por servicio del POS: { servicios, servicio, onServicio } (Diego 04/12/2026).
+  filtroServicio = null,
 }) {
   const fechaDesde = fechaDesdeProp;
   const fechaHasta = fechaHastaProp;
@@ -2193,6 +2196,23 @@ export default function TablaArticulos({
     return { conReceta, sinCosto, insumos: [...insumos.values()], recetas };
   };
 
+  // Celular (Diego 04/12/2026: «en mobile, al apretar en la receta del buscador no me lleva al modal
+  // de la receta»): en la compu el buscador marca la fila; en el celu no hay fila que marcar, así que
+  // elegir un artículo del buscador abre directo su receta.
+  const abiertoPorBusquedaRef = useRef(null);
+  useEffect(() => {
+    const id = Number(jumpToArticleId);
+    if (!celular || !Number.isFinite(id) || id === 0) return;
+    if (abiertoPorBusquedaRef.current === id) return;
+    const a = baseById.get(id);
+    if (!a) return;
+    abiertoPorBusquedaRef.current = id;
+    setTimeout(() => { if (abiertoPorBusquedaRef.current === id) abiertoPorBusquedaRef.current = null; }, 1500);
+    const agrupId = String(agrupacionSeleccionada?.id || '');
+    const esPromo = a.origen === 'promo' || promoIds.has(Number(getId(a))) || promoGroupIds.has(Number(getId(a)));
+    setRecetaArticulo({ ...a, objetivoResuelto: getObjetivoArticulo(a, agrupId), esPromo, __tab: 'receta' });
+  }, [celular, jumpToArticleId, baseById]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // El aviso de recetas sin costo, con lo que necesita para llevar a la receta si es una sola.
   const avisoSinCosto = (sc, compacto) => {
     const agrupId = String(agrupacionSeleccionada?.id || '');
@@ -3354,7 +3374,9 @@ export default function TablaArticulos({
         return (
           <div style={{ height: '100%', overflowY: 'auto' }}>
             <ListaCelular
-              arriba={<>{arribaCelular}{!isStaff && avisoSinCosto(sc, true)}
+              arriba={<>{arribaCelular}
+                {filtroServicio && <ChipsServicio celular {...filtroServicio} />}
+                {!isStaff && avisoSinCosto(sc, true)}
                 {vistaVentas && <div style={{ fontSize: 12, color: '#5b6577', padding: '0 4px' }}>Ordenados por lo que facturaron en el período: 1 = el que más.</div>}</>}
               modos={modosCel} modo={modoCel} onModo={cambiarModoCel}
               columnas={{ medio: modosCel.find((m) => m.id === modoCel)?.label.toUpperCase(), pct: 'COSTO %' }}
@@ -3367,6 +3389,9 @@ export default function TablaArticulos({
       <div className="tabla-articulos-container" style={{ height: "100%" }}>
         <div ref={tablaWrapRef} style={{ height: "100%", width: "100%" }}>
           <div ref={tablaHeaderRef} className="table-col-header">
+            {filtroServicio?.servicios?.length > 1 && (
+              <div style={{ marginBottom: 8 }}><ChipsServicio {...filtroServicio} /></div>
+            )}
             {!isStaff && (() => {
               const sc = conRecetaSinCosto(flatRows.filter((r) => r.kind === 'item').map((r) => r.art));
               return sc.sinCosto > 0 ? <div style={{ marginBottom: 8 }}>{avisoSinCosto(sc, false)}</div> : null;
