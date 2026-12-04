@@ -116,6 +116,84 @@ function ArchivosFactura({ lista = [], onSubir, onQuitar, subiendo }) {
         </div>))}
     </div>);
 }
+// Renglones de la factura y qué pago cubre cada uno (usuaria 04/12/2026, convenio de pago con ARCA: «en MaxiRest el
+// pago se carga como un importe; hay que tildar los ítems de la factura y poner cuál se paga y cuál aún no»).
+// Se elige un pago y se tildan los renglones que cubre; la vista Financiera pone ese pago solo en esos conceptos.
+function RenglonesFactura({ f, codPro, onCambio }) {
+    const [d, setD] = useState(null);
+    const [error, setError] = useState("");
+    const [pago, setPago] = useState(null); // ref del pago que se está tildando
+    const [tild, setTild] = useState(new Set());
+    const [guardando, setGuardando] = useState(false);
+    const qs = `lugar=${encodeURIComponent(f.pdvId)}&comprobante=${encodeURIComponent(f.comprobante)}&codPro=${encodeURIComponent(codPro)}`;
+    const cargar = async () => {
+        try {
+            const r = await gestionFetch(`/api/pago-renglones?${qs}`);
+            const j = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(j?.error || "No se pudieron leer los renglones.");
+            setD(j); setError("");
+        } catch (e) { setError(e.message); }
+    };
+    useEffect(() => { setD(null); setPago(null); void cargar(); }, [qs]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (error) return <div className="mb-2 text-[12px] text-red-600">{error}</div>;
+    if (!d || d.renglones.length < 2) return null; // con un solo renglón no hay nada que elegir
+    const porRef = new Map(d.pagos.map((p) => [p.ref, p]));
+    const etiquetaPago = (p) => `${dmy(p.fecha)} · ${fmtPesos(p.importe)}${p.orden ? ` · OP ${p.orden}` : ""}`;
+    const pagados = d.renglones.filter((r) => r.pagoRef && porRef.has(r.pagoRef));
+    const elegir = (ref) => { setPago(ref); setTild(new Set(d.renglones.filter((r) => r.pagoRef === ref).map((r) => r.rowId))); };
+    const sumaTild = d.renglones.filter((r) => tild.has(r.rowId)).reduce((a, r) => a + r.importe, 0);
+    const pagoSel = pago ? porRef.get(pago) : null;
+    const guardar = async () => {
+        setGuardando(true);
+        try {
+            const r = await gestionFetch("/api/pago-renglones", { method: "PUT", body: JSON.stringify({ lugar: f.pdvId, comprobante: f.comprobante, codPro, pagoRef: pago, rowIds: [...tild] }) });
+            const j = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(j?.error || "No se pudo guardar.");
+            setD(j); setPago(null);
+            toast.success(tild.size ? `Pago del ${dmy(pagoSel.fecha)}: ${tild.size} renglón${tild.size === 1 ? "" : "es"}` : "Ese pago quedó sin renglones tildados");
+            onCambio?.();
+        } catch (e) { toast.error(e.message); }
+        finally { setGuardando(false); }
+    };
+    return (<div className="mb-2 rounded-xl border border-zinc-200 px-3 py-2 text-[12.5px] dark:border-zinc-700">
+        <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-[10.5px] font-bold uppercase tracking-wide text-zinc-500">Renglones de la factura</span>
+            <span className="text-[11.5px] text-zinc-500">{pagados.length} de {d.renglones.length} con su pago</span>
+        </div>
+        {!pago && (d.pagos.length ? (<div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11.5px] text-zinc-500">Elegí un pago para tildar qué cubre:</span>
+                {d.pagos.map((p) => (<button key={p.ref} type="button" onClick={() => elegir(p.ref)} className="rounded-lg border border-zinc-300 px-2 py-0.5 text-[11.5px] font-semibold hover:bg-zinc-50 dark:border-zinc-600 dark:hover:bg-zinc-800" title={p.origen}>
+                    {etiquetaPago(p)}
+                </button>))}
+            </div>) : <div className="mt-1 text-[11.5px] text-zinc-500">Todavía no hay pagos de esta factura: cargá uno y después tildá qué cubre.</div>)}
+        {pago && (<div className="mt-1.5 rounded-lg bg-[#eef6fb] px-2.5 py-1.5 text-[12px] dark:bg-sky-950/40">
+            Pago del <b>{etiquetaPago(pagoSel)}</b>: tildá los renglones que cubre. Tildado <b>{fmtPesos(sumaTild)}</b>
+            {Math.abs(sumaTild - pagoSel.importe) > 1 && tild.size > 0 && <span className="text-zinc-500"> (el pago se reparte entre lo tildado en proporción)</span>}
+        </div>)}
+        <div className="mt-1.5">
+            {d.renglones.map((r) => {
+                const de = r.pagoRef ? porRef.get(r.pagoRef) : null;
+                const on = tild.has(r.rowId);
+                return (<label key={r.rowId} className={cn("flex items-center gap-2 border-b border-zinc-100 py-1 last:border-0 dark:border-zinc-800", pago ? "cursor-pointer" : "")}>
+                    {pago && <input type="checkbox" checked={on} onChange={() => { const n = new Set(tild); if (n.has(r.rowId)) n.delete(r.rowId); else n.add(r.rowId); setTild(n); }} className="h-4 w-4 shrink-0 accent-zinc-900"/>}
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-zinc-800 dark:text-zinc-100">{r.concepto || "—"}</span>
+                        {r.observac && <span className="block truncate text-[11px] text-zinc-500">{r.observac}</span>}
+                    </span>
+                    <span className="shrink-0 tabular-nums font-semibold">{fmtPesos(r.importe)}</span>
+                    <span className="w-[118px] shrink-0 text-right">
+                        {de ? <span className="rounded bg-[#f2faf5] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#159457]" title={etiquetaPago(de)}>pagado {dmy(de.fecha)}</span>
+                            : <span className="rounded bg-[#fff6e8] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#c77d08]">pendiente</span>}
+                    </span>
+                </label>);
+            })}
+        </div>
+        {pago && (<div className="mt-1.5 flex justify-end gap-2">
+            <button type="button" onClick={() => setPago(null)} className="rounded-lg border border-zinc-300 px-2.5 py-1 font-semibold hover:bg-zinc-50 dark:border-zinc-600">Cancelar</button>
+            <button type="button" disabled={guardando} onClick={() => void guardar()} className="rounded-lg bg-zinc-900 px-2.5 py-1 font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">{guardando ? "Guardando…" : "Guardar"}</button>
+        </div>)}
+    </div>);
+}
 // Fecha de un pago de MaxiRest (usuaria 04/12/2026: «si cargo pagos de hace años, el usuario tiene que poder
 // reorganizar en qué mes van»). La de MaxiRest es la de la orden de pago, que puede ser el día en que se cargó; acá
 // se corrige (queda «a mano»: MaxiRest no la pisa al volver a subir) y la vista Financiera la toma. «↺» vuelve a la de la OP.
@@ -674,6 +752,7 @@ export function CtaCteContenido({ origen: origenInicial, resaltado, pagar, onCer
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">
               {fact && <ArchivosFactura lista={adjuntos[claveF(fact)] ?? []} subiendo={subiendoAdj} onSubir={(file) => subirAdjunto(fact, file)} onQuitar={quitarAdjunto}/>}
+              {fact && codProAdj && <RenglonesFactura f={fact} codPro={codProAdj} onCambio={() => { for (const k of ["detalle", "pivot", "actividad"]) void queryClient.invalidateQueries({ queryKey: [k] }); }}/>}
               {pagosLista.length === 0 && pagosLzLista.length === 0 && <p className="py-2 text-[13px] text-zinc-500">Sin pagos registrados.</p>}
               {pagosLzLista.map(({ p, f }) => (<div key={`lz-${p.pagoId}-${claveF(f)}`} className={cn("mb-2 rounded-xl border px-3.5 py-2.5", p.conciliado ? "border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900/60" : "border-[#bfe6f6] bg-white dark:border-sky-900 dark:bg-zinc-900")}>
                   <div className="flex items-center justify-between gap-3 text-[13.5px]">
