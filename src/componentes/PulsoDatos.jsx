@@ -184,7 +184,8 @@ export default function PulsoDatos({ puedeActualizar = false }) {
     ? `${String(imp.getDate()).padStart(2, '0')}/${String(imp.getMonth() + 1).padStart(2, '0')} ${imp.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
     : null;
   const pie = [
-    data?.balance && `Balance: lo que sube el kit${lectura ? `, última lectura ${lectura}` : ''}`,
+    // sin kit (Cucina, Fudo…) el Balance llega por la conexión del sistema de cobro, no por el kit (04/12/2026)
+    data?.balance && `Balance: ${data?.kit ? 'lo que sube el kit' : 'lo que trae tu sistema de cobro'}${lectura ? `, última lectura ${lectura}` : ''}`,
     data?.recetas && 'Recetas: del kit al tocar el punto',
   ].filter(Boolean).join(' · ');
   const nombre = (suc && activeBranchFilter && activeBranchFilter.mode !== 'all' && activeBranch?.name) || active?.name || 'Negocio';
