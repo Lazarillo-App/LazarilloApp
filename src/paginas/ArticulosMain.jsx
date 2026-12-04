@@ -345,6 +345,34 @@ export default function ArticulosMain(props) {
   const { rootBusiness, allBusinesses, updateOrg, organization, refetchOrg } = useOrganization();
   usePersistUiActions(activeBizId);
 
+  // Ventas por servicio del POS (Diego 04/12/2026): Todos / Salón / Take away / Delivery… según el
+  // PDV. Las opciones salen de lo que vendió el negocio en el período; se recuerda por negocio.
+  const branchVentas = activeBranchFilter?.mode === 'main' ? 'main'
+    : activeBranchFilter?.mode === 'branch' ? activeBranchFilter.branchId : null;
+  const claveServicio = `articulos:servicio:${activeBizId}`;
+  const [servicioVentas, setServicioVentasRaw] = React.useState(() => {
+    try { return localStorage.getItem(claveServicio) || null; } catch { return null; }
+  });
+  useEffect(() => {
+    try { setServicioVentasRaw(localStorage.getItem(claveServicio) || null); } catch { setServicioVentasRaw(null); }
+  }, [claveServicio]);
+  const setServicioVentas = (v) => {
+    setServicioVentasRaw(v || null);
+    try { if (v) localStorage.setItem(claveServicio, v); else localStorage.removeItem(claveServicio); } catch { /* */ }
+  };
+  const [serviciosVentas, setServiciosVentas] = React.useState([]);
+  useEffect(() => {
+    if (!activeBizId || !periodo.from || !periodo.to) { setServiciosVentas([]); return undefined; }
+    let vivo = true;
+    const qs = `from=${periodo.from}&to=${periodo.to}${branchVentas != null ? `&branch_id=${branchVentas}` : ''}`;
+    httpBiz(`/sales/servicios?${qs}`, { method: 'GET' }, activeBizId)
+      .then((r) => { if (vivo) setServiciosVentas(r?.disponible ? (r.servicios || []) : []); })
+      .catch(() => { if (vivo) setServiciosVentas([]); });
+    return () => { vivo = false; };
+  }, [activeBizId, periodo.from, periodo.to, branchVentas, syncVersion]);
+  // Si el servicio recordado no existe en este período/sucursal, se vuelve a Todos.
+  const servicioEfectivo = servicioVentas && serviciosVentas.some((x) => x.nombre === servicioVentas) ? servicioVentas : null;
+
   const {
     ventasMap,
     ventasPorArticulo,
@@ -358,6 +386,7 @@ export default function ArticulosMain(props) {
     to: periodo.to,
     enabled: !!activeBizId && !!periodo.from && !!periodo.to,
     syncVersion,
+    servicio: servicioEfectivo,
     // 'main' = solo principal (sin branch_id), null = todas (suma global), number = sucursal específica
     branchId: activeBranchFilter?.mode === 'main' ? 'main'
       : activeBranchFilter?.mode === 'branch' ? activeBranchFilter.branchId
@@ -3441,6 +3470,7 @@ export default function ArticulosMain(props) {
             preciosSucursal={preciosSucursal}
             celular={celular}
             arribaCelular={celular ? renderSidebar(true) : null}
+            filtroServicio={{ servicios: serviciosVentas, servicio: servicioEfectivo, onServicio: setServicioVentas }}
             unidadesModo={unidadesModo}
             onUnidadesModo={setUnidadesModo}
             abcVentas={rankingVentas.abc}
