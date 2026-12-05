@@ -106,6 +106,8 @@ export default function Presupuestador() {
   const [idxPrecios, setIdxPrecios] = useState('canasta');  // canasta | ipc | manual
   const [idxCostos, setIdxCostos] = useState('canasta');
   const [manualPct, setManualPct] = useState('2,0');
+  // La carta entera puede ser de cientos de artículos: se muestra de a tandas, como en Clientes.
+  const [mostrar, setMostrar] = useState(50);
 
   const paso = useMemo(() => getRedondeoConfig(bizId)?.valor ?? null, [bizId]);
   const meses = useMemo(() => mesesFuturos(), []);
@@ -188,6 +190,15 @@ export default function Presupuestador() {
   }, [articulos, objetivos, grupo, meses, rPrecios, rCostos, paso]);
 
   const conObjetivo = filas.filter((f) => f.excede).length;
+  const visibles = filas.slice(0, mostrar);
+  const faltan = filas.length - visibles.length;
+  useEffect(() => { setMostrar(50); }, [grupo]);
+  const verMas = (
+    <button type="button" onClick={() => setMostrar((m) => m + 200)} style={{
+      height: 44, padding: '0 18px', borderRadius: 9, border: `1.5px solid ${T.line}`, background: '#fff',
+      color: T.celesteDeep, fontWeight: 600, fontSize: 13.5, cursor: 'pointer',
+    }}>Ver {Math.min(200, faltan).toLocaleString('es-AR')} más · quedan {faltan.toLocaleString('es-AR')}</button>
+  );
 
   // ── Controles ─────────────────────────────────────────────────────────────
   const sel = (valor, alCambiar, opciones, etiqueta) => (
@@ -196,7 +207,7 @@ export default function Presupuestador() {
       <select
         value={valor} onChange={(e) => alCambiar(e.target.value)}
         style={{
-          height: 40, borderRadius: 9, border: `1.5px solid ${T.line}`, background: '#fff',
+          height: celular ? 44 : 40, borderRadius: 9, border: `1.5px solid ${T.line}`, background: '#fff',
           padding: '0 10px', fontSize: 14, color: T.txt, fontFamily: 'inherit', minWidth: 0,
         }}
       >
@@ -215,7 +226,7 @@ export default function Presupuestador() {
     <button
       type="button" disabled title="Próximo"
       style={{
-        height: 40, padding: '0 18px', borderRadius: 9, border: `1.5px solid ${T.line}`,
+        height: celular ? 44 : 40, padding: '0 18px', borderRadius: 9, border: `1.5px solid ${T.line}`,
         background: '#fff', color: T.txt3, fontFamily: "'Sora', sans-serif", fontWeight: 700,
         fontSize: 13.5, cursor: 'not-allowed', whiteSpace: 'nowrap',
       }}
@@ -258,7 +269,7 @@ export default function Presupuestador() {
             <span style={{ fontSize: 10.5, letterSpacing: '.07em', color: T.txt3, fontWeight: 600 }}>% POR MES</span>
             <input
               value={manualPct} onChange={(e) => setManualPct(e.target.value)} inputMode="decimal"
-              style={{ height: 40, width: 90, borderRadius: 9, border: `1.5px solid ${T.line}`, padding: '0 10px', fontSize: 14, fontFamily: 'inherit' }}
+              style={{ height: celular ? 44 : 40, width: 90, borderRadius: 9, border: `1.5px solid ${T.line}`, padding: '0 10px', fontSize: 14, fontFamily: 'inherit' }}
             />
           </label>
         )}
@@ -293,7 +304,7 @@ export default function Presupuestador() {
 
           {celular ? (
             <ListaTarjetas
-              filas={filas}
+              filas={visibles}
               clave={(f) => f.id}
               titulo={(f) => f.nombre}
               subtitulo={(f) => f.rubro || ''}
@@ -306,6 +317,7 @@ export default function Presupuestador() {
                 { l: 'Costo hoy', v: (f) => (f.costo > 0 ? pesos(f.costo) : '—') },
                 { l: 'Objetivo', v: (f) => (f.objetivo != null ? `${f.objetivo}%` : '—') },
               ]}
+              pie={faltan > 0 ? <div style={{ padding: 4, textAlign: 'center' }}>{verMas}</div> : null}
               vacio="No hay artículos con precio en este rubro."
             />
           ) : (
@@ -327,7 +339,7 @@ export default function Presupuestador() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filas.map((f) => (
+                  {visibles.map((f) => (
                     <tr key={f.id} style={{ background: f.excede ? T.ambarBg : undefined }}>
                       <td style={{ ...td(true), minWidth: 220 }}>
                         <div style={{ fontWeight: 600 }}>{f.nombre}</div>
@@ -354,6 +366,7 @@ export default function Presupuestador() {
                   ))}
                 </tbody>
               </table>
+              {faltan > 0 && <div style={{ padding: 12, textAlign: 'center', borderTop: `1px solid ${T.line2}` }}>{verMas}</div>}
             </div>
           )}
 
