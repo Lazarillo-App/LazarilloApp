@@ -49,6 +49,7 @@ import GestionPanel from './paginas/GestionPanel';
 const Conciliacion = lazy(() => import('./paginas/Conciliacion'));
 const MovimientosBancarios = lazy(() => import('./paginas/MovimientosBancarios'));
 const Clientes = lazy(() => import('./paginas/Clientes'));
+const Presupuestador = lazy(() => import('./paginas/Presupuestador'));
 const GuiaCompras = lazy(() => import('./paginas/GuiaCompras'));
 import MercadoPagoVuelta from './paginas/MercadoPagoVuelta';
 import MercadoLibreVuelta from './paginas/MercadoLibreVuelta';
@@ -372,6 +373,9 @@ export default function App() {
                 <Route path="/conciliacion" element={<FuncionVisible id="conciliacion"><RequireAdminOrOwner><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Conciliacion /></Suspense></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/movimientos-bancarios" element={<FuncionVisible id="movimientos-bancarios"><RequireAdminOrOwner><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><MovimientosBancarios /></Suspense></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/clientes" element={<FuncionVisible id="clientes"><RequireAdminOrOwner><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Clientes /></Suspense></RequireAdminOrOwner></FuncionVisible>} />
+                {/* Rentabilidad › Presupuestador (pendiente #187). Sube oculto: solo lo ven los super
+                    usuarios hasta que lo habiliten en Panel super › Funciones por negocio. */}
+                <Route path="/presupuestador" element={<FuncionVisible id="presupuestador"><RequireAdminOrOwner><RequireSeccion seccion="recetas"><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Presupuestador /></Suspense></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/gestion" element={<FuncionVisible id="resultados"><RequireAdminOrOwner><RequireSeccion seccion={['resultados', 'carga']}><PanelOCelular /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/gestion/conceptos" element={<RequireAdminOrOwner><RequireSeccion seccion="conceptos"><GestionConceptos /></RequireSeccion></RequireAdminOrOwner>} />
                 <Route path="/gestion/medios-pago" element={<RequireAdminOrOwner><RequireSeccion seccion="medios"><GestionMediosPago /></RequireSeccion></RequireAdminOrOwner>} />

@@ -90,6 +90,9 @@ export const GestionAPI = {
     api(`${base()}/dashboard/flujo-caja${qs({ sucursal })}`, { method: 'PUT', body: { anio, mes, monto } }),
   diferenciaCaja: ({ year, sucursal }) => api(`${base()}/dashboard/diferencia-caja${qs({ year, sucursal })}`),
   canasta: ({ anio, mes, sucursal }) => api(`${base()}/dashboard/canasta${qs({ anio, mes, sucursal })}`),
+  // IPC mensual del INDEC (Presupuestador): no depende del negocio, pero entra por la ruta del
+  // negocio activo para aprovechar la sesión.
+  ipc: () => api(`${base()}/ipc`),
   aumento: (metodo, { fecha, sucursal }) =>
     api(`${base()}/dashboard/canasta/aumentos${qs({ sucursal })}`, { method: metodo, body: { fecha } }),
   anual: ({ anio, sucursal }) => api(`${base()}/m/anual${qs({ anio, sucursal })}`),
