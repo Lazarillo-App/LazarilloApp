@@ -15,6 +15,11 @@ import { DEMO_COBROS } from '@/componentes/landing-demos/cobros';
 import { DEMO_COCINA } from '@/componentes/landing-demos/cocina';
 import { DEMO_CONCILIACION } from '@/componentes/landing-demos/conciliacion';
 import { DEMO_EQUIPO } from '@/componentes/landing-demos/equipo';
+import { DEMO_RESULTADOS } from '@/componentes/landing-demos/resultados';
+import { DEMO_RECETA } from '@/componentes/landing-demos/receta';
+import { DEMO_MOVIL_MES } from '@/componentes/landing-demos/movilmes';
+import { DEMO_MOVIL_NOV } from '@/componentes/landing-demos/movilnov';
+import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
@@ -213,6 +218,10 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .dbody{display:grid;grid-template-columns:1fr 330px;gap:28px;align-items:start;}
 .dshot{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(21,33,62,.18);border:1px solid var(--line);background:#fff;}
 .dshot img{display:block;width:100%;height:auto;}
+.dsubs{display:flex;gap:6px;margin:-8px 0 20px;flex-wrap:wrap;}
+.dsubs button{height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:14px;color:#7a8396;cursor:pointer;}
+.dsubs button.on{background:rgba(91,194,234,.16);color:var(--skydeep);}
+.dsubs button:hover{color:var(--ink);}
 .dshot.movil .dpin{width:22px;height:22px;font-size:11px;}
 .dshot.movil{max-width:300px;margin:0 auto;border:10px solid var(--navy);border-radius:34px;box-shadow:0 22px 50px rgba(21,33,62,.28);}
 .dpin{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;background:var(--sky);color:var(--ink);font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .15s;}
@@ -354,32 +363,68 @@ const demos = [
       { x: 70.0, y: 7, t: 'Qué parte del precio se va en mercadería', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
       { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Sugerencias de actualización de precios que podés tomar con un clic. También podés subir un % a todo un rubro, agrupación o menú.' },
     ] },
-  { id: 'movil', tab: 'En el celular', img: DEMO_MOVIL, movil: true, alt: 'Tablero de resultados del dueño en el celular',
-    nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.',
+  { id: 'receta', tab: 'Recetas', img: DEMO_RECETA, alt: 'Modal de receta con ingredientes, costo, % de costo y precio sugerido',
     pasos: [
-      { x: 4, y: 22.5, t: 'Cómo vas a cerrar el mes', d: 'Ventas y gastos proyectados al cierre, con lo real hasta hoy.' },
-      { x: 4, y: 42, t: 'Food cost, personal y mix', d: 'Contra el mes anterior, y cuánta plata es la diferencia.' },
-      { x: 4, y: 80.5, t: 'Cada gasto, por rubro', d: 'Cuánto se lleva cada rubro de lo que vendés.' },
+      { x: 2, y: 34, t: 'Cada ingrediente con su costo', d: 'Se actualiza solo con la última compra de cada insumo, también los elaborados.' },
+      { x: 2, y: 85, t: 'Cuánto te cuesta el plato', d: 'El costo total y qué parte del precio se va en mercadería, contra tu objetivo.' },
+      { x: 41, y: 85, t: 'El precio que necesitás', d: 'El sugerido para llegar a tu objetivo, y lo que te queda por comensal.' },
+      { x: 77, y: 18, t: 'Producto, promoción o servicio', d: 'Cada artículo con su receta, su ficha y su foto, en un solo lugar.' },
     ] },
-  { id: 'clientes', tab: 'Clientes', img: DEMO_CLIENTES, alt: 'Clientes que pagaron por Mercado Pago, con segmentos y días sin venir',
+  { id: 'resultados', tab: 'Resultados', img: DEMO_RESULTADOS, alt: 'Estado de resultados con mix, canasta, proyección y gastos por rubro',
     pasos: [
-      { x: 40.5, y: 12.8, t: 'Quién vuelve y quién no', d: 'Los que te pagan por Mercado Pago: cuántos repiten y su ticket promedio.' },
-      { x: 20.5, y: 28.7, t: 'Clientes en riesgo', d: 'Frecuentes, nuevos, dormidos: sabés a quién llamar antes de perderlo.' },
-      { x: 62.0, y: 35, t: 'Hace cuánto no vienen', d: 'Los días sin venir de cada uno. Exportás la lista para tus campañas.' },
+      { x: 1.5, y: 9, t: 'Cómo cerraste el mes', d: 'Food cost, personal y el mix de los dos, contra el mes anterior.' },
+      { x: 22, y: 9, t: 'Tu canasta, tu inflación', d: 'Cuánto subieron tus costos de verdad, no los del INDEC.' },
+      { x: 38.5, y: 9, t: 'Cómo vas a cerrar', d: 'La proyección de ventas del mes, con lo real hasta hoy.' },
+      { x: 1.5, y: 52, t: 'Cada gasto, contra lo de siempre', d: 'El estado de resultados por rubro y por mes: lo que se dispara se ve en color.' },
     ] },
-  { id: 'cobros', tab: 'Cobros', img: DEMO_COBROS, alt: 'Movimientos de Mercado Pago con comisiones, impuestos y neto',
-    pasos: [
-      { x: 16.5, y: 24.4, t: 'Lo que te cuesta cobrar', d: 'Las comisiones de Mercado Pago, por medio de cobro.' },
-      { x: 31.5, y: 24.4, t: 'Impuestos y retenciones', d: 'Todo lo que te descuentan, sumado y en % de lo cobrado.' },
-      { x: 74.3, y: 52.5, t: 'Cada cobro, chequeado', d: 'Importe, comisión, impuestos y neto de cada operación. Se trae solo todos los días.' },
-    ] },
-  { id: 'conciliacion', tab: 'Conciliación', img: DEMO_CONCILIACION, alt: 'Conciliación de las ventas del POS con los cobros del banco',
-    pasos: [
-      { x: 2.5, y: 37.8, t: 'Tus ventas y tus cobros, lado a lado', d: 'Lo que vendiste en el POS de un lado y lo que entró al banco del otro.' },
-      { x: 11, y: 43.3, t: 'Se concilian solos', d: 'Por cupón, por importe o por hora: Lazarillo cruza cada venta con su cobro.' },
-      { x: 2.5, y: 22.9, t: 'Cuánto ya está chequeado', d: 'Los conciliados del período, con la diferencia de cada uno.' },
-      { x: 81, y: 22.9, t: 'Lo que falta, a la vista', d: 'Lo pendiente de cada lado y la diferencia, para resolverlo a mano.' },
-    ] },
+  { id: 'movil', tab: 'En el celular', movil: true, nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.', vistas: [
+      { sub: 'Inicio', img: DEMO_MOVIL, movil: true, alt: 'Tablero de resultados del dueño en el celular',
+        nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.',
+        pasos: [
+          { x: 4, y: 22.5, t: 'Cómo vas a cerrar el mes', d: 'Ventas y gastos proyectados al cierre, con lo real hasta hoy.' },
+          { x: 4, y: 42, t: 'Food cost, personal y mix', d: 'Contra el mes anterior, y cuánta plata es la diferencia.' },
+          { x: 4, y: 80.5, t: 'Cada gasto, por rubro', d: 'Cuánto se lleva cada rubro de lo que vendés.' },
+        ] },
+    { sub: 'Mes a mes', img: DEMO_MOVIL_MES, alt: 'Ventas de los últimos 6 meses en el celular, con el mes en curso proyectado',
+      pasos: [
+        { x: 4, y: 23, t: 'Tus ventas, mes a mes', d: 'En pesos, tickets o cubiertos; de 3 a 12 meses.' },
+        { x: 88, y: 57, t: 'El mes en curso, proyectado', d: 'Lo rayado es lo que falta vender para el cierre, según cómo venís.' },
+        { x: 4, y: 81, t: 'Contra tu promedio', d: 'La línea punteada es el promedio de los meses cerrados.' },
+      ] },
+    { sub: 'Noviembre año a año', img: DEMO_MOVIL_NOV, alt: 'Ventas de cada noviembre de los últimos 6 años en pesos de hoy',
+      pasos: [
+        { x: 4, y: 40, t: 'Elegís el mes', d: 'Por ejemplo noviembre: ves todos los noviembres de tu negocio.' },
+        { x: 52, y: 57, t: 'Cada noviembre, año contra año', d: 'En pesos de hoy, ajustados por inflación: comparás de verdad.' },
+        { x: 94, y: 69, t: 'Este año contra los anteriores', d: 'Y contra el promedio de los años cerrados.' },
+      ] },
+    { sub: 'Año contra año', img: DEMO_MOVIL_ANUAL, alt: 'Ventas acumuladas del año contra el mismo período de años anteriores',
+      pasos: [
+        { x: 4, y: 41, t: 'Lo que va del año', d: 'Del 1 de enero a hoy, contra el mismo período de cada año.' },
+        { x: 94, y: 66, t: 'Cómo viene este año', d: 'Todo en pesos de hoy, para que la inflación no te engañe.' },
+        { x: 4, y: 80, t: 'Contra el promedio', d: 'La línea punteada es el promedio de los años cerrados.' },
+      ] },
+  ] },
+  { id: 'mp', tab: 'Mercado Pago', nota: 'Todo lo que pasa por Mercado Pago: quién te compra, cuánto te cuesta cobrar y si cada venta entró.', vistas: [
+      { sub: 'Clientes', img: DEMO_CLIENTES, alt: 'Clientes que pagaron por Mercado Pago, con segmentos y días sin venir',
+        pasos: [
+          { x: 40.5, y: 12.8, t: 'Quién vuelve y quién no', d: 'Los que te pagan por Mercado Pago: cuántos repiten y su ticket promedio.' },
+          { x: 20.5, y: 28.7, t: 'Clientes en riesgo', d: 'Frecuentes, nuevos, dormidos: sabés a quién llamar antes de perderlo.' },
+          { x: 62.0, y: 35, t: 'Hace cuánto no vienen', d: 'Los días sin venir de cada uno. Exportás la lista para tus campañas.' },
+        ] },
+      { sub: 'Cobros', img: DEMO_COBROS, alt: 'Movimientos de Mercado Pago con comisiones, impuestos y neto',
+        pasos: [
+          { x: 16.5, y: 24.4, t: 'Lo que te cuesta cobrar', d: 'Las comisiones de Mercado Pago, por medio de cobro.' },
+          { x: 31.5, y: 24.4, t: 'Impuestos y retenciones', d: 'Todo lo que te descuentan, sumado y en % de lo cobrado.' },
+          { x: 74.3, y: 52.5, t: 'Cada cobro, chequeado', d: 'Importe, comisión, impuestos y neto de cada operación. Se trae solo todos los días.' },
+        ] },
+      { sub: 'Conciliación', img: DEMO_CONCILIACION, alt: 'Conciliación de las ventas del POS con los cobros del banco',
+        pasos: [
+          { x: 2.5, y: 37.8, t: 'Tus ventas y tus cobros, lado a lado', d: 'Lo que vendiste en el POS de un lado y lo que entró al banco del otro.' },
+          { x: 11, y: 43.3, t: 'Se concilian solos', d: 'Por cupón, por importe o por hora: Lazarillo cruza cada venta con su cobro.' },
+          { x: 2.5, y: 22.9, t: 'Cuánto ya está chequeado', d: 'Los conciliados del período, con la diferencia de cada uno.' },
+          { x: 81, y: 22.9, t: 'Lo que falta, a la vista', d: 'Lo pendiente de cada lado y la diferencia, para resolverlo a mano.' },
+        ] },
+  ] },
   { id: 'cocina', tab: 'Cocina', img: DEMO_COCINA, alt: 'Tablero de cocina en modo armar, con los platos y sus ingredientes por color',
     pasos: [
       { x: 83.0, y: 6.5, t: 'Elegís los platos', d: 'Con «+ Productos» armás la plaza: ensaladas, parrilla, postres.' },
@@ -481,7 +526,9 @@ const PRIORIDADES = ['Costos y precios', 'Rentabilidad', 'Operación y equipo', 
 function ComoFunciona() {
   const [tab, setTab] = useState(0);
   const [paso, setPaso] = useState(0);
-  const d = demos[tab];
+  const [sub, setSub] = useState(0);
+  const g = demos[tab];
+  const d = g.vistas ? { ...g, ...g.vistas[sub] } : g;
   return (
     <section className="demo" id="como-funciona">
       <div className="wrap">
@@ -489,9 +536,16 @@ function ComoFunciona() {
         <h2>Lo que ves todos los días con Lazarillo.</h2>
         <div className="dtabs" role="tablist">
           {demos.map((x, i) => (
-            <button key={x.id} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onClick={() => { setTab(i); setPaso(0); }}>{x.tab}</button>
+            <button key={x.id} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onClick={() => { setTab(i); setPaso(0); setSub(0); }}>{x.tab}</button>
           ))}
         </div>
+        {g.vistas && (
+          <div className="dsubs" role="tablist">
+            {g.vistas.map((v, i) => (
+              <button key={v.sub} role="tab" aria-selected={i === sub} className={i === sub ? 'on' : ''} onClick={() => { setSub(i); setPaso(0); }}>{v.sub}</button>
+            ))}
+          </div>
+        )}
         <div className="dbody">
           <div className={'dshot' + (d.movil ? ' movil' : '')}>
             <img src={d.img} alt={d.alt} loading="lazy" />
