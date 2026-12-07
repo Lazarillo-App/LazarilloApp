@@ -27,7 +27,7 @@ import { IconButton, Tooltip } from "@mui/material";  // sumarlo al import de MU
 import TuneIcon from '@mui/icons-material/Tune';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { getRedondeoConfig, saveRedondeoConfig } from '@/utils/redondeoUtils';
-import { esVendenPocoGroup, esARevisarGroup, MOTIVOS_A_REVISAR } from '@/utils/articuloGruposEspeciales';
+import { esVendenPocoGroup, esARevisarGroup, MOTIVOS_A_REVISAR, esNuevosGroup, fechaAlta, SIN_AGRUP_PLANA_MAX } from '@/utils/articuloGruposEspeciales';
 import { nombreAgrupacionVisible } from '@/utils/agrupacionNombre';
 import { useConfig } from '@/context/ConfigContext';
 import { BASE } from "@/servicios/apiBase";
@@ -139,7 +139,7 @@ const esTop20Group = (g) => {
   return n === "TOP 20";
 };
 // Top 20 y «Venden poco»: vistas automáticas por ventas, de solo lectura.
-const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g);
+const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g) || esNuevosGroup(g);
 
 const TABLE_TEXT = "#111827";
 const TABLE_MUTED = "#6b7280";
@@ -329,6 +329,7 @@ export default function TablaArticulos({
   abcVentas = null,
   acumuladoVentas = null,
   motivosARevisar = null, // «A revisar» (#167): Map id → motivo
+  altasNuevos = null, // «Nuevos» (07/12/2026): Map id → fecha de alta, del más nuevo al más viejo
   isStaff = false,
   filtroBusqueda = "",
   agrupacionSeleccionada,
@@ -1388,9 +1389,48 @@ export default function TablaArticulos({
         ventasByBranch: agrupByBranch,
         nombre: agrupacionSeleccionada?.nombre || '',
         // Top 20: cuánto del ingreso total del período explica (pedido de Diego, 05/11)
-        pctDelPeriodo: esVistaVentas(agrupacionSeleccionada) && totalVentasPeriodo > 0
+        pctDelPeriodo: esVistaVentas(agrupacionSeleccionada) && !esNuevosGroup(agrupacionSeleccionada) && totalVentasPeriodo > 0
           ? (totalVentasAgrup / totalVentasPeriodo) * 100 : null,
       });
+    }
+
+    // «Nuevos» (Diego 07/12/2026): una sola lista, del más nuevo al más viejo (hasta que se toca un
+    // título), cada fila con su fecha de alta.
+    if (esNuevosGroup(agrupacionSeleccionada)) {
+      const todos = sections.flatMap((sec) => sec.arts.map((a) => ({ a, sec })));
+      const orden = new Map([...(altasNuevos?.keys?.() || [])].map((id, k) => [Number(id), k]));
+      if (sortManual) todos.sort((x, y) => cmp(x.a, y.a));
+      else todos.sort((x, y) => (orden.get(Number(getId(x.a))) ?? 1e9) - (orden.get(Number(getId(y.a))) ?? 1e9));
+      for (const { a, sec } of todos) {
+        const id = getId(a);
+        rows.push({
+          kind: "item",
+          key: `I|nuevo|${id}`,
+          categoria: sec.categoria, subrubro: sec.subrubro,
+          alta: altasNuevos?.get?.(Number(id)) ?? null,
+          art: { ...a, id, precio: num(a.precio), costo: num(a.costo) },
+        });
+      }
+      return rows;
+    }
+
+    // «Sin agrupación» sin separar por rubro y subrubro, como las vistas automáticas (Diego 07/12/2026).
+    // En una carga inicial (muchos sin agrupar) se mantienen las separaciones: sirven para ordenar.
+    if (esTodoGroup(agrupacionSeleccionada) && !isStaff) {
+      const todos = sections.flatMap((sec) => sec.arts.map((a) => ({ a, sec })));
+      if (todos.length > 0 && todos.length <= SIN_AGRUP_PLANA_MAX) {
+        todos.sort((x, y) => cmp(x.a, y.a));
+        for (const { a, sec } of todos) {
+          const id = getId(a);
+          rows.push({
+            kind: "item",
+            key: `I|sin|${id}`,
+            categoria: sec.categoria, subrubro: sec.subrubro,
+            art: { ...a, id, precio: num(a.precio), costo: num(a.costo) },
+          });
+        }
+        return rows;
+      }
     }
 
     // Top 20: sin divisiones (pedido de Diego, 02/11) — una sola lista,
@@ -1519,7 +1559,7 @@ export default function TablaArticulos({
     }
 
     return rows;
-  }, [bloques, cmp, tableHeaderMode, getVentasAmount, esAgrupEspecifica, agrupacionSeleccionada, totalVentasPeriodo, agrupDeArticulo, sortBy, sortDir, sortManual, motivosARevisar]);
+  }, [bloques, cmp, tableHeaderMode, getVentasAmount, esAgrupEspecifica, agrupacionSeleccionada, totalVentasPeriodo, agrupDeArticulo, sortBy, sortDir, sortManual, motivosARevisar, altasNuevos, isStaff]);
 
   // Altura de cada tipo de fila (debe coincidir con el rowHeight del VirtualList)
   const rowH = useCallback((row) => (row?.kind === 'item' ? 60 : row?.kind === 'agrupacion-header' ? 0 : 42), []);
@@ -1831,7 +1871,7 @@ export default function TablaArticulos({
   // ofrece crear un artículo con la ayuda de Anthony. ──
   const TEXTOS_ART = {
     'art-encabezado': <>Estos son tus <b>artículos</b>: lo que vendés. En cada fila ves cuánto vendiste, cuánto te cuesta hacerlo según su receta, a cuánto lo vendés y qué parte del precio se va en costo.</>,
-    'art-agrupacion': <>Elegís qué mirar: <b>Todos</b>, <b>Top 20</b> (lo que más facturó), <b>Venden poco</b>, <b>A revisar</b> (recetas o costos sospechosos), <b>Promociones</b>, <b>Discontinuados</b> y las agrupaciones que armes. Debajo, cada rubro con lo que vendió.</>,
+    'art-agrupacion': <>Elegís qué mirar: <b>Todos</b>, <b>Top 20</b> (lo que más facturó), <b>Venden poco</b>, <b>A revisar</b> (recetas o costos sospechosos), <b>Nuevos</b> (los últimos 10 dados de alta y si les falta la receta), <b>Promociones</b>, <b>Discontinuados</b> y las agrupaciones que armes. Debajo, cada rubro con lo que vendió.</>,
     'art-rubro': <>La lista de la izquierda la ordenás por <b>Rubro</b> o por <b>SubRubro</b>.</>,
     'art-tab-listas': <>En <b>Listas</b> quedan los grupos de artículos que guardaste, para volver a encontrarlos con un clic.</>,
     'art-tab-pendientes': <>En <b>Pendientes</b> ves los cambios que propone tu equipo y esperan tu OK.</>,
@@ -2754,10 +2794,21 @@ export default function TablaArticulos({
           </span>
           {/* Hasta 2 líneas antes de truncar — en resoluciones angostas la columna se
               achica y con una sola línea el nombre quedaba cortado demasiado pronto. */}
+          {row.alta ? (
+            // «Nuevos» (07/12/2026): abajo del nombre, la fecha de alta y si todavía no tiene receta.
+            <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{a.nombre}</span>
+              <span style={{ fontSize: '0.7rem', color: '#94a3b8', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+                Alta {fechaAlta(row.alta)}
+                {!hayReceta && <span style={{ color: '#c2410c', fontWeight: 600 }}> · ⚠ sin receta</span>}
+              </span>
+            </span>
+          ) : (
           <span style={{
             overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
             whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.2, minWidth: 0, flex: 1,
           }}>{a.nombre}</span>
+          )}
           {/* Chip PROMO: marca las promociones en la tabla (Diego 11/11/2026). Mismo violeta que el buscador. */}
           {(a.origen === 'promo' || promoIds.has(Number(getId(a))) || promoGroupIds.has(Number(getId(a)))) && (
             <span title="Promoción" style={{
@@ -3355,7 +3406,8 @@ export default function TablaArticulos({
         const sc = conRecetaSinCosto(items);
         // Top 20 / Venden poco: el puesto sale de lo FACTURADO en el período; se muestra el puesto y
         // cuánto facturó cada uno, si no el orden no se entiende (Diego 30/11/2026).
-        const vistaVentas = esVistaVentas(agrupacionSeleccionada);
+        const vistaVentas = esVistaVentas(agrupacionSeleccionada) && !esNuevosGroup(agrupacionSeleccionada);
+        const altaDe = new Map(itemRows.map((r) => [String(r.art?.id), r.alta]));
         const puestoDe = new Map(itemRows.map((r) => [String(r.art?.id), r.puesto]));
         const motivoDe = new Map(itemRows.map((r) => [String(r.art?.id), r.motivoRevisar]));
         const modosCel = [{ id: 'costo', label: 'Costo' }, { id: 'precio', label: 'Precio' }, { id: 'unidades', label: 'Unidades' }];
@@ -3369,6 +3421,7 @@ export default function TablaArticulos({
             nombre: vistaVentas && puestoDe.get(String(a.id)) ? `${puestoDe.get(String(a.id))}. ${a.nombre}` : a.nombre,
             // «A revisar»: en vez de lo facturado, por qué está en la lista.
             sub: esARevisarGroup(agrupacionSeleccionada) ? motivoDe.get(String(a.id))
+              : esNuevosGroup(agrupacionSeleccionada) ? `Alta ${fechaAlta(altaDe.get(String(a.id)))}${tieneReceta(a) ? '' : ' · sin receta'}`
               : vistaVentas ? `${fmtCurrency(getVentasAmount(a.id) || 0)} facturado` : undefined,
             medio,
             pct: costoPct > 0 ? `${fmt(costoPct, 1)} %` : '—',

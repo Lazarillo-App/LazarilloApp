@@ -27,8 +27,8 @@ export const esTop20Group = (g) => norm(g?.nombre) === 'top 20';
 export const VENDEN_POCO_ID = -95;
 export const grupoVendenPoco = Object.freeze({ id: VENDEN_POCO_ID, nombre: 'Venden poco', articulos: [], _virtual: true });
 export const esVendenPocoGroup = (g) => Number(g?.id) === VENDEN_POCO_ID;
-// Vistas automáticas (Top 20, Venden poco y A revisar): solo lectura, sin gestión manual.
-export const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g);
+// Vistas automáticas (Top 20, Venden poco, A revisar y Nuevos): solo lectura, sin gestión manual.
+export const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g) || esNuevosGroup(g);
 
 // «A revisar» (Diego 30/11, #167): artículos con la receta o el costo sospechoso. Vista virtual como
 // «Venden poco» (no se guarda en la base), calculada en ArticulosMain con los mismos costos y precios
@@ -55,3 +55,25 @@ export function motivoARevisar({ costo, precio, vendio }) {
   if (!(c > 0) && vendio) return 'sinCosto';
   return null;
 }
+
+// «Nuevos» (Diego 07/12/2026): los últimos 10 artículos dados de alta, sin la carga inicial (un día con
+// 50 altas o más es la primera sincronización o una importación). Vista virtual como «A revisar»: la
+// lista la arma el servidor (GET /businesses/:id/nuevos) y ArticulosMain se queda con los que se ven.
+export const NUEVOS_ID = -97;
+export const NUEVOS_CANTIDAD = 10;
+export const grupoNuevos = Object.freeze({ id: NUEVOS_ID, nombre: 'Nuevos', articulos: [], _virtual: true });
+export function esNuevosGroup(g) { return Number(g?.id) === NUEVOS_ID; }
+
+// «Sin agrupación» se ve como una sola lista, sin separar por rubro y subrubro, igual que las vistas
+// automáticas (Diego 07/12/2026). En una carga inicial (más de SIN_AGRUP_PLANA_MAX artículos sin
+// agrupar) se mantienen las separaciones: ahí sirven para ordenar todo por primera vez.
+export const SIN_AGRUP_PLANA_MAX = 50;
+
+// Fecha de alta corta: «07/12».
+export const fechaAlta = (iso) => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'numeric', timeZone: 'America/Argentina/Buenos_Aires' })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}`;
+};

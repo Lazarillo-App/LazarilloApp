@@ -11,6 +11,7 @@ const DE_SISTEMA = {
   'top 20': 'Top 20',
   'venden poco': 'Venden poco',
   'a revisar': 'A revisar',
+  'nuevos': 'Nuevos',
   'todo': 'Sin agrupación',
   'sin agrupacion': 'Sin agrupación',
   'sin agrupar': 'Sin agrupación',
