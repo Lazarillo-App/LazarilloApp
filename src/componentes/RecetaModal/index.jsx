@@ -86,6 +86,7 @@ import { showAlert } from '@/servicios/appAlert';
 import SelectorRevisor from '../SelectorRevisor';
 import { downwardMenuProps } from '@/utils/menuProps';
 import EditarItemModal from '@/componentes/EditarItemModal';
+import AvisoPosArticulo from './AvisoPosArticulo';
 import CopiarLinkArticulo from '@/componentes/CopiarLinkArticulo';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
@@ -2910,6 +2911,11 @@ export default function RecetaModal({
           {consultaCel && agregarCelOpen && (
             <AgregarIngredienteCelular open onClose={() => setAgregarCelOpen(false)} onAgregar={agregarIngredienteCel}
               insumos={insumos} articulos={allArticulos} conArticulos={promoMode || modoPromoNueva} excluirArticuloId={articulo?.id} />
+          )}
+          {/* Artículo creado en Lazarillo: sin código del POS, o sin elegir qué nombre queda al vincular
+              (Diego 07/12/2026). En la Ficha lo resuelve el campo «Cód. del POS». */}
+          {conPestanasArt && !verFicha && !consultaCel && Number(articulo?.id) < 0 && (
+            <AvisoPosArticulo articuloId={articulo.id} onIrFicha={() => setTabArt('ficha')} />
           )}
           {/* ── BODY ── */}
           {/* minHeight 0: el cuerpo es lo que cede si no entra todo, así el pie y los botones
