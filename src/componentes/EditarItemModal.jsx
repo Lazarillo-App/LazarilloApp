@@ -300,6 +300,7 @@ export default function EditarItemModal({
         if (!vivo) return;
         const a = r?.articulo || {};
         if (esArticuloManual && a.codigo_pos) setD((p) => ({ ...p, codigoPos: String(a.codigo_pos) }));
+        if (esArticuloManual && typeof a.nombre_del_pos === 'boolean') setD((p) => ({ ...p, nombreDelPos: a.nombre_del_pos }));
         setNombrePos(a.nombre_maxi || a.nombre_original || null);
       })
       .catch(() => {});
