@@ -64,7 +64,7 @@ export default function EtiquetasSueltasModal({ abierto, onCerrar, businessId, c
             <span>Así sale ({medidas(cfg).nombre} · {medidas(cfg).ancho} × {medidas(cfg).alto} mm · {medidas(cfg).hoja ? 'varias por hoja' : '1 por corte'}):</span>
             {puede && <span onClick={() => setFormato(true)} style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer' }}>⚙ Formato</span>}
           </div>
-          <VistaEtiqueta cfg={cfg} etiqueta={{ titulo: etiqueta.titulo, centrado: true, grande: etiqueta.grande }} logo={logo} maxAncho={cel ? 260 : 300} />
+          <VistaEtiqueta cfg={cfg} etiqueta={{ titulo: etiqueta.titulo, centrado: true, grande: etiqueta.grande }} logo={logo} maxAncho={cel ? 240 : 250} />
         </div>
         {aviso && <span style={{ color: T.ok, fontSize: 13, fontWeight: 600 }}>{aviso}</span>}
       </div>

@@ -1,5 +1,6 @@
 // src/componentes/produccion/ui.jsx — piezas chicas con el tema de Diego (temaDiego).
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { T, FT, FB } from '@/componentes/ui/temaDiego';
 
 export function Boton({ children, onClick, activo, primario, peligro, deshabilitado, title, chico, style, type = 'button' }) {
@@ -41,22 +42,23 @@ export function Modal({ abierto, onCerrar, titulo, children, pie, ancho = 560, c
     return () => window.removeEventListener('keydown', f);
   }, [abierto, onCerrar]);
   if (!abierto) return null;
-  return (
-    <div onMouseDown={onCerrar} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: 1300, display: 'flex', alignItems: cel ? 'stretch' : 'center', justifyContent: 'center' }}>
+  const nodo = (
+    <div onMouseDown={(e) => { e.stopPropagation(); onCerrar?.(); }} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: 1300, display: 'flex', alignItems: cel ? 'stretch' : 'center', justifyContent: 'center', padding: cel ? 0 : 16, boxSizing: 'border-box' }}>
       <div onMouseDown={(e) => e.stopPropagation()} style={{
-        width: cel ? '100%' : ancho, maxWidth: cel ? '100%' : '94vw', maxHeight: cel ? '100%' : '90vh', background: T.band,
-        borderRadius: cel ? 0 : 16, boxShadow: T.sombra, border: cel ? 'none' : `1px solid ${T.border}`, display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
+        width: cel ? '100%' : ancho, maxWidth: cel ? '100%' : 'calc(100vw - 32px)', maxHeight: cel ? '100%' : 'calc(100dvh - 32px)', background: T.band,
+        borderRadius: cel ? 0 : 16, boxShadow: T.sombra, border: cel ? 'none' : `1px solid ${T.border}`, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: `1px solid ${T.border}` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${T.border}`, flexShrink: 0 }}>
           <div style={{ flex: 1, minWidth: 0 }}>{typeof titulo === 'string' ? <Titulo chico={cel}>{titulo}</Titulo> : titulo}</div>
           <span onClick={onCerrar} role="button" aria-label="Cerrar" style={{ cursor: 'pointer', color: T.text3, fontSize: 20, lineHeight: 1, padding: 4,
             ...(cel ? { minWidth: 44, minHeight: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', margin: -8 } : null) }}>✕</span>
         </div>
-        <div style={{ padding: 16, overflowY: 'auto', flex: 1 }}>{children}</div>
-        {pie && <div style={{ padding: cel ? '10px 16px calc(10px + env(safe-area-inset-bottom))' : '12px 16px', borderTop: `1px solid ${T.border}`, display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center', background: T.band }}>{pie}</div>}
+        <div style={{ padding: 16, overflowY: 'auto', flex: 1, minHeight: 0 }}>{children}</div>
+        {pie && <div style={{ padding: cel ? '10px 16px calc(10px + env(safe-area-inset-bottom))' : '12px 16px', borderTop: `1px solid ${T.border}`, display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center', background: T.band, flexShrink: 0 }}>{pie}</div>}
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(nodo, document.body) : nodo;
 }
 
 export function Campo({ label, children, ayuda, style }) {

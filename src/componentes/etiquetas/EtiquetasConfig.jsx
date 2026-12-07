@@ -63,12 +63,12 @@ function Formulario({ businessId, onGuardado }) {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FB }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontFamily: FB }}>
       <Texto sutil>Elegí cómo imprimís. Se imprime desde el navegador, con la impresora que tenga la compu, tablet o celular. Si no tienen impresora de etiquetas, la hoja A4 sale en cualquier impresora.</Texto>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6 }}>
         {FORMATOS.map((x) => (
           <button key={x.id} type="button" disabled={!puede} onClick={() => elegir(x.id)}
-            style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 12, cursor: puede ? 'pointer' : 'default', fontFamily: FB,
+            style={{ textAlign: 'left', padding: '8px 10px', borderRadius: 10, cursor: puede ? 'pointer' : 'default', fontFamily: FB,
               border: `1.5px solid ${cfg.formato === x.id ? T.ink : T.border2}`, background: cfg.formato === x.id ? '#EEF3FA' : T.band }}>
             <div style={{ fontWeight: 700, fontSize: 13.5, color: T.text }}>{x.nombre}</div>
             {x.detalle && <div style={{ fontSize: 12, color: T.text3, marginTop: 2 }}>{x.detalle}</div>}
@@ -94,7 +94,7 @@ function Formulario({ businessId, onGuardado }) {
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div>
           <div style={{ fontSize: 12, color: T.text3, marginBottom: 6 }}>Así sale ({medidas(cfg).ancho} × {medidas(cfg).alto} mm):</div>
-          <VistaEtiqueta cfg={cfg} etiqueta={EJEMPLO} logo={logo} />
+          <VistaEtiqueta cfg={cfg} etiqueta={EJEMPLO} logo={logo} maxAncho={250} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 220, flex: '1 1 220px' }}>
           <Boton deshabilitado={guardando} onClick={prueba}>🖨 {puede && sinGuardar ? 'Guardar e imprimir prueba' : 'Imprimir una de prueba'}</Boton>
