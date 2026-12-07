@@ -815,7 +815,16 @@ function Columna({ ctx, lado, titulo, niveles, placeholder }) {
 }
 
 function ColumnaFaltante({ ctx, lado, titulo, val }) {
-  const { datos, desplFalta, setDesplFalta, asignarFaltantes } = ctx;
+  const { datos, desplFalta, setDesplFalta, asignarFaltantes, kpi } = ctx;
+  // Sumar pide confirmación (Diego 07/12/2026: «me temo tocar por error y no poder volver atrás»):
+  // se guarda al instante y Cancelar no lo deshace.
+  const sumar = async (items, que) => {
+    const ok = await showConfirm(
+      `¿Sumar ${que} al KPI "${kpi?.nombre ?? ""}"? Se guarda al instante; para sacarlo, destildalo arriba en la lista.`,
+      { confirmText: "Sumar" }
+    );
+    if (ok) asignarFaltantes(lado, items);
+  };
   // Sin faltantes se mantiene la columna para que el otro lado conserve su
   // mitad, pero sin el título "Sin asignar": solo el estado.
   if (!val.faltantes.length)
@@ -848,7 +857,7 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
         }}
       >
         {titulo}
-        <span className="kfc-asig" onClick={(e) => { e.stopPropagation(); asignarFaltantes(lado, val.faltantes); }}>
+        <span className="kfc-asig" onClick={(e) => { e.stopPropagation(); sumar(val.faltantes, `los ${val.faltantes.length} sin asignar (${fmt(val.diferencia)})`); }}>
           Asignar todos
         </span>
       </div>
@@ -865,7 +874,7 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
               {/* Tildar el rubro suma solo lo que falta de ese rubro; tildar un ítem, solo ese (Diego 07/12/2026:
                   «no me deja tildar el producto para agregarlo de forma individual, solo asignar todos»). */}
               <span className="kfc-bx kfc-fbx" title={`Sumar los ${g.items.length} de este rubro al KPI`}
-                onClick={(e) => { e.stopPropagation(); asignarFaltantes(lado, g.items); }}>✓</span>
+                onClick={(e) => { e.stopPropagation(); sumar(g.items, `los ${g.items.length} de «${g.clave}» (${fmt(g.importe)})`); }}>✓</span>
               <span className={`kfc-chev${open ? " ab" : ""}`}>›</span>
               <span className="kfc-fn">
                 {g.clave}
@@ -875,7 +884,7 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
             </div>
             {open &&
               [...g.items].sort((a, b) => b.importe - a.importe).map((i) => (
-                <div key={i.id} className="kfc-fi kfc-fiact" title="Sumar al KPI" onClick={() => asignarFaltantes(lado, [i])}>
+                <div key={i.id} className="kfc-fi kfc-fiact" title="Sumar al KPI" onClick={() => sumar([i], `«${i.nombre}» (${fmt(i.importe)})`)}>
                   <span className="kfc-bx kfc-fbx">✓</span>
                   <span className="kfc-fn">{i.nombre}</span>
                   <span className="kfc-fv">{fmt(i.importe)}</span>
@@ -1009,7 +1018,8 @@ export default function KpiFoodCost({
     // al re-renderizar la lista el nodo clickeado deja de existir en el DOM
     const down = (e) => (dentro.current = !!raiz.current?.contains(e.target));
     // Tocar la guía de Anthony (Siguiente, Omitir) no cierra el panel (Diego 15/11/2026).
-    const up = (e) => { if (!dentro.current && !e?.target?.closest?.('[data-guia]')) setAbierto(false); };
+    // Tampoco un aviso de confirmación (Sumar al KPI, Eliminar): vive fuera del panel (Diego 07/12/2026).
+    const up = (e) => { if (!dentro.current && !e?.target?.closest?.('[data-guia], .MuiDialog-root, .MuiModal-root')) setAbierto(false); };
     document.addEventListener("mousedown", down, true);
     document.addEventListener("click", up);
     return () => {
