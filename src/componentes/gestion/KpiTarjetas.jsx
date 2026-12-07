@@ -36,7 +36,7 @@ const CELESTE = '#5BC2EA';
 const pc = (x) => (x == null ? '—' : `${(x * 100).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const ppTxt = (d) => `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toLocaleString('es-AR', { maximumFractionDigits: 1 })}`;
 
-export default function KpiTarjetas() {
+export default function KpiTarjetas({ zoom = 1 } = {}) {
   const { year, modo, sucursalCaja, busquedaActiva, businessId } = usePanelGestion();
   const { pdvId } = useDashboard();
   // Rol a medida: tarjetas que el rol no ve (sin rol a medida se ve todo).
@@ -101,12 +101,13 @@ export default function KpiTarjetas() {
   const verCanasta = rc && ver('canasta');
   const anchos = [ver('ventas') && '1fr', ver('equilibrio') && '1fr', ver('resultado') && '1fr', ver('mix') && '1.5fr', verCanasta && '1.1fr'].filter(Boolean);
   const columnas = [`${Math.max(1, anchos.length * 0.7).toFixed(1)}fr`, ...(enCurso ? ['1.4fr'] : []), ...(conMirar ? ['0.95fr'] : [])].join(' ');
+  const ampliado = zoom > 1.05;
   const aviseError = (p) => p.then((err) => { if (err) setAviso(err); });
 
   return (
     <Box sx={{ mb: 2 }}>
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { lg: columnas } }}>
-        <div>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: ampliado ? { xs: '1fr', md: enCurso && conMirar ? '1.35fr 1fr' : '1fr' } : { lg: columnas } }}>
+        <Box sx={{ minWidth: 0, gridColumn: ampliado ? '1 / -1' : undefined }}>
           <Grupo>
             <Box component="button" type="button" onClick={(ev) => setAnclaMes(ev.currentTarget)} disabled={cerrados.length < 2}
               title={cerrados.length < 2 ? undefined : 'Elegir otro mes cerrado'}
@@ -130,7 +131,7 @@ export default function KpiTarjetas() {
               </MenuItem>
             ))}
           </Menu>
-          <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr 1fr', md: anchos.join(' ') } }}>
+          <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: ampliado ? 'repeat(auto-fit, minmax(155px, 1fr))' : { xs: '1fr 1fr', md: anchos.join(' ') } }}>
             {ver('ventas') && <Tarjeta titulo="Ventas" activa={abierta === 'ventas'} onClick={() => toggle('ventas')}>
               <Grande>{fmtMillones(t.ventas)}</Grande>
               {t.ventasVsAnterior != null && (
@@ -177,7 +178,7 @@ export default function KpiTarjetas() {
               </Tarjeta>
             )}
           </Box>
-        </div>
+        </Box>
         {enCurso && (
           <div>
             <Grupo>{MES[enCurso - 1]} · proyección al cierre</Grupo>
@@ -307,7 +308,7 @@ function Grupo({ children }) {
   return <Box sx={{ mb: 0.75, fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'text.secondary' }}>{children}</Box>;
 }
 function Grande({ children, color }) {
-  return <Box component="b" sx={{ display: 'block', fontSize: 18, fontVariantNumeric: 'tabular-nums', lineHeight: 1.25, color }}>{children}</Box>;
+  return <Box component="b" sx={{ display: 'block', fontSize: 18, fontVariantNumeric: 'tabular-nums', lineHeight: 1.25, whiteSpace: 'nowrap', color }}>{children}</Box>;
 }
 function Chico({ children, color, sx }) {
   return <Box sx={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.4, color, ...sx }}>{children}</Box>;
@@ -319,7 +320,7 @@ function Tarjeta({ titulo, activa, deshabilitada, onClick, children }) {
       onClick={() => { if (!deshabilitada) onClick(); }}
       onKeyDown={(ev) => { if (!deshabilitada && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); onClick(); } }}
       sx={{
-        borderRadius: 3, border: 1, bgcolor: 'background.paper', px: 1.5, py: 1, textAlign: 'left', transition: 'background-color .15s',
+        minWidth: 0, borderRadius: 3, border: 1, bgcolor: 'background.paper', px: 1.5, py: 1, textAlign: 'left', transition: 'background-color .15s',
         cursor: deshabilitada ? 'default' : 'pointer',
         '&:hover': deshabilitada ? undefined : { bgcolor: 'grey.50' },
         borderColor: activa ? 'grey.900' : 'divider',

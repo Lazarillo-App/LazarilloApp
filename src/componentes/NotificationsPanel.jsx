@@ -60,6 +60,7 @@ const moduloDeRuta = (p) => (p.startsWith('/gestion') ? 'resultados'
   : (p.startsWith('/menu') || p.startsWith('/insumos') || p.startsWith('/agrupacioneslist')) ? 'recetas' : null);
 const esDeCuenta = (n) => n?.kind === 'access_request';
 const esDeRrhh = (n) => String(n?.kind || '').startsWith('rrhh_');
+const esAumentoBorrado = (n) => n?.kind === 'aumento_borrado' || n?.metadata?.kind === 'aumento_borrado';
 import { useBusiness } from '@/context/BusinessContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { http } from '../servicios/apiBusinesses';
@@ -153,6 +154,7 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
       const q = m.sucursal != null ? `?sucursal=${encodeURIComponent(m.sucursal)}` : '';
       await http(`/businesses/${businessId}/gestion/dashboard/canasta/aumentos${q}`, { method: 'POST', body: { fecha: m.fecha } });
       setAumentosDeshechos((x) => new Set(x).add(notif.id));
+      if (!notif.read && notif._backendId) markAsRead([notif._backendId]).catch(() => {});
       queryClient.invalidateQueries({ queryKey: ['gestionCanasta'] });
       showAlert('Listo: el aumento volvió a quedar anotado.', 'success');
     } catch {
@@ -454,10 +456,10 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
   }, [markAsRead]);
 
   const getIcon = (notif) => {
+    if (esAumentoBorrado(notif)) return '🏷️';
     if (notif?.source === 'ui') {
       const kind = notif.kind;
       if (kind === 'discontinue') return '⛔';
-      if (kind === 'aumento_borrado') return '🏷️';
       if (kind === 'group_create') return '🆕';
       if (kind === 'group_delete') return '🗑️';
       if (kind === 'group_rename') return '✏️';
@@ -581,20 +583,22 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
 
   // ✅ Badge: UI notifs + no leídas del backend (pedidos de acceso, sync, etc.)
   const badgeCount = unreadUiCount + (unreadCount || 0);
-  const noLeidaRecetas = (n) => !n.read && !esDeCuenta(n) && !esDeRrhh(n);
+  const avisosResultados = useMemo(() => merged.filter(esAumentoBorrado), [merged]);
+  const nAvisosRes = useMemo(() => avisosResultados.filter((n) => !n.read).length, [avisosResultados]);
+  const noLeidaRecetas = (n) => !n.read && !esDeCuenta(n) && !esDeRrhh(n) && !esAumentoBorrado(n);
   const nRecetas = useMemo(() => merged.filter(noLeidaRecetas).length, [merged]); // eslint-disable-line react-hooks/exhaustive-deps
   const nCuenta = useMemo(() => merged.filter((n) => !n.read && esDeCuenta(n)).length, [merged]);
   const nRrhh = useMemo(() => merged.filter((n) => !n.read && esDeRrhh(n)).length, [merged]);
   const hayRrhh = merged.some(esDeRrhh);
   // solapa a la que pertenece cada aviso
-  const enSolapa = (n, sol) => (sol === 'cuenta' ? esDeCuenta(n) : sol === 'rrhh' ? esDeRrhh(n) : !esDeCuenta(n) && !esDeRrhh(n));
+  const enSolapa = (n, sol) => (sol === 'cuenta' ? esDeCuenta(n) : sol === 'rrhh' ? esDeRrhh(n) : !esDeCuenta(n) && !esDeRrhh(n) && !esAumentoBorrado(n));
   const hayCuenta = merged.some(esDeCuenta);
   // El número de la campana es el del módulo donde estás; fuera de un módulo, el total.
-  const numeroCampana = moduloActual === 'resultados' ? actividad.nuevos
+  const numeroCampana = moduloActual === 'resultados' ? actividad.nuevos + nAvisosRes
     : moduloActual === 'recetas' ? nRecetas
       : moduloActual === 'rrhh' ? nRrhh
         : moduloActual === 'admins' && esSuper ? admins.nuevos
-          : nRecetas + nCuenta + nRrhh + (verResultados ? actividad.nuevos : 0) + admins.nuevos;
+          : nRecetas + nCuenta + nRrhh + (verResultados ? actividad.nuevos + nAvisosRes : nAvisosRes) + admins.nuevos;
   const abrirCampana = () => {
     setSolapa(moduloActual === 'resultados' && verResultados ? 'resultados'
       : moduloActual === 'recetas' ? 'recetas'
@@ -774,7 +778,7 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
           {deEquipo(notif) && notif.metadata?.actor_nombre && (
             <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>por {notif.metadata.actor_nombre}</Typography>
           )}
-          {notif.kind === 'aumento_borrado' && (
+          {esAumentoBorrado(notif) && (
             <Box sx={{ display: 'flex', gap: 1.5, mt: 0.25 }}>
               {aumentosDeshechos.has(notif.id)
                 ? <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'success.main' }}>Deshecho ✓</Typography>
@@ -917,7 +921,7 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 2, pb: 1.25, flexWrap: 'wrap' }}>
           {[
-            verResultados && { id: 'resultados', nombre: 'Resultados', n: actividad.nuevos },
+            verResultados && { id: 'resultados', nombre: 'Resultados', n: actividad.nuevos + nAvisosRes },
             { id: 'recetas', nombre: 'Recetas', n: nRecetas },
             (hayRrhh || moduloActual === 'rrhh') && { id: 'rrhh', nombre: 'RRHH', n: nRrhh },
             hayCuenta && { id: 'cuenta', nombre: 'Cuenta', n: nCuenta },
@@ -964,6 +968,12 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
           ) : solapa === 'resultados' ? (
             <ScopeGestion>
               <Box sx={{ pt: 1 }}>
+                {avisosResultados.length > 0 && (
+                  <>
+                    {avisosResultados.map((notif) => renderAviso(notif))}
+                    <Divider sx={{ my: 0.75 }} />
+                  </>
+                )}
                 <ActividadContenido vistoAlAbrir={vistoAlAbrir} onVer={(v) => { setVerFactura(v); cerrarCampana(); }} />
               </Box>
             </ScopeGestion>

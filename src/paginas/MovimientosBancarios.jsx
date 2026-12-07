@@ -56,6 +56,23 @@ const claveMx = (id) => {
   if (!/^\d+$/.test(s)) return '';
   return s.length > 10 ? `${s.slice(0, 9)}${s.slice(-1)}` : s;
 };
+// Etiqueta legible para salidas (#184): evita mostrar códigos crudos de MP («payout», «payment», «Varios»).
+const DETALLE_CRUDO_SALIDA = {
+  payout: 'Retiro a cuenta bancaria',
+  payment: 'Pago con Mercado Pago',
+  varios: 'Transferencia enviada',
+};
+function etiquetaSalida(f) {
+  const rawDet = String(f.detalle || '').trim();
+  const detBajo = rawDet.toLowerCase();
+  const detLimpio = DETALLE_CRUDO_SALIDA[detBajo]
+    ? (detBajo === 'varios' && f.tipo !== 'Transferencia' ? 'Pago con Mercado Pago' : DETALLE_CRUDO_SALIDA[detBajo])
+    : rawDet;
+  const principal = f.quien || detLimpio || (f.tipo === 'Retiro' ? 'Retiro de Mercado Pago' : f.tipo === 'Transferencia' ? 'Transferencia enviada' : 'Pago con Mercado Pago');
+  const secundario = f.quien && rawDet && !DETALLE_CRUDO_SALIDA[detBajo] && rawDet.toLowerCase() !== f.quien.toLowerCase() ? rawDet : '';
+  return { principal, secundario };
+}
+
 function normalizar(banco = [], egresos = [], devoluciones = []) {
   const ent = banco.map((b) => {
     const bruto = Number(b.imp) || 0;
@@ -85,9 +102,10 @@ function normalizar(banco = [], egresos = [], devoluciones = []) {
     const imp = Math.abs(Number(e.imp) || 0);
     return {
       id: String(e.id), lado: 'salida', fecha: String(e.fecha || '').slice(0, 10), hora: e.hora || '',
-      tipo: e.tipo || 'Egreso', medio: e.medio || '—', quien: '', detalle: e.detalle || '',
+      tipo: e.tipo || 'Egreso', medio: e.medio || '—', quien: e.destinatario || '', detalle: e.detalle || '',
+      destinoCuenta: e.destinoCuenta || '',
       bruto: imp, comision: 0, retenciones: null, neto: -imp,
-      ref: e.ref || '', doc: '', acredita: '', cuotas: null, caja: '', tarjeta: '',
+      ref: e.ref || '', doc: fmtDoc(e.doc, e.docTipo), acredita: '', cuotas: null, caja: '', tarjeta: '',
       op: /^\d+$/.test(String(e.mpId || '')) ? String(e.mpId) : '', claveMx: claveMx(e.mpId), cuenta: e.cuenta ? String(e.cuenta) : '',
     };
   });
@@ -238,11 +256,11 @@ export default function MovimientosBancarios() {
   const nombreCuenta = (id) => cuentasMp.find((c) => String(c.user_id) === String(id))?.nickname || (id ? `#${id}` : '—');
   // Qué compara cada columna (filtro y orden) y qué se busca en las de texto.
   const valorDe = (f, k) => ({
-    fecha: f.fecha, hora: f.hora, tipo: f.tipo, pagador: f.lado === 'salida' ? f.detalle : f.quien, email: f.email,
+    fecha: f.fecha, hora: f.hora, tipo: f.tipo, pagador: f.lado === 'salida' ? etiquetaSalida(f).principal : f.quien, email: f.email,
     detalle: f.detalle, medio: f.medio, op: f.op, ref: f.ref, acredita: f.acredita, cuotas: f.cuotas ? String(f.cuotas) : '',
     tarjeta: f.tarjeta, caja: f.caja, cuenta: f.cuenta, importe: f.bruto, comision: f.comision || 0, retenciones: f.retenciones || 0, neto: f.neto,
   }[k]);
-  const textoDe = (f, k) => (k === 'pagador' ? `${valorDe(f, k) || ''} ${f.doc || ''}` : valorDe(f, k));
+  const textoDe = (f, k) => (k === 'pagador' ? `${valorDe(f, k) || ''} ${f.destinoCuenta || ''} ${f.doc || ''} ${f.detalle || ''}` : valorDe(f, k));
   const ordenDe = (f, k) => (k === 'fecha' ? `${f.fecha} ${f.hora || ''}` : valorDe(f, k) ?? '');
   const base = useMemo(() => {
     const q = buscar.trim().toLowerCase();
@@ -250,7 +268,7 @@ export default function MovimientosBancarios() {
       && (kpiSel !== 'comision' || f.comision > 0)
       && (kpiSel !== 'impuestos' || (f.retenciones || 0) > 0)
       && (kpiSel !== 'personal' || personales.has(f.id))
-      && (!q || `${f.quien} ${f.email || ''} ${f.detalle} ${f.tipo} ${f.ref} ${f.doc} ${f.op} ${f.claveMx}`.toLowerCase().includes(q) || String(Math.round(f.bruto)).includes(q.replace(/\D/g, '') || '§')));
+      && (!q || `${f.quien} ${f.destinoCuenta || ''} ${f.email || ''} ${f.detalle} ${f.tipo} ${f.ref} ${f.doc} ${f.op} ${f.claveMx}`.toLowerCase().includes(q) || String(Math.round(f.bruto)).includes(q.replace(/\D/g, '') || '§')));
   }, [delPeriodo, lado, buscar, kpiSel, personales]);
   const visibles = useMemo(() => {
     const ks = Object.keys(filtros).filter((k) => filtroActivo(filtros[k]));
@@ -289,8 +307,9 @@ export default function MovimientosBancarios() {
       const XLSX = await import('xlsx');
       const n = (v) => (v ? Math.round(Number(v) * 100) / 100 : 0);
       const filas = visibles.map((f) => ({
-        Fecha: f.fecha, Hora: f.hora || '', Tipo: f.tipo, 'Pagador / detalle': f.lado === 'salida' ? (f.detalle || '') : (f.quien || ''),
-        'CUIT / DNI': f.doc || '', Email: f.email || '', Descripción: f.lado === 'entrada' && f.detalle !== 'Varios' ? (f.detalle || '') : '', Medio: f.medio || '',
+        Fecha: f.fecha, Hora: f.hora || '', Tipo: f.tipo, 'Pagador / Destinatario': f.lado === 'salida' ? etiquetaSalida(f).principal : (f.quien || ''),
+        'CBU / CVU destino': f.destinoCuenta || '',
+        'CUIT / DNI': f.doc || '', Email: f.email || '', Descripción: f.lado === 'entrada' && f.detalle !== 'Varios' ? (f.detalle || '') : (f.lado === 'salida' ? etiquetaSalida(f).secundario : ''), Medio: f.medio || '',
         'Nº operación': f.op ? String(f.op) : '', 'Cupón (POS)': f.claveMx || '', 'Referencia externa': f.ref || '',
         ...(variasCuentas ? { Cuenta: nombreCuenta(f.cuenta) } : {}),
         Acreditación: f.acredita || '', Cuotas: f.cuotas || '', Tarjeta: f.tarjeta ? `•••• ${f.tarjeta}` : '', 'Caja / QR': f.caja || '',
@@ -341,7 +360,8 @@ export default function MovimientosBancarios() {
     };
   }, [delPeriodo, personales]);
 
-  const pagina = { maxWidth: 1180, margin: '0 auto', padding: cel ? '14px 12px 32px' : '18px 22px 40px', fontFamily: "'Archivo', system-ui, sans-serif", color: T.txt };
+  // Ancho amplio en desktop (#184): con 1180 px se cortaban Neto y Personal aun en pantallas de 1920 px.
+  const pagina = { maxWidth: 1680, margin: '0 auto', padding: cel ? '14px 12px 32px' : '18px 20px 40px', fontFamily: "'Archivo', system-ui, sans-serif", color: T.txt };
   const chip = (on) => ({
     fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 500, height: 34, padding: '0 12px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
     border: `1px solid ${on ? T.celeste : 'rgba(21,33,62,.16)'}`, background: on ? '#5BC2EA1F' : '#fff', color: on ? '#12627F' : T.txt,
@@ -480,8 +500,8 @@ export default function MovimientosBancarios() {
   // En el celular, alto para el dedo (44 px); en la compu, el de la fila.
   const altoBoton = typeof window !== 'undefined' && window.innerWidth < 720 ? 44 : 30;
   // encabezado con el color de la app (las tablas toman el color del negocio): texto blanco
-  const th = { padding: '8px 10px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.4px', color: '#fff', fontWeight: 700, position: 'sticky', top: 0, zIndex: 1, background: 'var(--color-primary, #2492C8)', textAlign: 'center', whiteSpace: 'nowrap' };
-  const td = { padding: '7px 10px', fontSize: 13, borderBottom: `1px solid ${T.line2}`, textAlign: 'center', whiteSpace: 'nowrap' };
+  const th = { padding: '8px 8px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.35px', color: '#fff', fontWeight: 700, position: 'sticky', top: 0, zIndex: 1, background: 'var(--color-primary, #2492C8)', textAlign: 'center', whiteSpace: 'nowrap' };
+  const td = { padding: '7px 8px', fontSize: 13, borderBottom: `1px solid ${T.line2}`, textAlign: 'center', whiteSpace: 'nowrap' };
   const num = { ...td, fontFamily: "'Sora', sans-serif", fontWeight: 600 };
 
   return (
@@ -625,7 +645,7 @@ export default function MovimientosBancarios() {
           {hayFiltros && (
             <button type="button" onClick={() => setFiltros({})} style={{ ...chip(false), color: T.rojo }}>✕ Quitar filtros de columnas</button>
           )}
-          <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar pagador, email, importe, Nº de operación o cupón del POS"
+          <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar pagador, destinatario, CBU/CVU, importe, Nº de operación o cupón"
             style={{ ...campo, flex: cel ? '1 1 100%' : '1 1 0', minWidth: cel ? 0 : 180, height: cel ? 40 : campo.height }} />
           <button type="button" onClick={exportar} disabled={!visibles.length || exportando} title="Bajar a Excel lo que se ve: período y filtros elegidos"
             style={{ ...chip(false), fontWeight: 700, background: T.celeste, border: 'none', color: '#12111F', opacity: !visibles.length || exportando ? 0.5 : 1 }}>
@@ -663,7 +683,7 @@ export default function MovimientosBancarios() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
                   <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: f.lado === 'salida' ? T.txt : (f.quien ? T.txt : T.txt3) }}>
-                    {f.lado === 'salida' ? (f.detalle || '—') : (f.quien || 'sin nombre')}
+                    {f.lado === 'salida' ? `${etiquetaSalida(f).principal}${f.destinoCuenta ? ` · ${f.destinoCuenta}` : ''}` : (f.quien || 'sin nombre')}
                   </span>
                   {f.neto != null && f.neto !== f.bruto && <span style={{ fontSize: 12, color: f.neto >= 0 ? T.verde : T.rojo, fontWeight: 700, whiteSpace: 'nowrap' }}>neto {pesos(f.neto)}</span>}
                 </div>
@@ -689,12 +709,13 @@ export default function MovimientosBancarios() {
               {COLUMNAS.filter((c) => ve(c.k)).map((c) => {
                 const act = filtroActivo(filtros[c.k]);
                 const ord = orden.k === c.k;
+                const labelCol = c.k === 'pagador' ? (lado === 'salida' ? 'Destinatario' : lado === 'entrada' ? 'Pagador' : 'Pagador / Destinatario') : c.l;
                 return (
                   <th key={c.k} style={{ ...(c.k === 'pagador' || c.k === 'detalle' || c.k === 'email' ? { ...th, textAlign: 'left' } : th), padding: 0 }}>
-                    <button type="button" onClick={(e) => abrirMenu(e, c.k)} title={`Ordenar o filtrar ${c.l}`}
-                      style={{ all: 'unset', boxSizing: 'border-box', width: '100%', padding: '8px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
+                    <button type="button" onClick={(e) => abrirMenu(e, c.k)} title={`Ordenar o filtrar ${labelCol}`}
+                      style={{ all: 'unset', boxSizing: 'border-box', width: '100%', padding: '8px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
                         justifyContent: c.k === 'pagador' || c.k === 'detalle' || c.k === 'email' ? 'flex-start' : 'center', background: act ? 'rgba(255,255,255,.18)' : 'transparent' }}>
-                      {c.l}
+                      {labelCol}
                       <span style={{ fontSize: 9, opacity: act || ord ? 1 : 0.6 }}>{act ? '⏷' : ord ? (orden.asc ? '▲' : '▼') : '▾'}</span>
                     </button>
                   </th>
@@ -710,8 +731,18 @@ export default function MovimientosBancarios() {
                   {ve('tipo') && <td style={td}>
                     <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, ...PILL[f.lado] }}>{f.tipo}</span>
                   </td>}
-                  {ve('pagador') && <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', minWidth: 170, maxWidth: 380, lineHeight: 1.3 }}>
-                    {f.lado === 'salida' ? <span>{f.detalle || '—'}</span> : (
+                  {ve('pagador') && <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', minWidth: 150, maxWidth: 340, lineHeight: 1.3 }}>
+                    {f.lado === 'salida' ? (() => {
+                      const s = etiquetaSalida(f);
+                      return (
+                        <>
+                          <span>{s.principal}</span>
+                          {s.secundario ? <span style={{ display: 'block', color: T.txt3, fontSize: 12 }}>{s.secundario}</span> : null}
+                          {f.destinoCuenta ? <span style={{ display: 'block', color: T.txt3, fontSize: 11.5, fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' }}>CBU/CVU {f.destinoCuenta}</span> : null}
+                          {f.doc ? <span style={{ display: 'block', color: T.txt3, fontSize: 12, whiteSpace: 'nowrap' }}>{f.doc}</span> : null}
+                        </>
+                      );
+                    })() : (
                       <>
                         {f.quien ? <span>{f.quien}</span> : <span style={{ color: T.txt3 }}>sin nombre</span>}
                         {f.doc ? <span style={{ display: 'block', color: T.txt3, fontSize: 12, whiteSpace: 'nowrap' }}>{f.doc}</span> : null}

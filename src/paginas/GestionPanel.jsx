@@ -480,7 +480,7 @@ function GestionPanelContenido() {
         </Box>
       )}
       {/* Tarjetas del último mes cerrado + proyección del que corre. */}
-      {verPanel && mostrarTarjetas && <Box ref={refsTour.tarjetas} sx={{ zoom: celuParado ? 1 : zoomPanel }}><BloqueSeguro nombre="las tarjetas del mes"><KpiTarjetas /></BloqueSeguro></Box>}
+      {verPanel && mostrarTarjetas && <Box ref={refsTour.tarjetas} sx={{ zoom: celuParado ? 1 : zoomPanel }}><BloqueSeguro nombre="las tarjetas del mes"><KpiTarjetas zoom={celuParado ? 1 : zoomPanel} /></BloqueSeguro></Box>}
 
       {verPanel && <Paper variant="outlined" sx={{ flex: 1, minHeight: 360, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: 3,
         // Maximizada: ocupa toda la ventana, debajo de los modales (zIndex 1300) para que el detalle se abra encima.
