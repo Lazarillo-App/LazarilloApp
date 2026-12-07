@@ -955,6 +955,7 @@ export default function LazarilloLanding() {
 
       <ComoFunciona />
 
+
       {/* MARCAS: clientes en banda oscura que se mueve */}
       <section className="marca">
         <div className="t">Ya lo usan</div>
