@@ -300,6 +300,22 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
   .diff p{font-size:28px;} .cta h2{font-size:30px;} .hero h1,.ases-top h2{font-size:32px;} .dbody{grid-template-columns:1fr;} .fgrid{grid-template-columns:1fr 1fr;} .navtabs{display:none!important;} .navsel{display:block;} .demo h2,.funcs h2{font-size:28px;} .dpin{width:24px;height:24px;font-size:11px;border-width:1.5px;} .dtabs{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px;scrollbar-width:none;} .dtabs button{flex:none;padding:0 16px;font-size:14px;} .ases-top .sub{font-size:17px;} .ases-top .sub .solo{font-size:20px;}
 }
 @media(max-width:560px){.fgrid{grid-template-columns:1fr;}}
+/* Revisión general (07/12/2026): mismo título y mismo aire en todas las secciones. */
+.relato h2,.demo h2,.clientes h2,.integra h2,.funcs h2,.servicios h2,.faq h2,.principios h2,.vision h2{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.12;}
+.relato,.demo,.clientes,.integra,.vision,.faq,.servicios,.principios{padding-top:88px;padding-bottom:88px;}
+.demo{background:#fff;}
+section[id]{scroll-margin-top:84px;}
+footer .flinks{display:flex;gap:22px;flex-wrap:wrap;}
+footer .flinks a{color:rgba(255,255,255,.75);text-decoration:none;font-size:14px;font-weight:600;}
+footer .flinks a:hover{color:var(--sky);}
+.rail{display:none;}
+@media(min-width:1600px){.lz,.rail{zoom:1.1;} nav .wrap{max-width:1232px;height:80px;} nav img{height:44px;} .navtabs a,.btn-link{font-size:17px;} nav .btn-sky{font-size:16px;padding:12px 24px;}
+ .rail{display:flex;flex-direction:column;gap:2px;position:fixed;left:20px;top:50%;transform:translateY(-50%);z-index:40;width:130px;border-left:2px solid var(--line);}
+ .rail a{font-family:'Sora',system-ui,sans-serif;font-size:13px;font-weight:600;color:#8a93a3;text-decoration:none;padding:7px 0 7px 14px;margin-left:-2px;border-left:2px solid transparent;transition:color .15s,border-color .15s;}
+ .rail a:hover{color:var(--ink);}
+ .rail a.on{color:var(--skydeep);border-left-color:var(--sky);}}
+@media(min-width:1880px){.lz,.rail{zoom:1.22;} nav .wrap{max-width:1366px;height:88px;} nav img{height:48px;} .navtabs{gap:36px;} .navtabs a,.btn-link{font-size:18px;} nav .btn-sky{font-size:17px;padding:13px 26px;}}
+@media(max-width:820px){.relato h2,.demo h2,.clientes h2,.integra h2,.funcs h2,.servicios h2,.faq h2,.principios h2,.vision h2{font-size:30px;}.relato,.demo,.clientes,.integra,.vision,.faq,.servicios,.principios{padding-top:60px;padding-bottom:60px;}footer .wrap{flex-direction:column;align-items:flex-start;}footer .c{text-align:left;}}
 @media(max-width:380px){.hero h1,.ases-top h2{font-size:30px;} nav .wrap{gap:8px;} .navsel>button{font-size:13px;gap:6px;} .btn-link{font-size:13px;}}`;
 
 const marqueeChips = [
@@ -335,8 +351,8 @@ const demos = [
   { id: 'costos', tab: 'Costos y precios', img: DEMO_COSTOS, alt: 'Tabla de artículos con costo, precio y costo % contra el objetivo',
     pasos: [
       { x: 48.5, y: 8, t: 'Cuánto te cuesta cada plato', d: 'Sale de su receta y se actualiza con cada compra. Debajo, el precio que necesitás para llegar a tu objetivo.' },
-      { x: 70.0, y: 7, t: 'Qué parte del precio se va en costo', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
-      { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Si el sugerido supera tu precio, lo tomás con un clic. También podés subir un % a todo un rubro.' },
+      { x: 70.0, y: 7, t: 'Qué parte del precio se va en mercadería', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
+      { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Sugerencias de actualización de precios que podés tomar con un clic. También podés subir un % a todo un rubro, agrupación o menú.' },
     ] },
   { id: 'movil', tab: 'En el celular', img: DEMO_MOVIL, movil: true, alt: 'Tablero de resultados del dueño en el celular',
     nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.',
@@ -442,7 +458,6 @@ const asesores = [
   { ini: 'MV', nm: 'Mairene Villasmil', rol: 'Gastronómica operativa', exp: 'Programadora', esp: 'Implementaciones' },
 ];
 
-const visionChips = ["Compras", "Recursos Humanos", "Stock", "Política de precios", "Resultados"];
 const WA = "https://wa.me/5491163989934";
 
 // «Preguntale a la IA qué es Lazarillo» (idea tomada de Yurest, 15/11/2026).
@@ -613,6 +628,32 @@ function ContactModal({ onClose }) {
   );
 }
 
+// Índice lateral (Diego 07/12/2026): en pantallas anchas, a la izquierda, con la sección donde estás.
+const RAIL = {
+  sistema: [['que-hace', 'Qué cambia'], ['como-funciona', 'Cómo funciona'], ['clientes', 'Clientes'], ['integraciones', 'Integraciones'], ['contacto', 'Empezá']],
+  asesoria: [['asesores', 'Cómo trabajamos'], ['servicios', 'Qué hacemos'], ['principios', 'Principios'], ['equipo', 'Equipo'], ['faq', 'Preguntas'], ['contacto', 'Empezá']],
+};
+function IndiceLateral({ items }) {
+  const [activo, setActivo] = useState(items[0][0]);
+  React.useEffect(() => {
+    const medir = () => {
+      let a = items[0][0];
+      for (const [id] of items) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < window.innerHeight * 0.4) a = id; }
+      setActivo(a);
+    };
+    medir(); window.addEventListener('scroll', medir, { passive: true });
+    return () => window.removeEventListener('scroll', medir);
+  }, [items]);
+  return (
+    <div className="rail" role="navigation" aria-label="Secciones">
+      {items.map(([id, t]) => (
+        <a key={id} href={'#' + id} className={id === activo ? 'on' : ''}
+          onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t}</a>
+      ))}
+    </div>
+  );
+}
+
 export default function LazarilloLanding() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -630,6 +671,7 @@ export default function LazarilloLanding() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
+      {!enFuncs && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
 
       {showModal && <ContactModal onClose={() => setShowModal(false)} />}
 
@@ -655,6 +697,7 @@ export default function LazarilloLanding() {
           </div>
         </div>
       </nav>
+      <div className="lz">
 
       {enSistema && (
         <>
@@ -854,7 +897,7 @@ export default function LazarilloLanding() {
           <h2>Empezás por el menú. Después, todo el negocio.</h2>
           <p>Desde el corazón del restaurante, Lazarillo se extiende a cada área que hoy no ves.</p>
           <div className="chips">
-            {visionChips.map((c) => <span className="chip" key={c}>{c}</span>)}
+            <Link className="btn btn-sky" to="/funcionalidades">Ver todas las funcionalidades →</Link>
           </div>
         </div>
       </section>
@@ -881,7 +924,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* SERVICIOS */}
-      <section className="servicios">
+      <section className="servicios" id="servicios">
         <div className="wrap">
           <div className="kick">Qué hacemos</div>
           <h2>Vamos a donde más se mueve tu resultado.</h2>
@@ -894,7 +937,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* CÓMO PENSAMOS */}
-      <section className="principios">
+      <section className="principios" id="principios">
         <div className="wrap">
           <div className="kick">Nuestros principios</div>
           <h2>Así tomamos decisiones.</h2>
@@ -908,7 +951,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* EQUIPO */}
-      <section className="asesores equipo">
+      <section className="asesores equipo" id="equipo">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Quiénes te acompañan</div>
           <h2 style={{ fontSize: 34 }}>El equipo</h2>
@@ -927,7 +970,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* PREGUNTAS FRECUENTES */}
-      <section className="faq">
+      <section className="faq" id="faq">
         <div className="wrap">
           <div className="kick">Preguntas frecuentes</div>
           <h2>Lo que nos preguntan antes de empezar.</h2>
@@ -971,6 +1014,9 @@ export default function LazarilloLanding() {
       <footer>
         <div className="wrap">
           <img src={LOGO} alt="Lazarillo" />
+          <div className="flinks">
+            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
+          </div>
           <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a><br />© Lazarillo · Conectamos con lo que no ves</div>
         </div>
       </footer>
@@ -981,6 +1027,7 @@ export default function LazarilloLanding() {
           <path d="M16 .4C7.4.4.4 7.4.4 16c0 2.8.7 5.5 2.1 7.9L.3 31.7l8-2.1c2.3 1.3 4.9 1.9 7.6 1.9h.1c8.6 0 15.6-7 15.6-15.6 0-4.2-1.6-8.1-4.6-11C24.1 2 20.2.4 16 .4zm0 28.5h-.1c-2.4 0-4.7-.6-6.7-1.9l-.5-.3-5 1.3 1.3-4.9-.3-.5C3.3 21 2.7 18.5 2.7 16 2.7 8.7 8.7 2.8 16 2.8c3.5 0 6.8 1.4 9.3 3.9 2.5 2.5 3.9 5.8 3.9 9.3 0 7.3-6 13.2-13.2 13.2zm7.2-9.9c-.4-.2-2.3-1.1-2.7-1.3-.4-.1-.6-.2-.9.2-.3.4-1 1.3-1.2 1.5-.2.2-.4.3-.8.1-.4-.2-1.7-.6-3.2-2-1.2-1.1-2-2.4-2.2-2.8-.2-.4 0-.6.2-.8.2-.2.4-.4.5-.7.2-.2.2-.4.4-.6.1-.3.1-.5 0-.7-.1-.2-.9-2.2-1.3-3-.3-.8-.7-.7-.9-.7h-.8c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.2s1.4 3.7 1.5 3.9c.2.3 2.7 4.2 6.6 5.9.9.4 1.6.6 2.2.8.9.3 1.8.2 2.4.2.7-.1 2.3-.9 2.6-1.9.3-.9.3-1.7.2-1.9-.1-.1-.3-.2-.7-.4z" />
         </svg>
       </a>
+      </div>
     </>
   );
 }
