@@ -8,12 +8,12 @@ import { conSucursal } from '@/servicios/apiProduccion';
 
 export const FORMATOS = [
   { id: 'a4', nombre: 'Hoja A4 · impresora común', detalle: 'Varias por hoja (63,5 × 38 mm) para recortar o en hojas autoadhesivas. Funciona con cualquier impresora.', ancho: 63.5, alto: 38.1, hoja: true },
-  { id: 'brother62', nombre: 'Brother 62 mm continuo (DK-22205)', detalle: 'Rollo continuo: el largo lo elegís vos.', ancho: 62, alto: 40, largo: true },
+  { id: 'brother62', nombre: 'Brother 62 mm continuo (DK-22205)', detalle: 'Rollo continuo: 1 etiqueta por corte, largo compacto editable.', ancho: 62, alto: 34, largo: true },
   { id: 'brother29x62', nombre: 'Brother 29 × 62 mm (DK-11209)', ancho: 62, alto: 29 },
   { id: 'brother29x90', nombre: 'Brother 29 × 90 mm (DK-11201)', ancho: 90, alto: 29 },
   { id: 'termica50x25', nombre: 'Térmica 50 × 25 mm', ancho: 50, alto: 25 },
   { id: 'termica60x40', nombre: 'Térmica 60 × 40 mm', ancho: 60, alto: 40 },
-  { id: 'medida', nombre: 'A medida', detalle: 'Ancho y alto en milímetros.', ancho: 60, alto: 40, medida: true },
+  { id: 'medida', nombre: 'A medida', detalle: 'Ancho y alto en milímetros (1 etiqueta por corte).', ancho: 60, alto: 34, medida: true },
 ];
 
 export const CONFIG_INICIAL = { formato: 'a4', ancho_mm: null, alto_mm: null, con_logo: false, configurado: false };
@@ -51,24 +51,29 @@ export function htmlEtiqueta(e, logo) {
 /** Documento completo (para imprimir o para la vista previa). */
 export function documento({ cfg, etiquetas, titulo = 'Etiquetas', logo = null, imprimir = true }) {
   const { ancho, alto, hoja } = medidas(cfg);
-  // Todo escala con el tamaño de la etiqueta (una de 25 mm de alto no lleva la misma letra que una de 40).
-  const k = Math.max(0.55, Math.min(1.6, Math.min(alto / 40, ancho / 60)));
+  // Todo escala con el tamaño real de la etiqueta, aprovechando el ancho sin dejar huecos grandes adentro.
+  const k = Math.max(0.6, Math.min(1.6, Math.min(alto / 34, ancho / 56)));
   const pt = (n) => `${(n * k).toFixed(1)}pt`;
   const conLogo = cfg?.con_logo && logo;
+  // 0,5 mm de resguardo al imprimir en rollo evita que el redondeo de Chrome dispare una página en blanco extra.
+  const altoEt = imprimir && !hoja ? Math.max(10, alto - 0.5) : alto;
+  const padV = Math.max(1.2, 1.5 * k).toFixed(1);
+  const padH = Math.max(1.5, 2 * k).toFixed(1);
   const css = `
-    * { box-sizing: border-box; } body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; ${hoja ? '' : `width: ${ancho}mm;`} }
     ${hoja ? '@page { size: A4; margin: 8mm; } .hoja { display: flex; flex-wrap: wrap; gap: 2mm; }'
     : `@page { size: ${ancho}mm ${alto}mm; margin: 0; } .et { page-break-after: always; break-after: page; } .et:last-child { page-break-after: auto; break-after: auto; }`}
-    .et { width: ${ancho}mm; height: ${alto}mm; padding: ${Math.max(1.5, 2.5 * k).toFixed(1)}mm ${Math.max(2, 3 * k).toFixed(1)}mm; overflow: hidden;
-          display: flex; flex-direction: column; gap: ${(0.8 * k).toFixed(1)}mm; ${hoja ? 'border: 1px dashed #888; border-radius: 2mm;' : ''} page-break-inside: avoid; }
-    .cab { display: flex; align-items: center; gap: 2mm; } .logo { height: ${(7 * k).toFixed(1)}mm; max-width: ${(16 * k).toFixed(1)}mm; object-fit: contain; }
-    .nom { font-weight: 800; font-size: ${pt(11)}; line-height: 1.1; max-height: 2.3em; overflow: hidden; }
-    .txt { font-size: ${pt(9)}; line-height: 1.15; overflow: hidden; }
-    .fila { display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(9)}; } .fila.g b { font-size: ${pt(12)}; }
-    .pie { margin-top: auto; display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(7.5)}; }
-    .nota { font-size: ${pt(7)}; line-height: 1.1; }
+    .et { width: ${ancho}mm; height: ${altoEt.toFixed(1)}mm; max-height: ${altoEt.toFixed(1)}mm; padding: ${padV}mm ${padH}mm; overflow: hidden;
+          display: flex; flex-direction: column; gap: ${(0.6 * k).toFixed(1)}mm; ${hoja ? 'border: 1px dashed #888; border-radius: 2mm;' : ''} page-break-inside: avoid; break-inside: avoid; }
+    .cab { display: flex; align-items: center; gap: 1.5mm; } .logo { height: ${(6.5 * k).toFixed(1)}mm; max-width: ${(15 * k).toFixed(1)}mm; object-fit: contain; }
+    .nom { font-weight: 800; font-size: ${pt(11)}; line-height: 1.08; max-height: 2.2em; overflow: hidden; }
+    .txt { font-size: ${pt(8.5)}; line-height: 1.1; overflow: hidden; }
+    .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; font-size: ${pt(9)}; line-height: 1.12; } .fila.g b { font-size: ${pt(12)}; }
+    .pie { margin-top: auto; padding-top: ${(0.6 * k).toFixed(1)}mm; border-top: 0.25mm solid #bbb; display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(7.5)}; line-height: 1.1; }
+    .nota { font-size: ${pt(7.2)}; line-height: 1.1; }
     .et.cen { align-items: center; justify-content: center; text-align: center; }
-    .cent { font-weight: 800; font-size: ${pt(13)}; line-height: 1.15; white-space: pre-line; overflow: hidden; overflow-wrap: anywhere; }
+    .cent { font-weight: 800; font-size: ${pt(13)}; line-height: 1.12; white-space: pre-line; overflow: hidden; overflow-wrap: anywhere; }
     .cent.g { font-size: ${pt(26)}; letter-spacing: 0.5pt; }`;
   const cuerpo = etiquetas.map((e) => htmlEtiqueta(e, conLogo ? logo : null)).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${css}</style></head>

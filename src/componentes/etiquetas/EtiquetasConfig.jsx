@@ -27,29 +27,39 @@ export function VistaEtiqueta({ cfg, etiqueta, logo, maxAncho = 300 }) {
 function Formulario({ businessId, onGuardado }) {
   const logo = useLogoNegocio();
   const [cfg, setCfg] = useState(null);
+  const [guardado, setGuardado] = useState(null);
   const [puede, setPuede] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [hist, setHist] = useState(null);
   useEffect(() => {
-    EtiquetasAPI.config(businessId).then((r) => { setCfg(r?.config || CONFIG_INICIAL); setPuede(!!r?.puede_configurar); }).catch(() => setCfg(CONFIG_INICIAL));
+    EtiquetasAPI.config(businessId).then((r) => { const c = r?.config || CONFIG_INICIAL; setCfg(c); setGuardado(c); setPuede(!!r?.puede_configurar); }).catch(() => { setCfg(CONFIG_INICIAL); setGuardado(CONFIG_INICIAL); });
   }, [businessId]);
   if (!cfg) return <Texto sutil>Cargando…</Texto>;
   const f = FORMATOS.find((x) => x.id === cfg.formato) || FORMATOS[0];
+  const m = medidas(cfg);
+  const sinGuardar = !guardado || cfg.formato !== guardado.formato || String(cfg.ancho_mm ?? '') !== String(guardado.ancho_mm ?? '') || String(cfg.alto_mm ?? '') !== String(guardado.alto_mm ?? '') || !!cfg.con_logo !== !!guardado.con_logo;
   const set = (k, v) => { setCfg((c) => ({ ...c, [k]: v })); setMsg(''); };
   // al cambiar de formato, las medidas vuelven a las de fábrica de ese formato
   const elegir = (id) => { setCfg((c) => ({ ...c, formato: id, ancho_mm: null, alto_mm: null })); setMsg(''); };
 
-  const guardar = async () => {
+  const guardar = async ({ cerrar = true } = {}) => {
     setGuardando(true); setError(''); setMsg('');
-    try { const r = await EtiquetasAPI.guardar(businessId, cfg); setCfg(r.config); setMsg('Formato guardado ✓'); onGuardado?.(r.config); }
-    catch (e) { setError(e?.data?.message || 'No se pudo guardar.'); }
+    try {
+      const r = await EtiquetasAPI.guardar(businessId, cfg);
+      setCfg(r.config); setGuardado(r.config); setMsg('Formato guardado ✓');
+      onGuardado?.(r.config, { cerrar });
+      return r.config;
+    } catch (e) { setError(e?.data?.message || 'No se pudo guardar.'); return null; }
     finally { setGuardando(false); }
   };
   const prueba = () => {
+    // Abrir la ventana de impresión de forma síncrona (evita que el navegador bloquee el popup)
+    // y guardar el formato elegido si había cambios sin guardar, para que Producción no vuelva a caer en A4.
     imprimir({ cfg, etiquetas: [EJEMPLO], titulo: 'Etiqueta de prueba', logo });
     EtiquetasAPI.registrar(businessId, { tipo: 'prueba', titulo: 'Etiqueta de prueba', copias: 1, datos: { formato: cfg.formato } });
+    if (puede && sinGuardar) guardar({ cerrar: false });
   };
 
   return (
@@ -86,12 +96,17 @@ function Formulario({ businessId, onGuardado }) {
           <div style={{ fontSize: 12, color: T.text3, marginBottom: 6 }}>Así sale ({medidas(cfg).ancho} × {medidas(cfg).alto} mm):</div>
           <VistaEtiqueta cfg={cfg} etiqueta={EJEMPLO} logo={logo} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 200 }}>
-          <Boton onClick={prueba}>🖨 Imprimir una de prueba</Boton>
-          {puede && <Boton primario deshabilitado={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar formato'}</Boton>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 220, flex: '1 1 220px' }}>
+          <Boton deshabilitado={guardando} onClick={prueba}>🖨 {puede && sinGuardar ? 'Guardar e imprimir prueba' : 'Imprimir una de prueba'}</Boton>
+          {puede && <Boton primario deshabilitado={guardando} onClick={() => guardar({ cerrar: true })}>{guardando ? 'Guardando…' : sinGuardar ? 'Guardar formato *' : 'Guardar formato'}</Boton>}
           {!puede && <Texto sutil style={{ fontSize: 12 }}>El formato lo cambia el dueño, el admin o el jefe de cocina.</Texto>}
           {msg && <span style={{ color: T.ok, fontSize: 13, fontWeight: 600 }}>{msg}</span>}
           {error && <span style={{ color: T.bad, fontSize: 13 }}>{error}</span>}
+          {!m.hoja && (
+            <div style={{ fontSize: 12, color: T.text2, background: '#F4F7FB', border: `1px solid ${T.border2}`, borderRadius: 10, padding: '8px 10px', lineHeight: 1.4 }}>
+              <b>Para no desperdiciar papel:</b> en la ventana de impresión dejá <b>Márgenes: Ninguno</b>, <b>Escala: 100%</b> y el tamaño/largo de papel de la impresora en <b>{m.ancho} × {m.alto} mm</b>. Cada etiqueta sale en un corte separado.
+            </div>
+          )}
         </div>
       </div>
       {puede && (
@@ -130,7 +145,7 @@ export default function EtiquetasConfigModal({ abierto, onCerrar, businessId, ce
   if (!abierto) return null;
   return (
     <Modal abierto={abierto} onCerrar={onCerrar} cel={cel} ancho={760} titulo="🏷 Formato de las etiquetas">
-      <Formulario businessId={businessId} onGuardado={(c) => { onGuardado?.(c); }} />
+      <Formulario businessId={businessId} onGuardado={(c, opts) => { onGuardado?.(c, opts); }} />
     </Modal>
   );
 }

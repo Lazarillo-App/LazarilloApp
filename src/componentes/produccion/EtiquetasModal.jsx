@@ -76,14 +76,14 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
         </Campo>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-            <Texto sutil>Así sale ({medidas(cfg).nombre}):</Texto>
+            <Texto sutil>Así sale ({medidas(cfg).nombre} · {medidas(cfg).ancho} × {medidas(cfg).alto} mm · {medidas(cfg).hoja ? 'varias por hoja' : '1 por corte'}):</Texto>
             {puede && <span onClick={() => setFormato(true)} style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer', fontFamily: FB }}>⚙ Formato</span>}
           </div>
           <VistaEtiqueta cfg={cfg} etiqueta={una} logo={logo} maxAncho={cel ? 260 : 300} />
         </div>
         {editor}
       </div>
-      <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={() => { recargar(); setFormato(false); }} />
+      <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={(_, opts) => { recargar(); if (opts?.cerrar !== false) setFormato(false); }} />
     </Modal>
   );
 }

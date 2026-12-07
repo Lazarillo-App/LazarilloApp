@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { T, FB } from '@/componentes/ui/temaDiego';
 import { Modal, Boton, Campo, Entrada } from '@/componentes/produccion/ui';
-import { imprimir, EtiquetasAPI } from './formatos';
+import { medidas, imprimir, EtiquetasAPI } from './formatos';
 import EtiquetasConfigModal, { VistaEtiqueta } from './EtiquetasConfig';
 import { useFormatoEtiquetas, useLogoNegocio } from './useEtiquetas';
 import { useEdicionEtiqueta } from './EditorEtiqueta';
@@ -28,7 +28,7 @@ export default function EtiquetaListaModal({ abierto, onCerrar, businessId, cel,
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FB }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6, fontSize: 13, color: T.text3 }}>
-            <span>Así sale:</span>
+            <span>Así sale ({medidas(cfg).nombre} · {medidas(cfg).ancho} × {medidas(cfg).alto} mm · {medidas(cfg).hoja ? 'varias por hoja' : '1 por corte'}):</span>
             {puede && <span onClick={() => setFormato(true)} style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer' }}>⚙ Formato</span>}
           </div>
           <VistaEtiqueta cfg={cfg} etiqueta={final} logo={logo} maxAncho={cel ? 260 : 300} />
@@ -38,7 +38,7 @@ export default function EtiquetaListaModal({ abierto, onCerrar, businessId, cel,
           <Entrada inputMode="numeric" value={copias} onChange={(e) => setCopias(e.target.value.replace(/[^\d]/g, ''))} />
         </Campo>
       </div>
-      <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={() => { recargar(); setFormato(false); }} />
+      <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={(_, opts) => { recargar(); if (opts?.cerrar !== false) setFormato(false); }} />
     </Modal>
   );
 }
