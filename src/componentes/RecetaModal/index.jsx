@@ -1559,7 +1559,6 @@ export default function RecetaModal({
         fotosUrls: Array.isArray(it.fotosUrls) ? it.fotosUrls : [],
       })),
   }), [nombre, rendimiento, rendimientoUnidad, rendimientoPeso, unidadPeso, notas, notasUpdatedAt, foto, fotos, metodoCoccion, temperatura, tiempoMin, pasos, almacenamientoFreezer, almacenamientoHeladera, pctCostoIdeal, comensales, items]);
-
   const pristineSnapshotRef = useRef(null);
   // Lo último que se autoguardó sin cerrar (keepOpen: cambio de pestaña, flechas, cascada).
   // Ese guardado no avisa al padre; si después se cierra «sin cambios», se avisa con esto
@@ -2625,8 +2624,8 @@ export default function RecetaModal({
                         </IconButton>
                       </Tooltip>
                     )}
-                    {/* 📋 Link único del artículo (Diego 07/12/2026): copia código + nombre + link. */}
-                    {!modoInsumo && articulo?.id && <CopiarLinkArticulo id={articulo.id} nombre={artNombre} size={14} />}
+                    {/* 📋 Link único del artículo o insumo (Diego 07/12/2026): copia código + nombre + link. */}
+                    {articulo?.id && <CopiarLinkArticulo id={articulo.id} nombre={artNombre} tipo={modoInsumo ? 'insumo' : 'articulo'} size={14} dataTour="rec-copiar" />}
                   </Stack>
                   {/* El nombre se edita acá (ya no hay campo «Nombre» en el cuerpo). Las flechas ‹ › van pegadas
                       al nombre (Diego 12/11): antes la › quedaba al final del encabezado y la ‹ corría la descripción. */}
