@@ -195,14 +195,24 @@ export default function EditarItemModal({
   // Código del POS de un artículo creado en Lazarillo (Diego 19/11/2026): con él se vinculan sus
   // ventas. Se trae aparte porque la tabla no lo tiene.
   const esArticuloManual = tipo === 'articulo' && item && (item.origen === 'manual' || Number(item.id) < 0);
+  // Nombre original = cómo se llama en el POS (Diego 07/12/2026: «en nombre original debe figurar el
+  // del POS»). La tabla no lo trae: sale del mismo pedido (nombre_maxi; en uno creado en Lazarillo,
+  // el nombre con que se creó).
+  const [nombrePos, setNombrePos] = React.useState(null);
   useEffect(() => {
-    if (!esArticuloManual) return undefined;
+    setNombrePos(null);
+    if (tipo !== 'articulo' || !item?.id) return undefined;
     let vivo = true;
     httpBiz(`/articles/${item.id}`, { method: 'GET' })
-      .then((r) => { const c = r?.articulo?.codigo_pos; if (vivo && c) setD((p) => ({ ...p, codigoPos: String(c) })); })
+      .then((r) => {
+        if (!vivo) return;
+        const a = r?.articulo || {};
+        if (esArticuloManual && a.codigo_pos) setD((p) => ({ ...p, codigoPos: String(a.codigo_pos) }));
+        setNombrePos(a.nombre_maxi || a.nombre_original || null);
+      })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [esArticuloManual, item?.id]);
+  }, [tipo, esArticuloManual, item?.id]);
 
   useEffect(() => { onSucio?.(sucio); }, [sucio, onSucio]);
   const descartar = () => setReinicio((n) => n + 1);
@@ -357,7 +367,7 @@ export default function EditarItemModal({
     );
     const tarjeta = { bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' };
     const codPos = esManual ? (d.codigoPos || '') : (item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? item.id : ''));
-    const nombreOrig = item.nombreOriginal ?? null;
+    const nombreOrig = nombrePos ?? item.nombreOriginal ?? null;
     const preciosVisibles = tipo === 'articulo' ? listas.map((l) => ({ l, v: precioDe(l) })).filter((x) => x.v != null) : [];
     return (
       <Stack spacing={1.5}>
@@ -635,7 +645,7 @@ export default function EditarItemModal({
               <TextField label="Cód. Lazarillo" size="small" disabled
                 value={codigoLazarilloMostrar} sx={{ width: { sm: 140 }, flexShrink: 0 }} />
               <TextField label="Nombre original" size="small" disabled fullWidth
-                value={item.nombreOriginal ?? item.nombre ?? ''} />
+                value={nombrePos ?? item.nombreOriginal ?? item.nombre ?? ''} />
             </Stack>
 
             <TextField label="Nombre *" size="small" fullWidth autoFocus
