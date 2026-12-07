@@ -165,7 +165,7 @@ function Noticia({ n, onAccion }) {
   const tono = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
   return (
     <article data-tour={n.tourAqui ? n.tour : undefined}
-      style={{ background: n.revisar ? C.revBg : C.white, border: `1px solid ${n.revisar ? C.revBorde : C.line2}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      style={{ background: n.revisar ? C.revBg : C.white, border: `1px solid ${n.revisar ? C.revBorde : C.line2}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
       {n.foto
         ? <img src={n.foto} alt="" style={{ width: '100%', height: 116, objectFit: 'cover', display: 'block' }} />
         : <div aria-hidden style={{ height: 6, background: n.revisar ? '#f59e0b' : a.fg, opacity: 0.85 }} />}
@@ -253,7 +253,83 @@ function GuiaHoy({ activo, sinDatos, clave }) {
     placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
 }
 
+// ── Chips por sector: «Todas» (mezcladas, como el resumen) o un área sola ─────────────────────────
+function ChipsArea({ lista, area, setArea, celular }) {
+  const cuenta = {};
+  for (const n of lista) cuenta[n.area] = (cuenta[n.area] || 0) + 1;
+  const areas = Object.keys(AREA).filter((k) => cuenta[k]);
+  if (areas.length < 2) return null;
+  const chip = (k, label, n, fg, bg) => {
+    const on = area === k;
+    return (
+      <button key={k} type="button" onClick={() => setArea(k)} aria-pressed={on}
+        style={{ height: celular ? 36 : 32, padding: '0 12px', borderRadius: 999, flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap',
+          border: `1px solid ${on ? fg : C.line2}`, background: on ? bg : C.white, color: on ? fg : C.txt2,
+          fontFamily: SORA, fontWeight: on ? 700 : 600, fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        {label}<span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.75 }}>{n}</span>
+      </button>
+    );
+  };
+  return (
+    <div className="lz-hoy-scroll" style={{ display: 'flex', gap: 6, overflowX: 'auto', minWidth: 0, scrollbarWidth: 'none' }}>
+      {chip('todas', 'Todas', lista.length, C.tinta, '#15213E12')}
+      {areas.map((k) => chip(k, AREA[k].label, cuenta[k], AREA[k].fg, AREA[k].bg))}
+    </div>
+  );
+}
+
+// ── Compu: carrusel con flechas (hook: devuelve las flechas para el título y la pista) (se desliza de a una página; también con trackpad o el dedo) ────
+const ANCHO_MIN = 240;
+const GAP = 12;
+function useCarrusel({ items, onAccion, area }) {
+  const ref = React.useRef(null);
+  const [nodo, setNodo] = React.useState(null);   // la pista aparece recién cuando llegan los datos
+  const [ancho, setAncho] = React.useState(0);
+  const [pos, setPos] = React.useState(0);
+  React.useEffect(() => {
+    ref.current = nodo; if (!nodo) return undefined;
+    const medir = () => setAncho(nodo.clientWidth);
+    medir();
+    const ro = new ResizeObserver(medir); ro.observe(nodo);
+    return () => ro.disconnect();
+  }, [nodo]);
+  React.useEffect(() => { if (ref.current) ref.current.scrollLeft = 0; setPos(0); }, [area]);
+  const porVista = Math.max(1, Math.floor((ancho + GAP) / (ANCHO_MIN + GAP)));
+  const tarjeta = ancho ? (ancho - GAP * (porVista - 1)) / porVista : ANCHO_MIN;
+  const paso = tarjeta + GAP;
+  const desde = Math.min(items.length - 1, Math.round(pos / paso));
+  const hasta = Math.min(items.length, desde + porVista);
+  const hayMas = items.length > porVista;
+  const mover = (dir) => ref.current?.scrollBy({ left: dir * paso * porVista, behavior: 'smooth' });
+  const flecha = (dir, off) => (
+    <button type="button" onClick={() => mover(dir)} disabled={off} aria-label={dir < 0 ? 'Anteriores' : 'Siguientes'}
+      style={{ width: 32, height: 32, borderRadius: 16, border: `1px solid ${off ? C.line2 : C.tinta}`, background: off ? 'transparent' : C.white,
+        color: off ? C.txt3 : C.tinta, cursor: off ? 'default' : 'pointer', fontSize: 18, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+      {dir < 0 ? '‹' : '›'}
+    </button>
+  );
+  return { hayMas,
+    flechas: hayMas && (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        <span style={{ fontSize: 12, color: C.txt3, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{desde + 1}–{hasta} de {items.length}</span>
+        {flecha(-1, desde <= 0)}{flecha(1, hasta >= items.length)}
+      </div>
+    ),
+    pista: (
+      <div ref={setNodo} className="lz-hoy-scroll" onScroll={(e) => setPos(e.currentTarget.scrollLeft)}
+        style={{ display: 'flex', gap: GAP, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', alignItems: 'stretch', minWidth: 0 }}>
+        {items.map((n) => (
+          <div key={n.key} style={{ flex: `0 0 ${tarjeta}px`, width: tarjeta, scrollSnapAlign: 'start', display: 'flex' }}>
+            <Noticia n={n} onAccion={onAccion} />
+          </div>
+        ))}
+      </div>
+    ) };
+}
+
 const CLAVE_MIN = 'lz-hoy-minimizado';
+const CLAVE_AREA = 'lz-hoy-area';
+const leerArea = () => { try { return localStorage.getItem(CLAVE_AREA) || 'todas'; } catch { return 'todas'; } };
 const leerMin = () => { try { return localStorage.getItem(CLAVE_MIN) === '1'; } catch { return false; } };
 
 export default function HoyEnTuNegocio({ businessId, celular, style }) {
@@ -261,15 +337,22 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const [todos, setTodos] = React.useState(false);
   const [min, setMin] = React.useState(leerMin);
   const [insumo, setInsumo] = React.useState(null);
+  const [areaSel, setAreaSel] = React.useState(leerArea);
+  const navigate = useNavigate();
+  const listaTodas = noticias(data);
+  const area = areaSel !== 'todas' && listaTodas.some((n) => n.area === areaSel) ? areaSel : 'todas';
+  const filtrada = area === 'todas' ? listaTodas : listaTodas.filter((n) => n.area === area);
+  const onAccionRef = React.useRef(null);
+  const carrusel = useCarrusel({ items: filtrada, onAccion: (n) => onAccionRef.current?.(n), area });
   if (!businessId || isError) return null;
+  const setArea = (k) => { setAreaSel(k); setTodos(false); try { localStorage.setItem(CLAVE_AREA, k); } catch { /* sin almacenamiento */ } };
 
   const base = data?.base;
   const sinDatos = data && (!base?.compras || !base?.recetas);
-  const lista = noticias(data);
+  const lista = listaTodas;
   // El primer elemento de cada tipo es el que señala la guía.
   const vistos = new Set();
   for (const n of lista) { if (!vistos.has(n.tour)) { vistos.add(n.tour); n.tourAqui = true; } }
-  const navigate = useNavigate();
   const onAccion = (n) => {
     if (n.insumo) setInsumo(n.insumo);
     if (n.articulo) {
@@ -279,10 +362,11 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
       navigate('/menu');
     }
   };
+  onAccionRef.current = onAccion;
   const toggleMin = () => { setMin((m) => { try { localStorage.setItem(CLAVE_MIN, m ? '0' : '1'); } catch { /* sin almacenamiento */ } return !m; }); };
 
   const LIM = celular ? 3 : 4;
-  const visibles = todos ? lista : lista.slice(0, LIM);
+  const visibles = todos ? filtrada : filtrada.slice(0, LIM);
   const resumen = [
     data?.cargas?.length ? `${data.cargas.length} para revisar` : null,
     data?.cambios?.length ? `${data.cambios.length} ${data.cambios.length === 1 ? 'cambio' : 'cambios'} de precio` : null,
@@ -303,7 +387,10 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
             {min ? 'Ver ▾' : 'Minimizar ▴'}
           </button>
         )}
+        {!celular && data && !sinDatos && lista.length > 0 && carrusel.flechas}
       </div>
+      <style>{'.lz-hoy-scroll::-webkit-scrollbar{display:none}'}</style>
+      {data && !sinDatos && !(celular && min) && <ChipsArea lista={lista} area={area} setArea={setArea} celular={celular} />}
       <GuiaHoy activo={!!data && !(celular && min)} sinDatos={!!sinDatos} clave={`${!!sinDatos}:${lista.length}:${min}`} />
 
       {isLoading && !data && <div style={{ fontSize: 12.5, color: C.txt3 }}>Mirando tus compras y tus ventas…</div>}
@@ -320,25 +407,15 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
       {data && !sinDatos && !(celular && min) && lista.length > 0 && (celular ? (
         <div style={{ background: C.white, border: `1px solid ${C.line2}`, borderRadius: 14, overflow: 'hidden' }}>
           {visibles.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={onAccion} />)}
-          {!todos && lista.length > LIM && (
+          {!todos && filtrada.length > LIM && (
             <button type="button" onClick={() => setTodos(true)}
               style={{ width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${C.line2}`, background: C.white, color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
-              Ver {lista.length - LIM} más
+              Ver {filtrada.length - LIM} más
             </button>
           )}
         </div>
       ) : (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12, alignItems: 'stretch' }}>
-            {visibles.map((n) => <Noticia key={n.key} n={n} onAccion={onAccion} />)}
-          </div>
-          {lista.length > LIM && (
-            <button type="button" onClick={() => setTodos((t) => !t)}
-              style={{ alignSelf: 'flex-start', height: 32, border: 'none', background: 'transparent', color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer', padding: 0 }}>
-              {todos ? 'Ver menos' : `Ver todas (${lista.length})`}
-            </button>
-          )}
-        </>
+        carrusel.pista
       ))}
 
       {data && !sinDatos && !(celular && min) && lista.length === 0 && (
