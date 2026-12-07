@@ -903,6 +903,16 @@ export const insumoUsoQuitar = async (insumoId, itemIds, bizId) => {
   return data;
 };
 
+// Discontinúa recetas desde la pestaña Uso: [{ owner_id, es_elaborado, business_id }] (Diego 07/12/2026).
+export const insumoUsoDiscontinuar = async (insumoId, recetas, bizId) => {
+  const res = await fetch(`${BASE}/insumos/${insumoId}/uso/discontinuar`, {
+    method: 'POST', headers: authHeaders(bizId), body: JSON.stringify({ recetas }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || (data && data.ok === false)) throw new Error((data && data.error) || 'No se pudo discontinuar');
+  return data;
+};
+
 // Resumen liviano para el tooltip de la columna "Uso": top N recetas que usan
 // este insumo, ordenadas por venta del artículo (las de un elaborado sin venta
 // propia quedan al final). No reemplaza la pestaña "Uso" completa.
@@ -1044,4 +1054,3 @@ export default {
   toggleInsumoElaborado,
   toggleInsumosElaboradosBulk,
 };
-
