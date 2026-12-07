@@ -18,6 +18,10 @@ import { MercadoPagoAPI, sucursalNum } from '@/servicios/apiConciliacion';
 import { useCelular, EncabezadoPagina, ListaTarjetas } from '@/componentes/base';
 import MenuColumna from '@/componentes/base/MenuColumna';
 import { pasaFiltro as pasaFiltroBase, filtroActivo } from '@/componentes/base/filtrosColumna';
+import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasosHeader';
+import { useSectorGuia } from '@/componentes/asistente/guias';
+import { useRecorrido } from '@/hooks/useRecorrido';
+import SpotlightTour from '@/componentes/SpotlightTour';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -74,6 +78,28 @@ function pasaFiltro(c, k, f) {
 }
 
 const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// Paso a paso de Anthony (guía «clientes»): arranca sola mientras el negocio no tiene clientes;
+// después se ve desde el chat de Anthony › Guías. Cada paso sale solo si su lugar está en pantalla.
+const PASOS_GUIA = [
+  { k: 'cli-titulo', t: <><b>Clientes</b> se arma solo con los cobros de Mercado Pago de todas tus sucursales: cada persona que te paga queda con su email, su documento y cuántas veces vino. Sin cargar nada.</> },
+  { k: 'cli-vacio', t: <>Para que aparezcan, <b>conectá Mercado Pago</b>. El historial se trae solo, mes por mes hacia atrás, y te avisamos en la campanita cuando termina.</> },
+  { k: 'cli-kpis', t: <>Cuántos clientes tenés, cuántos dejaron su <b>email</b> (para campañas), cuántos <b>volvieron</b>, el ticket promedio y los nuevos del último mes.</> },
+  { k: 'cli-segmentos', t: <>Los <b>segmentos</b> te dicen a quién hablarle: <b>frecuentes</b>, <b>en riesgo</b> (venían seguido y dejaron de venir), <b>nuevos</b> y <b>dormidos</b>. Tocá uno para ver solo esos.</> },
+  { k: 'cli-columnas', t: <>Cada <b>título</b> ordena y filtra su columna, como en Excel: por ejemplo, los que gastaron más o los de una sucursal.</> },
+  { k: 'cli-acciones', t: <>Buscá por nombre, email o CUIT, y bajá a <b>Excel</b> lo que estás viendo, listo para una campaña de mail o WhatsApp.</> },
+];
+function GuiaClientes({ activo, sinDatos }) {
+  const pasosHeader = usePasosHeader();
+  const sector = useSectorGuia('clientes');
+  const presentes = usePasosPresentes(PASOS_GUIA, 'clientes', true);
+  const todos = presentes.concat(pasosHeader).filter((p) => !sector || p.s === sector);
+  const rec = useRecorrido('clientes', todos.length, activo && presentes.length > 0, { sinDatos });
+  const paso = todos[rec.paso - 1];
+  if (!rec.visible || !paso) return null;
+  return <SpotlightTour key={paso.k} targetRef={paso.ref} pose={rec.paso === 1 ? 'presenta' : 'senala'}
+    placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
+}
 
 export default function Clientes() {
   const { activeBusinessId } = useBusiness() || {};
@@ -189,11 +215,13 @@ export default function Clientes() {
   if (error) return <div style={{ padding: 32, color: '#991b1b' }}>{error}</div>;
   if (!datos) return <div style={{ padding: 32, color: '#64748b' }}>Cargando los clientes…</div>;
 
+  const guia = <GuiaClientes activo sinDatos={!todos.length} />;
   if (!todos.length) {
     return (
       <div style={pagina}>
-        <h1 style={{ fontFamily: "'Sora', sans-serif", fontSize: 22, margin: 0 }}>Clientes</h1>
-        <div style={{ ...tarjeta, padding: '22px 24px', maxWidth: 560, marginTop: 14 }}>
+        {guia}
+        <h1 style={{ fontFamily: "'Sora', sans-serif", fontSize: 22, margin: 0 }}><span data-tour="cli-titulo">Clientes</span></h1>
+        <div data-tour="cli-vacio" style={{ ...tarjeta, padding: '22px 24px', maxWidth: 560, marginTop: 14 }}>
           <div style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 16, marginBottom: 6 }}>
             {conError ? 'No pudimos traer tu historial de Mercado Pago' : trayendo.length ? 'Estamos trayendo tu historial de Mercado Pago' : 'Todavía no hay clientes'}
           </div>
@@ -249,24 +277,25 @@ export default function Clientes() {
 
   return (
     <div style={pagina}>
+      {guia}
       <EncabezadoPagina
-        titulo="Clientes"
+        titulo={<span data-tour="cli-titulo">Clientes</span>}
         bajada={<>
           Los que te pagaron por Mercado Pago, en todas las sucursales · del {dma(datos.desde)} al {dma(datos.hasta)}
           {datos.propios?.length ? ' · sin contar tus propias cuentas' : ''}
           {trayendo.length ? <> · <b style={{ fontWeight: 600 }}>trayendo el historial de {trayendo.map((c) => nombreSuc(c.sucursal)).join(', ')}…</b></> : null}
         </>}
-        acciones={<>
+        acciones={<span data-tour="cli-acciones" style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0, ...(celular ? { width: '100%' } : {}) }}>
         <input type="search" value={buscar} onChange={(e) => { setBuscar(e.target.value); setMostrar(300); }} placeholder="Buscar cliente, email o CUIT"
           style={{ fontFamily: 'inherit', fontSize: celular ? 16 : 13.5, height: celular ? 44 : 36, boxSizing: 'border-box', padding: '0 12px', borderRadius: 8, border: '1px solid rgba(21,33,62,.16)', width: celular ? 'auto' : 260, flex: celular ? 1 : undefined, flexShrink: 1, minWidth: celular ? 0 : 160 }} />
         <button type="button" onClick={exportar}
           style={{ fontFamily: 'inherit', fontWeight: 700, fontSize: 13.5, height: celular ? 44 : 36, padding: celular ? '0 12px' : '0 16px', borderRadius: 8, border: 'none', background: T.celeste, color: '#12111F', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {celular ? `Exportar (${visibles.length.toLocaleString('es-AR')})` : `Exportar a Excel (${visibles.length.toLocaleString('es-AR')})`}
         </button>
-        </>}
+        </span>}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: celular ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div data-tour="cli-kpis" style={{ display: 'grid', gridTemplateColumns: celular ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
         {kpis.map((k) => (
           <div key={k.l} style={{ ...tarjeta, padding: '12px 14px', minWidth: 0 }}>
             <div style={{ fontSize: 12, color: T.txt3, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.4px' }}>{k.l}</div>
@@ -277,7 +306,7 @@ export default function Clientes() {
       </div>
 
       <div style={{ ...tarjeta, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
+        <div data-tour="cli-segmentos" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
           <button type="button" onClick={() => setSeg('')} style={chip(!seg)}>Todos <b>{tot.n.toLocaleString('es-AR')}</b></button>
           {conSegmentos && SEGMENTOS.map((s) => (
             <button key={s.k} type="button" title={s.d} onClick={() => setSeg(seg === s.k ? '' : s.k)} style={chip(seg === s.k, s.c)}>
@@ -333,7 +362,7 @@ export default function Clientes() {
         ) : (
         <div style={{ maxHeight: 620, overflow: 'auto' }} onScroll={() => setAbierto(null)}>
           <table style={{ width: '100%', borderCollapse: 'collapse', borderSpacing: 0 }}>
-            <thead><tr>
+            <thead><tr data-tour="cli-columnas">
               {COLS.filter((c) => c.k !== 'segL' || conSegmentos).map((c) => {
                 const act = filtroActivo(filtros[c.k]);
                 const ord = orden.k === c.k || (c.k === 'segL' && orden.k === 'seg');
