@@ -35,6 +35,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { BusinessesAPI } from './servicios/apiBusinesses';
 import { obtenerAgrupaciones as apiObtenerAgrupaciones } from './servicios/apiAgrupaciones';
 import AsistenteOnboarding from './componentes/asistente/AsistenteOnboarding';
+import SugerirApp from './componentes/SugerirApp';
 import Login from './paginas/Login';
 import LazarilloLanding from './paginas/LazarilloLanding';
 import Register from './paginas/Register';
@@ -282,6 +283,8 @@ export default function App() {
       {isLogged && role !== 'app_admin' && !enAppMovil && !enPaginaPublica && <AnthonyWidget />}
       {/* Chat "Que lo haga Lazarillo": también en el alta (ahí el widget no se muestra). */}
       {isLogged && role !== 'app_admin' && !enPaginaPublica && <AnthonyChat />}
+      {/* «Tené Lazarillo en tu inicio» (Diego 07/12/2026): celular desde el navegador y, al terminar el alta, también en la compu. */}
+      {isLogged && role !== 'app_admin' && !enPaginaPublica && <SugerirApp />}
       {/* Ajuste a medida "aviso_cliente": mensaje del equipo para este cliente/negocio (13/11). */}
       {isLogged && role !== 'app_admin' && !enAppMovil && <AvisoAjuste />}
 
