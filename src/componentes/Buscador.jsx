@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import TextField from '@mui/material/TextField';
 import Autocomplete from '@mui/material/Autocomplete';
+import CopiarLinkArticulo from './CopiarLinkArticulo';
 
 export default function Buscador({
   value = '',
@@ -14,6 +15,7 @@ export default function Buscador({
   clearOnPick = true,
   autoFocusAfterPick = false,
   noResultsText = null,  // ej: "No se encontraron artículos"
+  conCopiar = false,     // 📋 al lado del chip ARTÍCULO: copia código + nombre + link (Diego 07/12/2026)
 }) {
   const [inputValue, setInputValue] = useState(value || '');
   const [open, setOpen] = useState(false);
@@ -348,6 +350,9 @@ export default function Buscador({
               }}>
                 {option?.esPromo ? 'Promoción' : (tipo === 'articulo' ? 'Artículo' : 'Insumo')}
               </span>
+            )}
+            {conCopiar && tipo === 'articulo' && (
+              <CopiarLinkArticulo id={option?.id} nombre={label} size={14} color="#64748b" />
             )}
           </li>
         );
