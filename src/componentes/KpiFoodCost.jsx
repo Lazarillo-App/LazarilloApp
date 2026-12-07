@@ -862,6 +862,10 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
         return (
           <React.Fragment key={g.clave}>
             <div className="kfc-fg" onClick={() => setDesplFalta((d) => ({ ...d, [llave]: !d[llave] }))}>
+              {/* Tildar el rubro suma solo lo que falta de ese rubro; tildar un ítem, solo ese (Diego 07/12/2026:
+                  «no me deja tildar el producto para agregarlo de forma individual, solo asignar todos»). */}
+              <span className="kfc-bx kfc-fbx" title={`Sumar los ${g.items.length} de este rubro al KPI`}
+                onClick={(e) => { e.stopPropagation(); asignarFaltantes(lado, g.items); }}>✓</span>
               <span className={`kfc-chev${open ? " ab" : ""}`}>›</span>
               <span className="kfc-fn">
                 {g.clave}
@@ -871,7 +875,8 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
             </div>
             {open &&
               [...g.items].sort((a, b) => b.importe - a.importe).map((i) => (
-                <div key={i.id} className="kfc-fi">
+                <div key={i.id} className="kfc-fi kfc-fiact" title="Sumar al KPI" onClick={() => asignarFaltantes(lado, [i])}>
+                  <span className="kfc-bx kfc-fbx">✓</span>
                   <span className="kfc-fn">{i.nombre}</span>
                   <span className="kfc-fv">{fmt(i.importe)}</span>
                 </div>
@@ -2062,6 +2067,10 @@ const CSS = `
 .kfc-fg{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #F0DCC4;background:#FDF9F2;
   border-radius:6px;margin-bottom:4px;cursor:pointer;}
 .kfc-fi{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 32px;font-size:11px;color:#5A6A72;}
+.kfc-fiact{cursor:pointer;border-radius:5px;}
+.kfc-fiact:hover{background:#EEF4F8;}
+.kfc-fbx{color:transparent;background:#fff;cursor:pointer;}
+.kfc-fbx:hover,.kfc-fiact:hover .kfc-fbx{border-color:#2E8B57;color:#2E8B57;}
 .kfc-fn{flex:1;font-weight:600;color:#8A5209;}
 .kfc-fi .kfc-fn{font-weight:400;color:#5A6A72;}
 .kfc-fv{font-weight:700;color:#B85B06;}
