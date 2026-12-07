@@ -12,10 +12,11 @@ import { showPrompt } from "../../servicios/appPrompt";
 import { PASOS_ALTA, guardarAlta } from "./altaEstado";
 import AltaManual from "./AltaManual";
 import { abrirChatAnthony } from "./chatEvento";
-import { POS_BASE, POS_OTRO, POS_NINGUNO, conectaPorApi, esWona, esCucina } from "./posLista";
+import { POS_BASE, POS_OTRO, POS_NINGUNO, conectaPorApi, esWona, esCucina, esWaitry } from "./posLista";
 import FudoConexion from "@/componentes/configuracion/FudoConexion";
 import WonaConexion from "@/componentes/configuracion/WonaConexion";
 import CucinaConexion from "@/componentes/configuracion/CucinaConexion";
+import WaitryConexion from "@/componentes/configuracion/WaitryConexion";
 import { achicarFoto } from "@/utils/achicarFoto";
 import { useAjuste } from "@/hooks/useAjustes";
 
@@ -3083,6 +3084,10 @@ function EnMarcha({ insumos, setInsumos, articulos, setArticulos, onBrand, busin
                 // Cucina (01/12): API Key y la sucursal de este negocio.
                 <CucinaConexion businessId={businessId} themeColor={marca.primary} enAlta onEstado={setFudoEst}
                   onConectado={() => entrarConPos(pos)} />
+              ) : esWaitry(pos) ? (
+                // Waitry (07/12): usuario interface de Waitry y el local de este negocio.
+                <WaitryConexion businessId={businessId} themeColor={marca.primary} enAlta onEstado={setFudoEst}
+                  onConectado={() => entrarConPos(pos)} />
               ) : (
                 <FudoConexion businessId={businessId} themeColor={marca.primary} enAlta onEstado={setFudoEst}
                   onConectado={() => entrarConPos(pos)} />
@@ -3090,12 +3095,12 @@ function EnMarcha({ insumos, setInsumos, articulos, setArticulos, onBrand, busin
               {fudoEst?.conectado ? (
                 // Conectado: el efecto de arriba ya lleva a la tabla; esto se ve un instante.
                 <div style={{ fontSize: 13, color: C.muted, margin: "12px 0", lineHeight: 1.5 }}>
-                  Listo, te llevo a tus artículos… lo que falte de {esWona(pos) ? "Wona" : esCucina(pos) ? "Cucina" : "Fudo"} va apareciendo solo.
+                  Listo, te llevo a tus artículos… lo que falte de {esWona(pos) ? "Wona" : esCucina(pos) ? "Cucina" : esWaitry(pos) ? "Waitry" : "Fudo"} va apareciendo solo.
                 </div>
               ) : (
                 <>
                   <div style={{ fontSize: 13, color: C.muted, margin: "12px 0", lineHeight: 1.5 }}>
-                    Si no tenés {esWona(pos) ? "el usuario" : esCucina(pos) ? "la API Key" : "las claves"} a mano, seguí con tus artículos y conectalo después desde <b>Configuración › Conexiones</b>.
+                    Si no tenés {esWona(pos) || esWaitry(pos) ? "el usuario" : esCucina(pos) ? "la API Key" : "las claves"} a mano, seguí con tus artículos y conectalo después desde <b>Configuración › Conexiones</b>.
                   </div>
                   <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                     <Btn ghost small accent={marca.primary} onClick={async () => {

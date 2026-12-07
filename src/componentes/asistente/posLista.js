@@ -10,11 +10,13 @@ export const tieneActualizador = (pos) =>
   POS_CON_ACTUALIZADOR.some((p) => p.toLowerCase() === String(pos || "").trim().toLowerCase());
 
 // POS que se conectan solos por su API, sin instalar nada: el cliente pega sus claves (17/11/2026).
-export const POS_CON_API = ["Fudo", "Wona Sports", "Cucina"];
+export const POS_CON_API = ["Fudo", "Wona Sports", "Cucina", "Waitry"];
 // Wona Sports (25/11/2026): canchas y buffet; se conecta con el usuario y la clave de Wona. También
 // si lo escribieron a mano con «Otro» («Wona», «wona sport»…).
 export const esWona = (pos) => /^wona/i.test(String(pos || "").trim());
 // Cucina (01/12/2026): API oficial con la API Key del cliente («Cucina», «Cucina Go», «cucinago»…).
 export const esCucina = (pos) => /^cucina/i.test(String(pos || "").trim());
+// Waitry (07/12/2026): API oficial con usuario perfil interface de Waitry.
+export const esWaitry = (pos) => /^waitry/i.test(String(pos || "").trim());
 export const conectaPorApi = (pos) =>
-  esWona(pos) || esCucina(pos) || POS_CON_API.some((p) => p.toLowerCase() === String(pos || "").trim().toLowerCase());
+  esWona(pos) || esCucina(pos) || esWaitry(pos) || POS_CON_API.some((p) => p.toLowerCase() === String(pos || "").trim().toLowerCase());
