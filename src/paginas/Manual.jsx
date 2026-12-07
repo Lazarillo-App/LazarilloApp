@@ -158,6 +158,54 @@ Cada rol ve lo que necesita para su trabajo:
       },
     ],
   },
+  {
+    id: 'movimientos-bancarios',
+    grupo: 'Administración',
+    titulo: 'Movimientos bancarios',
+    resumen: 'Cobros, salidas, devoluciones, comisiones e impuestos de Mercado Pago por sucursal, con filtros tipo Excel, Gasto personal, exportación a Excel y envío de descuentos al Panel de Resultados.',
+    guia_id: 'movimientos_bancarios',
+    orden: 31,
+    secciones: [
+      {
+        id: 'cuentas-y-pestanas',
+        titulo: 'Para qué sirve y sus dos pestañas',
+        texto: `**Movimientos bancarios** reúne automáticamente todo lo que entra y sale de las cuentas bancarias conectadas de cada sucursal (hoy **Mercado Pago**, con una o varias cuentas por sucursal; próximamente Galicia, BBVA y Comafi).
+
+Arriba tiene dos pestañas:
+
+- **Movimientos:** el detalle completo de entradas (cobros), salidas (pagos, transferencias, retiros, comisiones e impuestos) y devoluciones o contracargos.
+- **Lo que descuenta MP:** muestra las comisiones, costos de cuotas e impuestos que descontó Mercado Pago y permite configurarlos para que pasen solos al **Panel de Resultados** sin cargarlos a mano.`,
+        tip: 'Los movimientos se actualizan solos todos los días (y al vincular una cuenta nueva Lazarillo trae el historial hacia atrás automáticamente). También podés forzar una lectura del período elegido con **↻ Actualizar**.',
+      },
+      {
+        id: 'periodo-y-kpis',
+        titulo: 'Período, tarjetas de totales (KPI) y desglose',
+        texto: `Elegí el rango arriba (**Todo lo traído**, **Este mes**, **Mes anterior** o **Elegir fechas**) y vas a ver siete tarjetas con el resumen del período:
+
+- **Entró**, **Comisiones MP**, **Impuestos y retenc.**, **Salió**, **Gastos personales**, **Devoluciones** y **Neto del período**.
+- **Tocando cualquier KPI filtrás la lista al instante:** por ejemplo, tocar **Comisiones MP** filtra los cobros con comisión y abre el desglose por medio de pago; tocar **Salió** o **Gastos personales** muestra solo esos movimientos. Tocarlo de nuevo vuelve a **Todos**.
+- Debajo de los KPI podés desplegar **Ver detalle** para comparar entradas por medio de cobro y salidas por tipo.`,
+      },
+      {
+        id: 'tabla-columnas-y-excel',
+        titulo: 'Tabla, columnas, búsqueda y Exportar a Excel',
+        texto: `La lista funciona como una planilla para controlar cobros y salidas rápido:
+
+- **Encabezados tipo Excel:** tocando el título de cualquier columna podés ordenar de menor a mayor / mayor a menor o filtrar valores específicos (por tipo, medio, cuenta, texto o rango de importes).
+- **Columnas ▾:** elegí qué columnas querés ver además de las fijas (como Email, Descripción, Referencia externa, Cuotas, Tarjeta, Caja/QR o Cuenta cuando tenés varias cuentas conectadas).
+- **Buscador:** encuentra al vuelo por pagador, destinatario, CBU/CVU, importe, Nº de operación de Mercado Pago o **cupón del POS** (los 10 dígitos del informe de ventas).
+- **Exportar a Excel:** descarga un archivo **.xlsx** con todos los movimientos del período y los filtros activos (no solo los primeros de la pantalla), con todos los importes como números listos para sumar.`,
+      },
+      {
+        id: 'salidas-y-gasto-personal',
+        titulo: 'Salidas, destinatario y Gasto personal',
+        texto: `Al filtrar por **Salidas**, la columna pasa a mostrar el **Destinatario** (o el detalle legible del retiro, transferencia o pago) y el **CBU/CVU de destino** cuando el reporte de Mercado Pago lo informa.
+
+- **Gasto personal:** en cada salida tenés el botón **Gasto personal** para marcar pagos o retiros que no pertenecen a la operación del negocio. Quedan sumados aparte en el KPI **Gastos personales** y marcados en la exportación a Excel.
+- **Vista celular:** en teléfonos la tabla se transforma en tarjetas compactas por movimiento para consultar y marcar gastos personales sin tener que desplazarte hacia los costados.`,
+      },
+    ],
+  },
 ];
 
 // Texto del capítulo: párrafos separados por línea en blanco, **negrita** y renglones «- » como lista.

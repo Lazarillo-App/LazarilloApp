@@ -976,10 +976,10 @@ export default function KpiFoodCost({
   // se explica qué es, cómo se calcula, los KPI por área y la configuración. Solo lo que se ve.
   useAbrirGuia('food_cost', () => setAbierto(true));
   const TEXTOS_FC = {
-    'fc-chip': <>Tu <b>food cost real</b> del período: lo que <b>compraste</b> de mercadería dividido lo que <b>vendiste</b>. No es el costo % de la receta (el teórico): es lo que de verdad gastaste contra lo que vendiste.</>,
+    'fc-chip': <>Tu <b>food cost por compras</b> del período: lo que <b>compraste</b> de mercadería dividido lo que <b>vendiste</b>. No es el costo % de la receta (el teórico) ni el real con stock (que llega cuando haya inventario): muestra cuánto gastaste en mercadería contra lo que vendiste.</>,
     'fc-tabs': <><b>General</b> es todo el negocio. Con <b>+ Nuevo</b> armás un food cost por área (Bebidas, Comidas, Café…) eligiendo qué ventas y qué compras le tocan.</>,
     'fc-calc': <>Las <b>ventas</b> y las <b>compras</b> del mes y el resultado: el %, cuánto subió o bajó contra el mes anterior y contra el <b>promedio del año</b>. Con ‹ › pasás de mes.</>,
-    'fc-teo': <>El <b>teórico</b>: lo que tendría que haber costado según tus recetas (unidades vendidas y salidas de stock × costo de la receta). La <b>diferencia</b> con el real es lo que se pierde: mermas, desperdicio, faltantes o recetas que no reflejan lo que se usa. El real sale de las compras: es aproximado hasta que cargues stock.</>,
+    'fc-teo': <>El <b>teórico</b>: lo que tendría que haber costado según tus recetas (unidades vendidas y salidas de stock × costo de la receta). La <b>diferencia</b> con el food cost por compras muestra posibles mermas, desperdicio, faltantes o recetas desactualizadas (es aproximada hasta que cargues inventario inicial y final).</>,
     'fc-vista': <><b>▦</b> muestra los números y <b>∿</b> el gráfico mes a mes, para ver la tendencia.</>,
     'fc-config': <><b>⚙ Configurar</b>: elegís qué ventas (por agrupación, rubro o artículo) y qué compras (por rubro o insumo) entran. Queda como regla: lo nuevo de un rubro elegido entra solo. Si armaste áreas, <b>✓ cuadra</b> te avisa que sumen el general.</>,
   };
@@ -1512,14 +1512,14 @@ export default function KpiFoodCost({
                       sale de las compras: es aproximado hasta que haya relevamiento de stock. */}
                   {teoVista && (
                     <div className="kfc-teo" data-tour="fc-teo"
-                      title={`Teórico: unidades vendidas + salidas de stock × costo de la receta de hoy, sobre el ${d1(teoVista.cobertura)}% de lo vendido que tiene receta con costo.\nReal: compras ÷ ventas (aproximado: sin stock inicial y final).\nLa diferencia es lo que se pierde: mermas, desperdicio, faltantes o recetas que no reflejan lo que se usa.`}>
+                      title={`Teórico: unidades vendidas + salidas de stock × costo de la receta de hoy, sobre el ${d1(teoVista.cobertura)}% de lo vendido que tiene receta con costo.\nPor compras: compras ÷ ventas (aproximado: el food cost real definitivo llega con el inventario inicial y final).\nLa diferencia muestra posibles mermas, desperdicio, faltantes o recetas que no reflejan lo que se usa.`}>
                       <span className="kfc-teo-lab">Teórico</span>
                       <b>{d1(teoVista.pct)}%</b>
                       {(() => {
                         const dif = realVista - teoVista.pct;
                         return (
                           <span className={`kfc-teo-dif ${dif > 0.05 ? "sube" : "baja"}`}>
-                            {dif >= 0 ? "real +" : "real −"}{d1(Math.abs(dif))} pts{dif > 0.05 ? " sin explicar por las recetas" : ""}
+                            {dif >= 0 ? "compras +" : "compras −"}{d1(Math.abs(dif))} pts{dif > 0.05 ? " sobre las recetas" : ""}
                           </span>
                         );
                       })()}

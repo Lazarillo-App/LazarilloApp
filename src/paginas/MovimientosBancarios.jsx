@@ -20,6 +20,9 @@ import logoMercadoPago from '@/assets/bancos/mercadopago.svg';
 import logoGalicia from '@/assets/bancos/galicia.svg';
 import logoBbva from '@/assets/bancos/bbva.svg';
 import logoComafi from '@/assets/bancos/comafi.svg';
+import SpotlightTour from '@/componentes/SpotlightTour';
+import { usePasosPresentes } from '@/componentes/asistente/pasosHeader';
+import { useRecorrido } from '@/hooks/useRecorrido';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -360,6 +363,23 @@ export default function MovimientosBancarios() {
     };
   }, [delPeriodo, personales]);
 
+  // Guía de Anthony (#126): pestañas Movimientos / Lo que descuenta MP, período, KPI, columnas, Exportar y Gasto personal.
+  const listaPasosMb = useMemo(() => [
+    { k: 'mb-tabs', t: <>Acá alternás entre <b>Movimientos</b> (todo lo que entró y salió de Mercado Pago) y <b>Lo que descuenta MP</b> (comisiones e impuestos listos para llevar al Panel de Resultados).</> },
+    { k: 'mb-periodo', t: <>Elegí el período que querés analizar (<b>Todo lo traído</b>, <b>Este mes</b>, <b>Mes anterior</b> o fechas a medida). Los movimientos se actualizan solos todos los días, o podés traer el período al instante con <b>Actualizar</b>.</> },
+    { k: 'mb-kpis', t: <>Estas tarjetas resumen el período. Tocando cualquier KPI (<b>Entró</b>, <b>Comisiones MP</b>, <b>Salió</b>, <b>Gastos personales</b>…) filtrás la lista al instante; volver a tocarlo muestra <b>Todos</b>.</> },
+    { k: 'mb-barra', t: <>Filtrá por entradas, salidas o devoluciones, buscá por pagador, destinatario, CBU/CVU, importe o cupón del POS, elegí qué <b>Columnas</b> ver y bajá todo el período filtrado con <b>Exportar a Excel</b>.</> },
+    { k: 'mb-tabla', t: <>Tocando cualquier título de columna ordenás o filtrás tipo Excel. En las salidas ves el <b>Destinatario</b> (y su CBU/CVU cuando MP lo informa) y podés marcar <b>Gasto personal</b> para separar lo que no es del negocio.</> },
+  ], []);
+  const activoMb = !!bid && suc !== null && !vistaBancos && !!mp?.conectado && !vistaDescuentos && !!datos?.filas?.length;
+  const pasosMb = usePasosPresentes(listaPasosMb, `${bid}:${suc}:${activoMb}:${cel}:${vistaDescuentos}`);
+  const recMb = useRecorrido('movimientos_bancarios', pasosMb.length, activoMb && pasosMb.length > 0, { sinDatos: false });
+  const pasoMb = pasosMb[recMb.paso - 1];
+  const guiaMb = recMb.visible && pasoMb ? (
+    <SpotlightTour key={pasoMb.k} targetRef={pasoMb.ref} pose={recMb.paso === 1 ? 'presenta' : 'senala'}
+      placement="bottom" text={pasoMb.t} {...recMb.props(recMb.paso)} />
+  ) : null;
+
   // Ancho amplio en desktop (#184): con 1180 px se cortaban Neto y Personal aun en pantallas de 1920 px.
   const pagina = { maxWidth: 1680, margin: '0 auto', padding: cel ? '14px 12px 32px' : '18px 20px 40px', fontFamily: "'Archivo', system-ui, sans-serif", color: T.txt };
   const chip = (on) => ({
@@ -408,7 +428,7 @@ export default function MovimientosBancarios() {
             </span>
           </div>
         ))}
-        <div role="tablist" style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+        <div role="tablist" data-tour="mb-tabs" style={{ display: 'flex', gap: 6, marginTop: 10 }}>
           {[{ k: '', l: 'Movimientos' }, { k: 'descuentos', l: 'Lo que descuenta MP' }].map((t) => {
             const on = (t.k === 'descuentos') === vistaDescuentos;
             return (
@@ -506,11 +526,12 @@ export default function MovimientosBancarios() {
 
   return (
     <div style={pagina}>
+      {guiaMb}
       {encabezado}
       {toast}
       {/* Período: una sola barra (Diego 15/11/2026: «esas acciones ¿no se duplican?»). Lo que se ve y lo
           que se actualiza de Mercado Pago es el mismo período; el historial ya se trae solo. */}
-      <div style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '8px 12px', marginBottom: 14 }}>
+      <div data-tour="mb-periodo" style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '8px 12px', marginBottom: 14 }}>
         {PERIODOS.map((p) => <button key={p.k} type="button" onClick={() => setPeriodo(p.k)} style={chip(periodo === p.k)}>{p.l}</button>)}
         {periodo === 'fechas' && (
           <>
@@ -526,7 +547,7 @@ export default function MovimientosBancarios() {
       </div>
 
       {/* Totales */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
+      <div data-tour="mb-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
         {kpis.map((k) => (
           <div key={k.l} title={`${pesos(k.v)}${k.t ? ` · ${k.t}` : ''}`} onClick={k.onClick} role={k.onClick ? 'button' : undefined}
             style={{ ...tarjeta, padding: '12px 14px', minWidth: 0, display: 'flex', flexDirection: 'column', cursor: k.onClick ? 'pointer' : 'default', ...(k.activo ? { borderColor: T.celeste, boxShadow: `0 0 0 1px ${T.celeste}` } : {}) }}>
@@ -637,7 +658,7 @@ export default function MovimientosBancarios() {
 
       {/* Lista */}
       <div style={{ ...tarjeta, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
+        <div data-tour="mb-barra" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
           {LADOS.map((x) => <button key={x.k} type="button" onClick={() => { setLado(x.k); setKpiSel(null); }} style={chip(lado === x.k && !kpiSel)}>{x.l}</button>)}
           {kpiSel && kpiSel !== 'neto' && (
             <button type="button" onClick={() => elegirKpi(kpiSel)} style={{ ...chip(true) }}>{kpis.find((x) => x.k === kpiSel)?.l} ✕</button>
@@ -673,7 +694,7 @@ export default function MovimientosBancarios() {
         {cel ? (
           // celular: una tarjeta por movimiento (la tabla tiene hasta 16 columnas). Sin filtros por columna:
           // se filtra con las solapas de arriba, los totales y el buscador.
-          <div>
+          <div data-tour="mb-tabla">
             {visibles.slice(0, 500).map((f) => (
               <div key={f.id} style={{ padding: '10px 12px', borderBottom: `1px solid ${T.line2}` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -703,7 +724,7 @@ export default function MovimientosBancarios() {
             {!visibles.length && <div style={{ padding: 16, fontSize: 13, color: T.txt3, textAlign: 'center' }}>Nada coincide con los filtros.</div>}
           </div>
         ) : (
-        <div style={{ maxHeight: 620, overflow: 'auto' }} onScroll={() => setAbierto(null)}>
+        <div data-tour="mb-tabla" style={{ maxHeight: 620, overflow: 'auto' }} onScroll={() => setAbierto(null)}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               {COLUMNAS.filter((c) => ve(c.k)).map((c) => {
