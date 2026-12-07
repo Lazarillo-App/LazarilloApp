@@ -84,7 +84,7 @@ const normalize = (s) =>
   String(s || '')
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9\s]/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -161,6 +161,10 @@ export default function InsumosMain() {
       return v == null ? true : v === 'true';
     } catch { return true; }
   });
+
+  // Insumo pedido desde el buscador, un link (/i/…) o una notificación: se ve aunque el ojito lo
+  // oculte por no tener compras en el período (Diego 07/12/2026, CHAQUETA COCINERO no aparecía).
+  const [verAunqueSinCompras, setVerAunqueSinCompras] = useState(null);
 
   const toggleSoloConCompras = useCallback(() => {
     setSoloConCompras(prev => {
@@ -1141,11 +1145,12 @@ export default function InsumosMain() {
   // aunque todavía no tenga compras — si no, el que se acaba de agregar desaparecía.
   const DIAS_INSUMO_NUEVO = 30;
   const pasaOjito = useCallback((insumo) => {
+    if (verAunqueSinCompras != null && Number(insumo?.id) === verAunqueSinCompras) return true;
     const c = comprasMap.get(Number(insumo?.id));
     if (c && (Number(c.neto ?? 0) + Number(c.iva ?? 0)) > 0) return true;
     const alta = new Date(insumo?.created_at || insumo?.createdAt || 0).getTime();
     return Number.isFinite(alta) && alta > 0 && (Date.now() - alta) <= DIAS_INSUMO_NUEVO * 86400000;
-  }, [comprasMap]);
+  }, [comprasMap, verAunqueSinCompras]);
 
   const rubrosTreeBase = useMemo(() => {
     if (!(soloConCompras && !isElaboradosView)) return filteredBase;
@@ -1400,6 +1405,7 @@ export default function InsumosMain() {
     }
     const shouldChangeGroup = !opts.stay && targetGroupId && (!selectedGroupId || Number(selectedGroupId) !== Number(targetGroupId));
     if (shouldChangeGroup) { markManualPick(); setSelectedGroupId(targetGroupId); setRubroSeleccionado(null); } else { setRubroSeleccionado(null); }
+    setVerAunqueSinCompras(id);
     setSelectedInsumoId(id); setJumpToInsumoId(id);
     setTimeout(() => setJumpToInsumoId(null), 1400);
   }, [baseAll, groupsScoped, insumosGroupIndex, todoGroupId, elaboradosGroupId, selectedGroupId, resolveRubroInfo]);
