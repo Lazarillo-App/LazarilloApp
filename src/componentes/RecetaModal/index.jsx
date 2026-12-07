@@ -86,6 +86,7 @@ import { showAlert } from '@/servicios/appAlert';
 import SelectorRevisor from '../SelectorRevisor';
 import { downwardMenuProps } from '@/utils/menuProps';
 import EditarItemModal from '@/componentes/EditarItemModal';
+import CopiarLinkArticulo from '@/componentes/CopiarLinkArticulo';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
 import AgregarIngredienteCelular from './AgregarIngredienteCelular';
@@ -2624,6 +2625,8 @@ export default function RecetaModal({
                         </IconButton>
                       </Tooltip>
                     )}
+                    {/* 📋 Link único del artículo (Diego 07/12/2026): copia código + nombre + link. */}
+                    {!modoInsumo && articulo?.id && <CopiarLinkArticulo id={articulo.id} nombre={artNombre} size={14} />}
                   </Stack>
                   {/* El nombre se edita acá (ya no hay campo «Nombre» en el cuerpo). Las flechas ‹ › van pegadas
                       al nombre (Diego 12/11): antes la › quedaba al final del encabezado y la ‹ corría la descripción. */}
