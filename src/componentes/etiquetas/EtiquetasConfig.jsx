@@ -14,12 +14,12 @@ const EJEMPLO = { titulo: 'Salsa de tomate', lineas: [{ k: 'Elab.', v: '01/12/26
 /** Vista previa del tamaño real (escalada para que entre). */
 export function VistaEtiqueta({ cfg, etiqueta, logo, maxAncho = 300 }) {
   const { ancho, alto } = medidas(cfg);
-  const pxmm = 3.78;
+  const pxmm = 96 / 25.4;
   const escala = Math.min(1.6, maxAncho / (ancho * pxmm));
   return (
-    <div style={{ width: ancho * pxmm * escala, height: alto * pxmm * escala, overflow: 'hidden', border: `1px solid ${T.border2}`, borderRadius: 6, background: '#fff', boxShadow: T.sombraSuave }}>
-      <iframe title="Vista previa de la etiqueta" srcDoc={documento({ cfg: { ...cfg, formato: cfg.formato === 'a4' ? 'medida' : cfg.formato, ancho_mm: ancho, alto_mm: alto }, etiquetas: [etiqueta], logo, imprimir: false })}
-        style={{ width: ancho * pxmm, height: alto * pxmm, border: 0, transform: `scale(${escala})`, transformOrigin: '0 0', pointerEvents: 'none' }} />
+    <div style={{ width: Math.ceil(ancho * pxmm * escala), height: Math.ceil(alto * pxmm * escala), overflow: 'hidden', border: `1px solid ${T.border2}`, borderRadius: 6, background: '#fff', boxShadow: T.sombraSuave }}>
+      <iframe title="Vista previa de la etiqueta" scrolling="no" srcDoc={documento({ cfg: { ...cfg, formato: cfg.formato === 'a4' ? 'medida' : cfg.formato, ancho_mm: ancho, alto_mm: alto }, etiquetas: [etiqueta], logo, imprimir: false })}
+        style={{ width: Math.ceil(ancho * pxmm), height: Math.ceil(alto * pxmm), border: 0, display: 'block', overflow: 'hidden', transform: `scale(${escala})`, transformOrigin: '0 0', pointerEvents: 'none' }} />
     </div>
   );
 }
@@ -104,7 +104,7 @@ function Formulario({ businessId, onGuardado }) {
           {error && <span style={{ color: T.bad, fontSize: 13 }}>{error}</span>}
           {!m.hoja && (
             <div style={{ fontSize: 12, color: T.text2, background: '#F4F7FB', border: `1px solid ${T.border2}`, borderRadius: 10, padding: '8px 10px', lineHeight: 1.4 }}>
-              <b>Para no desperdiciar papel:</b> en la ventana de impresión dejá <b>Márgenes: Ninguno</b>, <b>Escala: 100%</b> y el tamaño/largo de papel de la impresora en <b>{m.ancho} × {m.alto} mm</b>. Cada etiqueta sale en un corte separado.
+              <b>Para no desperdiciar papel en rollo:</b> dejá <b>Márgenes: Ninguno</b> y <b>Escala: 100%</b>. Si la impresora sigue cortando un recorte muy largo con espacio en blanco afuera, cambiá el <b>Largo de papel</b> a <b>{m.alto} mm</b> (o activá <b>Recortar cinta</b>) una sola vez en las <b>Preferencias de la impresora</b> de Windows.
             </div>
           )}
         </div>

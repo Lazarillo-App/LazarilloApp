@@ -57,21 +57,23 @@ export function documento({ cfg, etiquetas, titulo = 'Etiquetas', logo = null, i
   const conLogo = cfg?.con_logo && logo;
   // 0,5 mm de resguardo al imprimir en rollo evita que el redondeo de Chrome dispare una página en blanco extra.
   const altoEt = imprimir && !hoja ? Math.max(10, alto - 0.5) : alto;
-  const padV = Math.max(1.2, 1.5 * k).toFixed(1);
-  const padH = Math.max(1.5, 2 * k).toFixed(1);
+  // Las impresoras térmicas/Brother tienen ~2,5-3 mm no imprimibles en los bordes del rollo: sin este resguardo
+  // al imprimir con Márgenes: Ninguno se cortan las primeras letras de la izquierda y arriba.
+  const padV = (hoja ? Math.max(1.5, 2 * k) : Math.max(2.5, 3 * k)).toFixed(1);
+  const padH = (hoja ? Math.max(2, 2.5 * k) : Math.max(3, 3.5 * k)).toFixed(1);
   const css = `
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; ${hoja ? '' : `width: ${ancho}mm;`} }
+    html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; ${imprimir ? '' : 'overflow: hidden;'} ${hoja ? '' : `width: ${ancho}mm;`} }
     ${hoja ? '@page { size: A4; margin: 8mm; } .hoja { display: flex; flex-wrap: wrap; gap: 2mm; }'
     : `@page { size: ${ancho}mm ${alto}mm; margin: 0; } .et { page-break-after: always; break-after: page; } .et:last-child { page-break-after: auto; break-after: auto; }`}
     .et { width: ${ancho}mm; height: ${altoEt.toFixed(1)}mm; max-height: ${altoEt.toFixed(1)}mm; padding: ${padV}mm ${padH}mm; overflow: hidden;
-          display: flex; flex-direction: column; gap: ${(0.6 * k).toFixed(1)}mm; ${hoja ? 'border: 1px dashed #888; border-radius: 2mm;' : ''} page-break-inside: avoid; break-inside: avoid; }
+          display: flex; flex-direction: column; gap: ${(0.5 * k).toFixed(1)}mm; ${hoja ? 'border: 1px dashed #888; border-radius: 2mm;' : ''} page-break-inside: avoid; break-inside: avoid; }
     .cab { display: flex; align-items: center; gap: 1.5mm; } .logo { height: ${(6.5 * k).toFixed(1)}mm; max-width: ${(15 * k).toFixed(1)}mm; object-fit: contain; }
-    .nom { font-weight: 800; font-size: ${pt(11)}; line-height: 1.08; max-height: 2.2em; overflow: hidden; }
+    .nom { font-weight: 800; font-size: ${pt(10.5)}; line-height: 1.08; max-height: 2.2em; overflow: hidden; }
     .txt { font-size: ${pt(8.5)}; line-height: 1.1; overflow: hidden; }
-    .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; font-size: ${pt(9)}; line-height: 1.12; } .fila.g b { font-size: ${pt(12)}; }
-    .pie { margin-top: auto; padding-top: ${(0.6 * k).toFixed(1)}mm; border-top: 0.25mm solid #bbb; display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(7.5)}; line-height: 1.1; }
-    .nota { font-size: ${pt(7.2)}; line-height: 1.1; }
+    .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; font-size: ${pt(8.8)}; line-height: 1.12; } .fila.g b { font-size: ${pt(11.5)}; }
+    .pie { margin-top: auto; padding-top: ${(0.6 * k).toFixed(1)}mm; border-top: 0.25mm solid #bbb; display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(7.2)}; line-height: 1.1; }
+    .nota { font-size: ${pt(7)}; line-height: 1.1; }
     .et.cen { align-items: center; justify-content: center; text-align: center; }
     .cent { font-weight: 800; font-size: ${pt(13)}; line-height: 1.12; white-space: pre-line; overflow: hidden; overflow-wrap: anywhere; }
     .cent.g { font-size: ${pt(26)}; letter-spacing: 0.5pt; }`;
