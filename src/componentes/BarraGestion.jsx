@@ -99,6 +99,7 @@ export default function BarraGestion() {
           clearOnPick={false}
           autoFocusAfterPick
           noResultsText="Sin resultados"
+          conCopiar
           onPick={(opt) => h('onPick')?.(opt)}
         />
       </div>
