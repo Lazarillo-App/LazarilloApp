@@ -1559,6 +1559,7 @@ export default function RecetaModal({
         fotosUrls: Array.isArray(it.fotosUrls) ? it.fotosUrls : [],
       })),
   }), [nombre, rendimiento, rendimientoUnidad, rendimientoPeso, unidadPeso, notas, notasUpdatedAt, foto, fotos, metodoCoccion, temperatura, tiempoMin, pasos, almacenamientoFreezer, almacenamientoHeladera, pctCostoIdeal, comensales, items]);
+
   const pristineSnapshotRef = useRef(null);
   // Lo último que se autoguardó sin cerrar (keepOpen: cambio de pestaña, flechas, cascada).
   // Ese guardado no avisa al padre; si después se cierra «sin cambios», se avisa con esto
