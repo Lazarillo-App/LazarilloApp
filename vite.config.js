@@ -36,23 +36,23 @@ function versionFilePlugin() {
   }
 }
 
-// Ícono del escritorio del celular (apple-touch-icon, 180x180). El PNG vive como texto base64
-// en src/assets/brand/apple-touch-icon.png.b64 (así se puede subir por la API de GitHub, que
-// solo acepta texto) y el build lo escribe en dist/apple-touch-icon.png. En `npm run dev` lo
-// sirve el middleware de abajo.
-const ICONO_B64 = path.resolve(__dirname, 'src/assets/brand/apple-touch-icon.png.b64')
-const leerIcono = () => Buffer.from(readFileSync(ICONO_B64, 'utf8').trim(), 'base64')
+// Íconos del escritorio del celular: apple-touch-icon (180x180, iPhone) y los de Android
+// (192, 512 y 512 «maskable», que usa manifest.webmanifest). Los PNG viven como texto base64 en
+// src/assets/brand/<nombre>.png.b64 (así se pueden subir por la API de GitHub, que solo acepta
+// texto) y el build los escribe en dist/<nombre>.png. En `npm run dev` los sirve el middleware.
+const ICONOS = ['apple-touch-icon', 'icon-192', 'icon-512', 'icon-maskable-512']
+const leerIcono = (n) => Buffer.from(readFileSync(path.resolve(__dirname, `src/assets/brand/${n}.png.b64`), 'utf8').trim(), 'base64')
 function iconoCelularPlugin() {
   return {
     name: 'icono-celular',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'apple-touch-icon.png', source: leerIcono() })
+      ICONOS.forEach((n) => this.emitFile({ type: 'asset', fileName: `${n}.png`, source: leerIcono(n) }))
     },
     configureServer(server) {
-      server.middlewares.use('/apple-touch-icon.png', (req, res) => {
+      ICONOS.forEach((n) => server.middlewares.use(`/${n}.png`, (req, res) => {
         res.setHeader('Content-Type', 'image/png')
-        res.end(leerIcono())
-      })
+        res.end(leerIcono(n))
+      }))
     },
   }
 }

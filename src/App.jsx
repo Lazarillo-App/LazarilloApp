@@ -51,6 +51,7 @@ const MovimientosBancarios = lazy(() => import('./paginas/MovimientosBancarios')
 const Clientes = lazy(() => import('./paginas/Clientes'));
 const Presupuestador = lazy(() => import('./paginas/Presupuestador'));
 const GuiaCompras = lazy(() => import('./paginas/GuiaCompras'));
+const GuiaApp = lazy(() => import('./paginas/GuiaApp'));
 import MercadoPagoVuelta from './paginas/MercadoPagoVuelta';
 import MercadoLibreVuelta from './paginas/MercadoLibreVuelta';
 import GestionConceptos from './paginas/GestionConceptos';
@@ -291,6 +292,7 @@ export default function App() {
         <Route path="/funcionalidades" element={<LazarilloLanding />} />
         {/* Guías públicas para mandarle a un cliente (Diego 04/12/2026): con o sin sesión. */}
         <Route path="/guias/compras" element={<Suspense fallback={null}><GuiaCompras /></Suspense>} />
+        <Route path="/guias/app" element={<Suspense fallback={null}><GuiaApp /></Suspense>} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/activar" element={<Activar />} />
