@@ -18,7 +18,7 @@ import React, {
   createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { useLocation } from 'react-router-dom';
-import { lastNDaysUntilYesterday, daysByMode } from '@/utils/fechas';
+import { lastNDaysUntilYesterday, daysByMode, getRangeByMode, ymdLocal } from '@/utils/fechas';
 
 const Ctx = createContext(null);
 // Lo que solo dibuja la barra (buscador de cada página): contexto aparte para
@@ -33,11 +33,25 @@ function leerRango(key, modoDefault) {
     const saved = localStorage.getItem(key);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed?.from && parsed?.to && /^\d{4}-\d{2}-\d{2}$/.test(parsed.from)) return parsed;
+      if (parsed?.from && parsed?.to && /^\d{4}-\d{2}-\d{2}$/.test(parsed.from)) return alDia(parsed);
     }
   } catch { /* localStorage no disponible */ }
   const def = lastNDaysUntilYesterday(daysByMode(modoDefault));
   return { mode: modoDefault, from: def.from, to: def.to };
+}
+
+// Los períodos relativos («90 días», «Mes actual», «Año actual», «Histórico») se recalculan al día
+// de hoy cada vez que se abre la app (Diego 07/12/2026: «Últimos 90 días» quedó clavado en
+// 15/08–12/11, el día en que se eligió, y un artículo que vende desde el 20/11 figuraba sin ventas).
+// Un rango a mano, «Mes anterior» y «Año anterior» quedan como se eligieron.
+function alDia(r) {
+  const m = String(r?.mode || '');
+  if (['7', '30', '90', 'mtd', 'ytd'].includes(m)) return { ...r, ...getRangeByMode(m) };
+  if (m === 'all') {
+    const ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
+    return { ...r, to: ymdLocal(ayer) };
+  }
+  return r;
 }
 
 function useRangoPersistido(key, modoDefault) {
