@@ -1677,7 +1677,6 @@ export default function TablaArticulos({
 
   const [agrupSelView, setAgrupSelView] = useState(agrupacionSeleccionada);
   useEffect(() => { setAgrupSelView(agrupacionSeleccionada); }, [agrupacionSeleccionada]);
-
   const isTodo = agrupSelView ? esTodoGroup(agrupSelView) : false;
 
   // Al cambiar de agrupación, arrancar siempre desde arriba — antes quedaba en el
@@ -2049,7 +2048,11 @@ export default function TablaArticulos({
     if (ahora !== antes) body.descripcion = (!ahora || ahora === original) ? null : ahora;
     // Código del POS de un artículo creado en Lazarillo: vincula sus ventas (Diego 19/11/2026).
     const codigoPos = String(datos.codigoPos ?? '').trim();
-    if (idNum < 0 && codigoPos) body.codigoExterno = codigoPos;
+    if (idNum < 0 && codigoPos) {
+      body.codigoExterno = codigoPos;
+      // Nombre al vincularse: el del POS o el de acá (Diego 07/12/2026).
+      if (typeof datos.nombreDelPos === 'boolean') body.nombreDelPos = datos.nombreDelPos;
+    }
     let respuesta = null;
     // httpBiz ya antepone /businesses/:id — antes se mandaba de nuevo acá
     // (/businesses/147/businesses/147/articles/…) → 404 y no guardaba nada,
@@ -2153,7 +2156,6 @@ export default function TablaArticulos({
   const spanEtiquetaAjuste = Math.max(1, visibleCols.filter(c => COLS_SIN_DATO_EN_HEADER.includes(c.id)).length);
   const enListaNoFavorita = !isPriceListFavorite && !!calcPrecioPorLista;
   const ANCHO_CAJA_PRECIO = enListaNoFavorita ? 85 : 160;
-
   const ClearBtn = ({ onClick, visible = true }) => {
     if (!visible) return null;
     return (
