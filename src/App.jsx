@@ -323,8 +323,9 @@ export default function App() {
                    (el selector justamente sirve para elegir negocio cuando
                     hay varios y aún no se seleccionó uno) ── */}
               <Route path="/seleccionar-negocio" element={<SelectorNegocio />} />
-              {/* Link único de un artículo (Diego 07/12/2026): /a/147-1565 */}
+              {/* Link único de un artículo o insumo (Diego 07/12/2026): /a/147-1565, /i/147-812 */}
               <Route path="/a/:clave" element={<IrAlArticulo />} />
+              <Route path="/i/:clave" element={<IrAlArticulo tipo="insumo" />} />
               {/* Panel de super usuarios (13/11): no depende de tener negocio; lo valida la página y el back. */}
               <Route path="/super" element={<SuperPanel />} />
 

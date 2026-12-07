@@ -2625,8 +2625,8 @@ export default function RecetaModal({
                         </IconButton>
                       </Tooltip>
                     )}
-                    {/* 📋 Link único del artículo (Diego 07/12/2026): copia código + nombre + link. */}
-                    {!modoInsumo && articulo?.id && <CopiarLinkArticulo id={articulo.id} nombre={artNombre} size={14} />}
+                    {/* 📋 Link único del artículo o insumo (Diego 07/12/2026): copia código + nombre + link. */}
+                    {articulo?.id && <CopiarLinkArticulo id={articulo.id} nombre={artNombre} tipo={modoInsumo ? 'insumo' : 'articulo'} size={14} dataTour="rec-copiar" />}
                   </Stack>
                   {/* El nombre se edita acá (ya no hay campo «Nombre» en el cuerpo). Las flechas ‹ › van pegadas
                       al nombre (Diego 12/11): antes la › quedaba al final del encabezado y la ‹ corría la descripción. */}
