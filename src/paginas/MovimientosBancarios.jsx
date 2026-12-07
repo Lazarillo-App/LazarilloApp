@@ -20,6 +20,10 @@ import logoMercadoPago from '@/assets/bancos/mercadopago.svg';
 import logoGalicia from '@/assets/bancos/galicia.svg';
 import logoBbva from '@/assets/bancos/bbva.svg';
 import logoComafi from '@/assets/bancos/comafi.svg';
+import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasosHeader';
+import { useSectorGuia } from '@/componentes/asistente/guias';
+import { useRecorrido } from '@/hooks/useRecorrido';
+import SpotlightTour from '@/componentes/SpotlightTour';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -155,6 +159,30 @@ const leerCols = () => {
 };
 
 const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// Paso a paso de Anthony (guía «movimientos»): arranca sola mientras la sucursal no tiene movimientos
+// traídos; después se ve desde el chat de Anthony › Guías. Cada paso sale solo si su lugar está en
+// pantalla (sin banco conectado, la guía es la de «Conectá tu banco»).
+const PASOS_GUIA = [
+  { k: 'mov-conecta', s: 'bancos', t: <>Acá conectás tu <b>banco</b>. Hoy funciona con <b>Mercado Pago</b>: con la cuenta conectada, los cobros, pagos, retiros, impuestos y comisiones llegan solos, sin bajar ni subir extractos. Los bancos con API se van sumando.</> },
+  { k: 'mov-titulo', s: 'lista', t: <><b>Movimientos bancarios</b> te muestra todo lo que entró y salió de la cuenta de Mercado Pago de la sucursal. Si la sucursal tiene varias cuentas, se ven juntas.</> },
+  { k: 'mov-pestanas', s: 'lista', t: <>En <b>Lo que descuenta MP</b> ves cada descuento de Mercado Pago (comisiones, impuestos, retenciones) y a qué concepto de caja va, para que entre en tus resultados.</> },
+  { k: 'mov-periodo', s: 'lista', t: <>Elegí el <b>período</b>. Los movimientos se traen solos; con <b>Actualizar</b> los pedís ya.</> },
+  { k: 'mov-kpis', s: 'lista', t: <>Los <b>totales</b> del período: lo que entró, las comisiones, los impuestos y lo que salió. Tocá uno y la lista muestra solo esos movimientos; en <b>Comisiones MP</b> ves cuánto te cobra cada medio de cobro.</> },
+  { k: 'mov-lista', s: 'lista', t: <>Filtrá por <b>entradas, salidas o devoluciones</b>, buscá por pagador, importe o número de operación, y bajá a Excel lo que estás viendo.</> },
+  { k: 'mov-columnas', s: 'lista', t: <>Cada <b>título</b> ordena y filtra su columna, como en Excel. En las salidas, <b>Gasto personal</b> marca lo que no es del negocio: se suma aparte y no se mezcla con los gastos.</> },
+];
+function GuiaMovimientos({ activo, sinDatos }) {
+  const pasosHeader = usePasosHeader();
+  const sector = useSectorGuia('movimientos');
+  const presentes = usePasosPresentes(PASOS_GUIA, 'movimientos', true);
+  const todos = presentes.concat(pasosHeader).filter((p) => !sector || p.s === sector);
+  const rec = useRecorrido('movimientos', todos.length, activo && presentes.length > 0, { sinDatos });
+  const paso = todos[rec.paso - 1];
+  if (!rec.visible || !paso) return null;
+  return <SpotlightTour key={paso.k} targetRef={paso.ref} pose={rec.paso === 1 ? 'presenta' : 'senala'}
+    placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
+}
 
 export default function MovimientosBancarios() {
   const { activeBusinessId } = useBusiness() || {};
@@ -387,14 +415,15 @@ export default function MovimientosBancarios() {
     );
   }
   // Sin ningún banco conectado, la pantalla es «Conectá tu banco» (no hay movimientos que mostrar).
-  if (vistaBancos || (mp && !mp.conectado)) return <ConectaTuBanco mp={mp} sucNombre={reales.length ? sucNombre : ''} />;
+  const guia = <GuiaMovimientos activo={!!mp && (!!datos || vistaBancos || !mp.conectado)} sinDatos={!datos?.filas?.length} />;
+  if (vistaBancos || (mp && !mp.conectado)) return <><ConectaTuBanco mp={mp} sucNombre={reales.length ? sucNombre : ''} />{guia}</>;
   if (error) return <div style={{ padding: 32, color: '#991b1b' }}>{error}</div>;
   if (!datos && !vistaDescuentos) return <div style={{ padding: 32, color: '#64748b' }}>Cargando los movimientos…</div>;
 
   const encabezado = (
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
       <div style={{ minWidth: 0 }}>
-        <h1 style={{ fontFamily: "'Sora', sans-serif", fontSize: 22, margin: 0 }}>Movimientos bancarios</h1>
+        <h1 style={{ fontFamily: "'Sora', sans-serif", fontSize: 22, margin: 0 }}><span data-tour="mov-titulo">Movimientos bancarios</span></h1>
         <div style={{ color: T.txt2, fontSize: 13.5, marginTop: 4 }}>
           🏦 Mercado Pago{cuentasMp.length ? ` · ${cuentasMp.map((c) => c.nickname || c.email || `#${c.user_id}`).join(' + ')}` : ''}{sucNombre && reales.length ? ` · ${sucNombre}` : ''}
         </div>
@@ -408,7 +437,7 @@ export default function MovimientosBancarios() {
             </span>
           </div>
         ))}
-        <div role="tablist" style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+        <div role="tablist" data-tour="mov-pestanas" style={{ display: 'inline-flex', gap: 6, marginTop: 10 }}>
           {[{ k: '', l: 'Movimientos' }, { k: 'descuentos', l: 'Lo que descuenta MP' }].map((t) => {
             const on = (t.k === 'descuentos') === vistaDescuentos;
             return (
@@ -427,6 +456,7 @@ export default function MovimientosBancarios() {
     return (
       <div style={pagina}>
         {encabezado}
+        {guia}
         {aviso ? <div style={{ position: 'fixed', left: 20, bottom: 20, zIndex: 1300, background: '#15213E', color: '#fff', borderRadius: 10, padding: '8px 14px', fontSize: 13, boxShadow: '0 6px 20px rgba(0,0,0,.25)', maxWidth: 520 }}>{aviso}</div> : null}
         <DescuentosMP bid={bid} avisar={avisar} />
       </div>
@@ -445,6 +475,7 @@ export default function MovimientosBancarios() {
       <div style={pagina}>
         {encabezado}
         {toast}
+        {guia}
         {mp?.conectado && <div style={{ marginBottom: 14 }}>{barra}</div>}
         <div style={{ ...tarjeta, padding: '22px 24px', maxWidth: 560 }}>
           <div style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 16, marginBottom: 6 }}>
@@ -508,9 +539,10 @@ export default function MovimientosBancarios() {
     <div style={pagina}>
       {encabezado}
       {toast}
+      {guia}
       {/* Período: una sola barra (Diego 15/11/2026: «esas acciones ¿no se duplican?»). Lo que se ve y lo
           que se actualiza de Mercado Pago es el mismo período; el historial ya se trae solo. */}
-      <div style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '8px 12px', marginBottom: 14 }}>
+      <div data-tour="mov-periodo" style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '8px 12px', marginBottom: 14 }}>
         {PERIODOS.map((p) => <button key={p.k} type="button" onClick={() => setPeriodo(p.k)} style={chip(periodo === p.k)}>{p.l}</button>)}
         {periodo === 'fechas' && (
           <>
@@ -526,7 +558,7 @@ export default function MovimientosBancarios() {
       </div>
 
       {/* Totales */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
+      <div data-tour="mov-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
         {kpis.map((k) => (
           <div key={k.l} title={`${pesos(k.v)}${k.t ? ` · ${k.t}` : ''}`} onClick={k.onClick} role={k.onClick ? 'button' : undefined}
             style={{ ...tarjeta, padding: '12px 14px', minWidth: 0, display: 'flex', flexDirection: 'column', cursor: k.onClick ? 'pointer' : 'default', ...(k.activo ? { borderColor: T.celeste, boxShadow: `0 0 0 1px ${T.celeste}` } : {}) }}>
@@ -637,7 +669,7 @@ export default function MovimientosBancarios() {
 
       {/* Lista */}
       <div style={{ ...tarjeta, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
+        <div data-tour="mov-lista" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
           {LADOS.map((x) => <button key={x.k} type="button" onClick={() => { setLado(x.k); setKpiSel(null); }} style={chip(lado === x.k && !kpiSel)}>{x.l}</button>)}
           {kpiSel && kpiSel !== 'neto' && (
             <button type="button" onClick={() => elegirKpi(kpiSel)} style={{ ...chip(true) }}>{kpis.find((x) => x.k === kpiSel)?.l} ✕</button>
@@ -705,7 +737,7 @@ export default function MovimientosBancarios() {
         ) : (
         <div style={{ maxHeight: 620, overflow: 'auto' }} onScroll={() => setAbierto(null)}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>
+            <thead><tr data-tour="mov-columnas">
               {COLUMNAS.filter((c) => ve(c.k)).map((c) => {
                 const act = filtroActivo(filtros[c.k]);
                 const ord = orden.k === c.k;
@@ -936,7 +968,7 @@ function ConectaTuBanco({ mp, sucNombre }) {
       <p style={{ color: T.txt2, fontSize: 14, margin: '4px 0 18px' }}>
         Con el banco conectado, los cobros y lo que sale de la cuenta llegan solos a Lazarillo{sucNombre ? ` (${sucNombre})` : ''}: sin bajar ni subir extractos.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+      <div data-tour="mov-conecta" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
         <div style={{ ...card, border: `1.5px solid ${T.celeste}` }}>
           <div style={logoBox}><img src={logoMercadoPago} alt="" style={{ height: 40 }} /></div>
           <div style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 16 }}>Mercado Pago</div>
