@@ -15,6 +15,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ABRIR_CHAT, SIN_LEER } from './chatEvento';
 import { capturarPantalla, imagenADataUrl } from '@/componentes/soporte/capturaPantalla';
 import { escucharCapturasDelSistema, estadoAuto, activarAuto, apagarAuto, esMac } from '@/componentes/soporte/capturaDelSistema';
+import { useFuncionesOcultas, estaOculta } from '@/funciones';
 // 14/11 (usuaria): sin WhatsApp; el botón de Anthony abre directo este chat; "Chat" y "Mis pedidos"
 // son pestañas arriba; y las capturas que el cliente saca con su compu (Win+Shift+S, Impr Pant) o pega
 // con Ctrl+V abren el chat grande para mandarlas o cancelar (capturaDelSistema.js).
@@ -572,9 +573,11 @@ function MisPedidos({ onSinLeer, onCrear }) {
 function Guias({ ruta, onVer, onManual }) {
   // Las de pantallas solo de dueño y admin (Nómina, Conciliación) no se le muestran al staff.
   const { isStaff } = useAccess() || {};
+  // Ni las de funciones apagadas para este negocio (Funciones por negocio, panel super).
+  const ocultas = useFuncionesOcultas();
   const [q, setQ] = useState('');
   // Buscador (Diego 16/11/2026: «que tenga un buscador así lo encuentra el usuario»).
-  const todas = buscarGuias(q, GUIAS.filter((g) => !(g.soloGestion && isStaff)));
+  const todas = buscarGuias(q, GUIAS.filter((g) => !(g.soloGestion && isStaff) && !(g.funcion && estaOculta(ocultas, g.funcion))));
   // Tableros vive en /tableros/:id: «En esta pantalla» mira el comienzo de la ruta.
   const esAca = (g) => ruta === g.ruta || (g.ruta === '/tableros' && ruta.startsWith('/tableros/'));
   const aca = todas.filter(esAca);
