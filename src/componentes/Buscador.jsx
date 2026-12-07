@@ -15,7 +15,7 @@ export default function Buscador({
   clearOnPick = true,
   autoFocusAfterPick = false,
   noResultsText = null,  // ej: "No se encontraron artículos"
-  conCopiar = false,     // 📋 al lado del chip ARTÍCULO: copia código + nombre + link (Diego 07/12/2026)
+  conCopiar = false,     // 📋 al lado del chip ARTÍCULO / INSUMO: copia código + nombre + link (Diego 07/12/2026)
 }) {
   const [inputValue, setInputValue] = useState(value || '');
   const [open, setOpen] = useState(false);
@@ -351,8 +351,8 @@ export default function Buscador({
                 {option?.esPromo ? 'Promoción' : (tipo === 'articulo' ? 'Artículo' : 'Insumo')}
               </span>
             )}
-            {conCopiar && tipo === 'articulo' && (
-              <CopiarLinkArticulo id={option?.id} nombre={label} size={14} color="#64748b" />
+            {conCopiar && (tipo === 'articulo' || tipo === 'insumo') && (
+              <CopiarLinkArticulo id={option?.id} nombre={label} tipo={tipo} codigo={codigo || null} size={14} color="#64748b" />
             )}
           </li>
         );
