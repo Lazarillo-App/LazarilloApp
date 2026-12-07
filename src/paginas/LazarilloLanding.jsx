@@ -2,7 +2,7 @@
 // Botón "Ingresar" navega a /login
 // Botones de contacto abren un modal funcional
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 
 import LOGO from '@/assets/brand/logo.png';
@@ -22,6 +22,7 @@ import { DEMO_MOVIL_NOV } from '@/componentes/landing-demos/movilnov';
 import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
+import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -385,6 +386,40 @@ const logosClientes = [
   { nm: 'Llévalo Listo', src: LOGO_LL },
   { nm: 'Renato', src: LOGO_RE },
 ];
+
+// «Ya lo usan» (Diego 07/12/2026): a los fijos se suman los negocios con logo aprobados en
+// Panel super › Logos de la home (en testing, todos). Un fijo sale si su negocio quedó pausado u
+// oculto. Mientras llega la lista (o si falla) se ven los fijos.
+function BandaClientes() {
+  const [extra, setExtra] = useState({ logos: [], ocultos: [] });
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${BASE}/public/landing/logos`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo && d?.ok) setExtra({ logos: d.logos || [], ocultos: d.ocultos || [] }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const ocultos = new Set(extra.ocultos);
+  const fijos = new Set(Object.values(IDS_LOGOS_FIJOS).flat());
+  const lista = [
+    ...logosClientes.filter((l) => {
+      const ids = IDS_LOGOS_FIJOS[l.nm] || [];
+      return !ids.length || !ids.every((id) => ocultos.has(id));
+    }),
+    ...extra.logos.filter((l) => !fijos.has(l.id)).map((l) => ({ nm: l.nombre, src: l.logo })),
+  ];
+  return (
+    <section className="marca">
+      <div className="t">Ya lo usan</div>
+      <div className="track" style={{ animationDuration: `${Math.max(28, lista.length * 5)}s` }}>
+        {[...lista, ...lista, ...lista].map((l, i) => (
+          <div className="lgm" key={i}><img src={l.src} alt={l.nm} loading="lazy" /><span>{l.nm}</span></div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 // «Mirá cómo funciona» (Diego 15/11/2026): las guías de Anthony de la app, contadas como beneficio,
 // sobre capturas reales con números y nombres cambiados (no son datos de ningún cliente).
@@ -957,14 +992,7 @@ export default function LazarilloLanding() {
 
 
       {/* MARCAS: clientes en banda oscura que se mueve */}
-      <section className="marca">
-        <div className="t">Ya lo usan</div>
-        <div className="track">
-          {[...logosClientes, ...logosClientes, ...logosClientes].map((l, i) => (
-            <div className="lgm" key={i}><img src={l.src} alt={l.nm} loading="lazy" /><span>{l.nm}</span></div>
-          ))}
-        </div>
-      </section>
+      <BandaClientes />
 
       {/* CLIENTES */}
       <section className="clientes" id="clientes">
