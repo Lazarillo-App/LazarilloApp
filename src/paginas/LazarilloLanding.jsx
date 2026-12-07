@@ -218,6 +218,37 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .dbody{display:grid;grid-template-columns:1fr 330px;gap:28px;align-items:start;}
 .dshot{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(21,33,62,.18);border:1px solid var(--line);background:#fff;}
 .dshot img{display:block;width:100%;height:auto;}
+.ncaja{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 18px 50px rgba(21,33,62,.12);}
+.ntit{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;}
+.ntit b{font-family:'Sora',system-ui,sans-serif;font-size:18px;color:var(--ink);}
+.ntit span{font-size:13px;color:#8a93a3;}
+.nchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.nchips button{height:34px;padding:0 12px;border-radius:50px;border:1px solid var(--line);background:#fff;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:13px;color:var(--ink);cursor:pointer;}
+.nchips button em{font-style:normal;color:#8a93a3;margin-left:4px;}
+.nchips button.on{background:var(--paper);border-color:var(--ink);}
+.ngrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.ncard{border:1px solid var(--line);border-top:4px solid;border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;}
+.ncard img{width:100%;height:120px;object-fit:cover;display:block;background:var(--paper);}
+.nbody{padding:12px 14px 14px;display:flex;flex-direction:column;flex:1;}
+.ntag{font-family:'Sora',system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin-bottom:4px;}
+.ncard h4{font-family:'Sora',system-ui,sans-serif;font-size:16px;line-height:1.25;color:var(--ink);margin:0 0 6px;}
+.ncard p{font-size:13px;line-height:1.4;margin:0 0 4px;color:#5a6476;}
+.ncard p.l1{color:var(--ink);font-weight:600;}
+.nacc{margin-top:auto;align-self:flex-start;margin-top:10px;background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-family:'Sora',system-ui,sans-serif;font-size:13px;font-weight:600;}
+@media(max-width:560px){.ngrid{grid-template-columns:1fr;}}
+.antes{background:var(--paper);padding:80px 0;}
+.agrid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px;}
+.acol{border-radius:18px;padding:30px 32px;}
+.acol p{font-family:'Sora',system-ui,sans-serif;font-size:21px;line-height:1.45;font-weight:500;margin:0;}
+.a0{background:#fff;border:1px solid var(--line);}
+.a0 p{color:#7a8396;}
+.a1{background:var(--navy);}
+.a1 p{color:#fff;}
+.a1 p b{color:var(--sky);}
+.alab{font-family:'Sora',system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:12px;color:#8a93a3;}
+.a1 .alab{color:var(--sky);}
+.afirma{margin-top:18px;font-size:15px;font-weight:600;color:var(--skydeep);}
+@media(max-width:820px){.agrid2{grid-template-columns:1fr;}.acol{padding:22px;}.acol p{font-size:17px;}.antes{padding:56px 0;}}
 .dsubs{display:flex;gap:6px;margin:-8px 0 20px;flex-wrap:wrap;}
 .dsubs button{height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:14px;color:#7a8396;cursor:pointer;}
 .dsubs button.on{background:rgba(91,194,234,.16);color:var(--skydeep);}
@@ -356,7 +387,58 @@ const logosClientes = [
 // «Mirá cómo funciona» (Diego 15/11/2026): las guías de Anthony de la app, contadas como beneficio,
 // sobre capturas reales con números y nombres cambiados (no son datos de ningún cliente).
 // x / y = dónde va cada punto, en % de la imagen.
+// «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
+// Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
+const NOTICIAS = [
+  { area: 'Compras', tag: 'Subió', color: '#2492C8', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313571/lazarillo/recetas/1501/receta_2088_1796313571424_0.jpg',
+    t: 'Tomate subió 38 %', l1: '$ 2.310 → $ 3.190 el kilo', l2: 'Lo usan 12 recetas, entre ellas Festival de milanesas (#1 en ventas).', acc: 'Ver sus compras' },
+  { area: 'Ventas', tag: '#2 en ventas', color: '#12805a', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313623/lazarillo/recetas/73/receta_4818_1796313622987_0.jpg',
+    t: 'Bastones de muzza vendió 380 % más', l1: '24 unidades esta semana, contra 5 la anterior.', l2: 'Es uno de tus 20 artículos que más facturan.', acc: 'Ver el artículo' },
+  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313760/lazarillo/recetas/1345/receta_6009_1796313760667_0.jpg',
+    t: '¿Al Combo kids le falta algo?', l1: 'Cuesta el 11 % del precio; las otras 10 promociones, el 24 %.', l2: 'Puede faltarle un ingrediente o tener una cantidad baja.', acc: 'Abrir la receta' },
+  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313548/lazarillo/recetas/369/receta_1828_1796313548019_0.jpg',
+    t: '¿A la H. veggie le falta algo?', l1: 'Cuesta el 7 % del precio; las otras 10 hamburguesas, el 15 %.', l2: '10 de 11 llevan medallón; esta no. Si va, cargalo.', acc: 'Abrir la receta' },
+];
+
+function Noticias() {
+  const [area, setArea] = useState('Todas');
+  const areas = ['Todas', ...new Set(NOTICIAS.map((n) => n.area))];
+  const lista = area === 'Todas' ? NOTICIAS : NOTICIAS.filter((n) => n.area === area);
+  return (
+    <div className="ncaja">
+      <div className="ntit"><b>Las noticias de tu negocio</b><span>esta semana</span></div>
+      <div className="nchips">
+        {areas.map((a) => (
+          <button key={a} type="button" className={a === area ? 'on' : ''} onClick={() => setArea(a)}>
+            {a} <em>{a === 'Todas' ? NOTICIAS.length : NOTICIAS.filter((n) => n.area === a).length}</em>
+          </button>
+        ))}
+      </div>
+      <div className="ngrid">
+        {lista.map((n) => (
+          <article className="ncard" key={n.t} style={{ borderTopColor: n.color }}>
+            <img src={n.foto} alt="" loading="lazy" />
+            <div className="nbody">
+              <div className="ntag" style={{ color: n.color }}>{n.area} · {n.tag}</div>
+              <h4>{n.t}</h4>
+              <p className="l1">{n.l1}</p>
+              <p>{n.l2}</p>
+              <span className="nacc">{n.acc}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const demos = [
+  { id: 'noticias', tab: 'Noticias', noticias: true, nota: 'Salen solas de tus compras, ventas y recetas: nada se carga a mano.',
+    pasos: [
+      { t: 'Lo que cambió esta semana', d: 'Cada vez que entrás, Lazarillo mira tus compras, tus ventas y tus recetas y te avisa lo que se movió.' },
+      { t: 'Solo con datos reales', d: 'Una suba sale de la mediana de tus compras, no de una sola factura. Sin historia suficiente, no avisa.' },
+      { t: 'Por sector, con una acción', d: 'Compras, ventas, recetas: cada noticia te lleva directo a lo que tenés que mirar.' },
+    ] },
   { id: 'costos', tab: 'Costos y precios', img: DEMO_COSTOS, alt: 'Tabla de artículos con costo, precio y costo % contra el objetivo',
     pasos: [
       { x: 48.5, y: 8, t: 'Cuánto te cuesta cada plato', d: 'Sale de su receta y se actualiza con cada compra. Debajo, el precio que necesitás para llegar a tu objetivo.' },
@@ -547,12 +629,14 @@ function ComoFunciona() {
           </div>
         )}
         <div className="dbody">
+          {d.noticias ? <Noticias /> : (
           <div className={'dshot' + (d.movil ? ' movil' : '')}>
             <img src={d.img} alt={d.alt} loading="lazy" />
             {d.pasos.map((p, i) => (
               <button key={i} className={'dpin' + (i === paso ? ' on' : '')} style={{ left: p.x + '%', top: p.y + '%' }} onClick={() => setPaso(i)} aria-label={p.t}>{i + 1}</button>
             ))}
           </div>
+          )}
           <ol className="dpasos">
             {d.pasos.map((p, i) => (
               <li key={i} className={i === paso ? 'on' : ''} onMouseEnter={() => setPaso(i)} onClick={() => setPaso(i)}>
@@ -868,6 +952,24 @@ export default function LazarilloLanding() {
       </section>
 
       <ComoFunciona />
+
+      {/* ANTES / AHORA: el relato de un dueño (Diego 07/12/2026) */}
+      <section className="antes">
+        <div className="wrap">
+          <div className="kick">Lo que cambia en el día a día</div>
+          <div className="agrid2">
+            <div className="acol a0">
+              <div className="alab">Antes</div>
+              <p>Para saber cuánto venía facturando o cómo iba a cerrar el mes tenía que bajar mil informes, cruzar planillas, chequear fórmulas y perder horas. A veces no llegaba a ningún lado, o los datos no me coincidían.</p>
+            </div>
+            <div className="acol a1">
+              <div className="alab">Ahora, con Lazarillo</div>
+              <p>Abro la app y en un segundo veo cómo vengo y cómo voy a cerrar el mes, cuánto les debo a los proveedores y si a este ritmo voy a ganar o perder plata. <b>Estoy fascinado.</b></p>
+            </div>
+          </div>
+          <div className="afirma">— Diego Sebastián Albo, gastronómico y fundador de Lazarillo</div>
+        </div>
+      </section>
 
       {/* MARCAS: clientes en banda oscura que se mueve */}
       <section className="marca">
