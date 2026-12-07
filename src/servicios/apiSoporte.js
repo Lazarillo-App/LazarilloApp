@@ -57,6 +57,9 @@ export const SuperAPI = {
   crearFeriado: (body) => http('/superusuarios/feriados', { method: 'POST', withBusinessId: false, body }),
   editarFeriado: (id, body) => http(`/superusuarios/feriados/${id}`, { method: 'PUT', withBusinessId: false, body }),
   borrarFeriado: (id) => http(`/superusuarios/feriados/${id}`, { method: 'DELETE', withBusinessId: false }),
+  // Logos de «Ya lo usan» en la landing (07/12/2026)
+  landingLogos: () => http('/superusuarios/landing-logos', { withBusinessId: false, cache: false }),
+  cambiarLandingLogo: (id, body) => http(`/superusuarios/landing-logos/${id}`, { method: 'PATCH', withBusinessId: false, body }),
   guardarGuia: (texto) => http('/superusuarios/guia', { method: 'PUT', withBusinessId: false, body: { texto } }),
   // Manual (16/11/2026): capítulos en la base, editables desde el panel.
   manual: () => http('/superusuarios/manual', { withBusinessId: false, cache: false }),
