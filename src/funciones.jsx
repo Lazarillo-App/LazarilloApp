@@ -11,7 +11,7 @@ export const AREAS = [
   { id: 'operacion', label: 'Operación', funciones: [['tableros', 'Tableros'], ['produccion', 'Producción'], ['mantenimiento', 'Mantenimiento']] },
   // RRHH pasa a ser un área propia (Diego 01/12/2026); el id 'rrhh' ya guardado en negocios oculta toda el área.
   { id: 'rrhh', label: 'RRHH', funciones: [['rrhh-cronogramas', 'Cronogramas'], ['rrhh-nomina', 'Nómina'], ['rrhh-liquidacion', 'Liquidación'], ['rrhh-fichaje', 'Fichaje']] },
-  { id: 'rentabilidad', label: 'Rentabilidad', funciones: [['resultados', 'Resultados'], ['recetas', 'Recetas'], ['stock', 'Stock'], ['compras', 'Compras']] },
+  { id: 'rentabilidad', label: 'Rentabilidad', funciones: [['resultados', 'Resultados'], ['recetas', 'Recetas'], ['presupuestador', 'Presupuestador'], ['stock', 'Stock'], ['compras', 'Compras']] },
   { id: 'administracion', label: 'Administración', funciones: [['conciliacion', 'Conciliación'], ['movimientos-bancarios', 'Movimientos bancarios'], ['clientes', 'Clientes']] },
 ];
 

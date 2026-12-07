@@ -10,7 +10,7 @@ import { useFuncionesOcultas, estaOculta } from '@/funciones';
 const SECCION_DE_MODULO = {
   resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh',
   'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
-  recetas: 'recetas', tableros: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
+  recetas: 'recetas', presupuestador: 'recetas', tableros: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
 };
 
 /**
@@ -50,6 +50,10 @@ const GROUPS = [
       // Resultados pasa a Rentabilidad (Diego 15/11/2026; antes estaba en Administración).
       { id: 'resultados', label: 'Resultados', emoji: '📊', to: '/gestion', claves: 'panel gestion gastos compras ventas balance equilibrio facturas cargar pagos impagas proveedores sueldos' },
       { id: 'recetas', label: 'Recetas', emoji: '📖', to: '/menu', claves: 'menu articulos insumos costos food cost precios canasta' },
+      // Presupuestador (Diego 04/12/2026, pendiente #187): aumentos por mes de los productos elegidos,
+      // para pasarle a clientes. Sube oculto: solo lo ven los super usuarios hasta que lo habiliten
+      // (Panel super › Funciones por negocio).
+      { id: 'presupuestador', label: 'Presupuestador', emoji: '🧮', to: '/presupuestador', claves: 'aumentos precios meses clientes eventos presupuesto lista inflacion' },
       { id: 'stock', label: 'Stock', emoji: '📦', to: null, claves: 'inventario existencias' },
       { id: 'compras', label: 'Compras', emoji: '🛒', to: null, claves: 'pedidos proveedores' },
     ],

@@ -136,22 +136,31 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .cgrid .big.txt{font-size:24px;line-height:1.15;}
 .cgrid .lbl{font-size:15px;}
 .integra{padding:80px 0;background:var(--paper);}
-.igrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;}
+.igrid{display:grid;grid-template-columns:1fr;gap:26px;}
+.igrupo{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.igrupo .fhead{grid-column:1/-1;}
+.igrupo .icard{padding:14px 16px;gap:12px;}
+.igrupo .icard .mk{width:42px;height:42px;border-radius:12px;font-size:14px;}
+.icard .itx{flex:1;min-width:0;}
+.igrupo .icard{min-height:96px;}
+.igrupo .icard .st{margin-top:6px;}
+.iotro{display:flex;width:100%;margin:26px 0 0;}
+.integra .fhead{background:transparent;padding:0 2px 2px;margin-bottom:0;color:var(--skydeep);letter-spacing:1.5px;font-size:12px;}
 .iotro{border-style:dashed;cursor:pointer;text-align:left;font:inherit;}
 .iotro:hover{border-color:var(--sky);}
 .iotro .mk{color:var(--skydeep);}
-@media(max-width:1100px){.igrid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:1100px){.igrupo{grid-template-columns:repeat(2,1fr);}}
 .icard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px;display:flex;align-items:center;gap:16px;}
 .icard .mk{width:52px;height:52px;border-radius:14px;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:'Sora',system-ui,sans-serif;font-weight:800;color:var(--ink);font-size:16px;flex:none;}
 .icard .t{font-family:'Sora',system-ui,sans-serif;font-weight:700;color:var(--ink);font-size:17px;line-height:1.2;}
 .icard .d{font-size:14px;color:#7a8396;}
-.icard .st{display:inline-block;margin-top:8px;font-family:'Sora',system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border-radius:50px;padding:4px 10px;white-space:nowrap;}
+.icard .st{display:inline-block;margin-top:8px;flex:none;font-family:'Sora',system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border-radius:50px;padding:4px 10px;white-space:nowrap;}
 .st.on{background:rgba(52,211,153,.14);color:#12805a;}
 .st.soon{background:rgba(91,194,234,.15);color:var(--skydeep);}
 .integra .note{margin-top:22px;font-size:15px;color:var(--body);text-align:center;}
 .integra .note a{color:var(--skydeep);font-weight:600;cursor:pointer;}
 @media(max-width:1000px){.cgrid{grid-template-columns:repeat(2,1fr);}}
-@media(max-width:820px){.cgrid{grid-template-columns:1fr;}.cgrid .big{min-height:0;}.igrid{grid-template-columns:1fr;}.clientes h2,.integra h2{font-size:30px;}}
+@media(max-width:820px){.cgrid{grid-template-columns:1fr;}.cgrid .big{min-height:0;}.igrupo{grid-template-columns:1fr;}.clientes h2,.integra h2{font-size:30px;}}
 .relato{padding:90px 0;background:var(--paper);}
 .relato h2{font-size:42px;color:var(--ink);font-weight:800;letter-spacing:-.8px;margin:10px 0 12px;line-height:1.1;}
 .relato h2 span{color:var(--skydeep);}
@@ -380,13 +389,22 @@ const funcionalidades = [
 
 // Integraciones: con qué se conecta. Estados a confirmar.
 const integraciones = [
-  { mk: 'MX', t: 'MaxiRest', d: 'POS · ventas, compras y stock', st: 'on' },
-  { mk: 'FU', t: 'Fudo', d: 'POS · ventas', st: 'on' },
-  { mk: 'MP', t: 'Mercado Pago', d: 'Cobros y acreditaciones', st: 'on' },
-  { mk: 'ML', t: 'Mercado Libre', d: 'Compras de insumos', st: 'on' },
-  { mk: 'AR', t: 'ARCA', d: 'Comprobantes recibidos', st: 'on' },
-  { mk: 'WT', t: 'Waitry', d: 'POS y pedidos', st: 'soon' },
-  { mk: '$', t: 'Bancos', d: 'Extractos para conciliar', st: 'soon' },
+  { g: 'Sistemas gastronómicos', it: [
+    { mk: 'MX', t: 'MaxiRest', d: 'POS · ventas, compras y stock', st: 'on' },
+    { mk: 'FU', t: 'Fudo', d: 'POS · ventas', st: 'on' },
+    { mk: 'CG', t: 'Cucina Go', d: 'POS · ventas', st: 'on' },
+    { mk: 'WT', t: 'Waitry', d: 'POS y pedidos', st: 'soon' },
+  ] },
+  { g: 'Sistemas deportivos', it: [
+    { mk: 'WS', t: 'Wona Sports', d: 'Canchas y buffet', st: 'on' },
+    { mk: 'AT', t: 'ATC', d: 'Alquiler de canchas', st: 'soon' },
+  ] },
+  { g: 'Bancos, pagos y ARCA', it: [
+    { mk: 'MP', t: 'Mercado Pago', d: 'Cobros y acreditaciones', st: 'on' },
+    { mk: 'ML', t: 'Mercado Libre', d: 'Compras de insumos', st: 'on' },
+    { mk: 'AR', t: 'ARCA', d: 'Comprobantes recibidos', st: 'on' },
+    { mk: '$', t: 'Bancos', d: 'Extractos para conciliar', st: 'soon' },
+  ] },
 ]
 
 // Asesoría: qué hacemos (propuesta inspirada en Plus Asesoría, sin hotelería; Diego la ajusta).
@@ -792,17 +810,22 @@ export default function LazarilloLanding() {
           <h2>Se apoya en el sistema que ya tenés.</h2>
           <p className="sub">No cambiás tu POS ni cargás dos veces: Lazarillo lee lo que ya registrás y lo convierte en decisiones.</p>
           <div className="igrid">
-            {integraciones.map((i) => (
-              <div className="icard" key={i.t}>
-                <div className="mk">{i.mk}</div>
-                <div><div className="t">{i.t}</div><div className="d">{i.d}</div><span className={`st ${i.st}`}>{i.st === 'on' ? 'Conectado' : 'Próximamente'}</span></div>
+            {integraciones.map((grupo) => (
+              <div className="igrupo" key={grupo.g}>
+                <div className="fhead">{grupo.g}</div>
+                {grupo.it.map((i) => (
+                  <div className="icard" key={i.t}>
+                    <div className="mk">{i.mk}</div>
+                    <div className="itx"><div className="t">{i.t}</div><div className="d">{i.d}</div><span className={`st ${i.st}`}>{i.st === 'on' ? 'Conectado' : 'Próximamente'}</span></div>
+                  </div>
+                ))}
               </div>
             ))}
-            <button type="button" className="icard iotro" onClick={openModal}>
-              <div className="mk">+</div>
-              <div><div className="t">¿Usás otro sistema?</div><div className="d">Contanos cuál y lo sumamos.</div></div>
-            </button>
           </div>
+          <button type="button" className="icard iotro" onClick={openModal}>
+            <div className="mk">+</div>
+            <div className="itx"><div className="t">¿Usás otro sistema?</div><div className="d">Contanos cuál y lo sumamos.</div></div>
+          </button>
         </div>
       </section>
 

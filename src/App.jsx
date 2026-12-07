@@ -49,6 +49,9 @@ import GestionPanel from './paginas/GestionPanel';
 const Conciliacion = lazy(() => import('./paginas/Conciliacion'));
 const MovimientosBancarios = lazy(() => import('./paginas/MovimientosBancarios'));
 const Clientes = lazy(() => import('./paginas/Clientes'));
+const Presupuestador = lazy(() => import('./paginas/Presupuestador'));
+const GuiaCompras = lazy(() => import('./paginas/GuiaCompras'));
+const GuiaApp = lazy(() => import('./paginas/GuiaApp'));
 import MercadoPagoVuelta from './paginas/MercadoPagoVuelta';
 import MercadoLibreVuelta from './paginas/MercadoLibreVuelta';
 import GestionConceptos from './paginas/GestionConceptos';
@@ -266,7 +269,7 @@ export default function App() {
   if (!bootReady) return <div style={{ padding: 24 }}>Cargando…</div>;
   const enAppMovil = location.pathname === '/m';
   // La pestaña Asesoría es la página pública: sin el menú ni los asistentes de la app aunque haya sesión.
-  const enPaginaPublica = location.pathname.startsWith('/asesoria') || location.pathname.startsWith('/funcionalidades');
+  const enPaginaPublica = location.pathname.startsWith('/asesoria') || location.pathname.startsWith('/funcionalidades') || location.pathname.startsWith('/guias/');
   return (
     <ThemeProviderNegocio activeBizId={activeBusinessId}>
       <AppAlertModal />
@@ -287,6 +290,9 @@ export default function App() {
         {/* Pestaña Asesoría de la página pública: se ve con o sin sesión. */}
         <Route path="/asesoria" element={<LazarilloLanding />} />
         <Route path="/funcionalidades" element={<LazarilloLanding />} />
+        {/* Guías públicas para mandarle a un cliente (Diego 04/12/2026): con o sin sesión. */}
+        <Route path="/guias/compras" element={<Suspense fallback={null}><GuiaCompras /></Suspense>} />
+        <Route path="/guias/app" element={<Suspense fallback={null}><GuiaApp /></Suspense>} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/activar" element={<Activar />} />
@@ -369,6 +375,9 @@ export default function App() {
                 <Route path="/conciliacion" element={<FuncionVisible id="conciliacion"><RequireAdminOrOwner><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Conciliacion /></Suspense></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/movimientos-bancarios" element={<FuncionVisible id="movimientos-bancarios"><RequireAdminOrOwner><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><MovimientosBancarios /></Suspense></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/clientes" element={<FuncionVisible id="clientes"><RequireAdminOrOwner><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Clientes /></Suspense></RequireAdminOrOwner></FuncionVisible>} />
+                {/* Rentabilidad › Presupuestador (pendiente #187). Sube oculto: solo lo ven los super
+                    usuarios hasta que lo habiliten en Panel super › Funciones por negocio. */}
+                <Route path="/presupuestador" element={<FuncionVisible id="presupuestador"><RequireAdminOrOwner><RequireSeccion seccion="recetas"><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Presupuestador /></Suspense></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/gestion" element={<FuncionVisible id="resultados"><RequireAdminOrOwner><RequireSeccion seccion={['resultados', 'carga']}><PanelOCelular /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/gestion/conceptos" element={<RequireAdminOrOwner><RequireSeccion seccion="conceptos"><GestionConceptos /></RequireSeccion></RequireAdminOrOwner>} />
                 <Route path="/gestion/medios-pago" element={<RequireAdminOrOwner><RequireSeccion seccion="medios"><GestionMediosPago /></RequireSeccion></RequireAdminOrOwner>} />
