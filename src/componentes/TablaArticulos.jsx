@@ -1677,6 +1677,7 @@ export default function TablaArticulos({
 
   const [agrupSelView, setAgrupSelView] = useState(agrupacionSeleccionada);
   useEffect(() => { setAgrupSelView(agrupacionSeleccionada); }, [agrupacionSeleccionada]);
+
   const isTodo = agrupSelView ? esTodoGroup(agrupSelView) : false;
 
   // Al cambiar de agrupación, arrancar siempre desde arriba — antes quedaba en el
@@ -2156,6 +2157,7 @@ export default function TablaArticulos({
   const spanEtiquetaAjuste = Math.max(1, visibleCols.filter(c => COLS_SIN_DATO_EN_HEADER.includes(c.id)).length);
   const enListaNoFavorita = !isPriceListFavorite && !!calcPrecioPorLista;
   const ANCHO_CAJA_PRECIO = enListaNoFavorita ? 85 : 160;
+
   const ClearBtn = ({ onClick, visible = true }) => {
     if (!visible) return null;
     return (
