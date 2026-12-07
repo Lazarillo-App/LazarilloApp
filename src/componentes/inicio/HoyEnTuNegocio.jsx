@@ -30,7 +30,17 @@ const AREA = {
   ventas: { label: 'Ventas', fg: '#1a7f5a', bg: '#dff5ec', icono: '📈' },
   equipo: { label: 'Equipo', fg: '#9a4d0b', bg: '#F4EAD2', icono: '🎂' },
   recetas: { label: 'Recetas', fg: '#7c3aed', bg: '#efe7fd', icono: '🍔' },
+  lazarillo: { label: 'Lazarillo', fg: '#1E87B5', bg: '#E6F5FC', icono: '📣' },
 };
+
+// Novedades de Lazarillo (Diego 07/12/2026: «sumame las novedades de Lazarillo al slider, es sumar un
+// chip»): noticias de Lazarillo, no del negocio. Por ahora viven acá; cargarlas desde Panel super es el #192.
+// `oculta`: no se muestra si ya no aplica (la app ya está agregada al inicio).
+const enApp = () => { try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch { return false; } };
+const NOVEDADES_LAZARILLO = [
+  { id: 'app-celular', titulo: 'Lazarillo en tu celular, como una app', cuerpo: 'Agregalo a la pantalla de inicio en 4 toques y abrilo directo, sin bajar nada.', accion: 'Ver cómo', link: '/guias/app', oculta: enApp },
+  { id: 'guia-compras', titulo: 'Cada factura te dice cuánto ganás', cuerpo: 'Qué cambia en tus recetas y en tu estado de resultados cuando cargás tus compras en Lazarillo.', accion: 'Ver la guía', link: '/guias/compras' },
+];
 const SORA = "'Sora',sans-serif";
 const NB = String.fromCharCode(160);   // espacio duro: «$ 1.000» no se corta
 const DIAS_HISTORIAL = 63;
@@ -60,7 +70,7 @@ export function useHoyEnTuNegocio(businessId) {
 function noticias(data) {
   if (!data) return [];
   const out = [];
-  const grupos = { revisar: [], recetas: [], ventas: [], precio: [], equipo: [] };
+  const grupos = { revisar: [], recetas: [], ventas: [], precio: [], equipo: [], lazarillo: [] };
   for (const c of data.cargas || []) {
     grupos.revisar.push({
       key: `carga-${c.insumoId}`, area: 'compras', etiqueta: 'Para revisar', tour: 'hoy-revisar', revisar: true,
@@ -108,8 +118,12 @@ function noticias(data) {
       cuerpo: <>Sumate al saludo en el turno{e.sector ? ` · ${lindo(e.sector)}` : ''}.</>,
     });
   }
+  for (const nv of NOVEDADES_LAZARILLO) {
+    if (nv.oculta?.()) continue;
+    grupos.lazarillo.push({ key: `lz-${nv.id}`, area: 'lazarillo', etiqueta: 'Novedad', tour: 'hoy-lazarillo', titulo: nv.titulo, cuerpo: nv.cuerpo, accion: nv.accion, link: nv.link });
+  }
   // Intercaladas por tipo (como en la idea de Martín): la primera fila muestra un poco de cada área.
-  const orden = [grupos.revisar, grupos.recetas, grupos.ventas, grupos.precio, grupos.equipo];
+  const orden = [grupos.revisar, grupos.recetas, grupos.ventas, grupos.precio, grupos.equipo, grupos.lazarillo];
   for (let i = 0; orden.some((g) => g.length > i); i += 1) orden.forEach((g) => { if (g[i]) out.push(g[i]); });
   return out;
 }
@@ -308,21 +322,24 @@ function useCarrusel({ items, onAccion, area }) {
       {dir < 0 ? '‹' : '›'}
     </button>
   );
+  // Flechas a los costados de las tarjetas (Diego 07/12/2026): ‹ a la izquierda y › a la derecha;
+  // el «1–4 de 18» queda al lado del título.
   return { hayMas,
     flechas: hayMas && (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-        <span style={{ fontSize: 12, color: C.txt3, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{desde + 1}–{hasta} de {items.length}</span>
-        {flecha(-1, desde <= 0)}{flecha(1, hasta >= items.length)}
-      </div>
+      <span style={{ fontSize: 12, color: C.txt3, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flexShrink: 0 }}>{desde + 1}–{hasta} de {items.length}</span>
     ),
     pista: (
-      <div ref={setNodo} className="lz-hoy-scroll" onScroll={(e) => setPos(e.currentTarget.scrollLeft)}
-        style={{ display: 'flex', gap: GAP, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', alignItems: 'stretch', minWidth: 0 }}>
-        {items.map((n) => (
-          <div key={n.key} style={{ flex: `0 0 ${tarjeta}px`, width: tarjeta, scrollSnapAlign: 'start', display: 'flex' }}>
-            <Noticia n={n} onAccion={onAccion} />
-          </div>
-        ))}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {hayMas && flecha(-1, desde <= 0)}
+        <div ref={setNodo} className="lz-hoy-scroll" onScroll={(e) => setPos(e.currentTarget.scrollLeft)}
+          style={{ display: 'flex', gap: GAP, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', alignItems: 'stretch', minWidth: 0, flex: 1 }}>
+          {items.map((n) => (
+            <div key={n.key} style={{ flex: `0 0 ${tarjeta}px`, width: tarjeta, scrollSnapAlign: 'start', display: 'flex' }}>
+              <Noticia n={n} onAccion={onAccion} />
+            </div>
+          ))}
+        </div>
+        {hayMas && flecha(1, hasta >= items.length)}
       </div>
     ) };
 }
@@ -354,6 +371,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const vistos = new Set();
   for (const n of lista) { if (!vistos.has(n.tour)) { vistos.add(n.tour); n.tourAqui = true; } }
   const onAccion = (n) => {
+    if (n.link) { navigate(n.link); return; }
     if (n.insumo) setInsumo(n.insumo);
     if (n.articulo) {
       // Artículos busca el artículo y abre su receta (pendingAbrirReceta, en TablaArticulos).
