@@ -21,6 +21,7 @@ import { DEMO_MOVIL_MES } from '@/componentes/landing-demos/movilmes';
 import { DEMO_MOVIL_NOV } from '@/componentes/landing-demos/movilnov';
 import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
+import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -236,7 +237,7 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .ncard p.l1{color:var(--ink);font-weight:600;}
 .nacc{margin-top:auto;align-self:flex-start;margin-top:10px;background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-family:'Sora',system-ui,sans-serif;font-size:13px;font-weight:600;}
 @media(max-width:560px){.ngrid{grid-template-columns:1fr;}}
-.antes{background:var(--paper);padding:80px 0;}
+.antes{margin-top:56px;}
 .agrid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px;}
 .acol{border-radius:18px;padding:30px 32px;}
 .acol p{font-family:'Sora',system-ui,sans-serif;font-size:21px;line-height:1.45;font-weight:500;margin:0;}
@@ -248,7 +249,7 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .alab{font-family:'Sora',system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:12px;color:#8a93a3;}
 .a1 .alab{color:var(--sky);}
 .afirma{margin-top:18px;font-size:15px;font-weight:600;color:var(--skydeep);}
-@media(max-width:820px){.agrid2{grid-template-columns:1fr;}.acol{padding:22px;}.acol p{font-size:17px;}.antes{padding:56px 0;}}
+@media(max-width:820px){.agrid2{grid-template-columns:1fr;}.acol{padding:22px;}.acol p{font-size:17px;}.antes{margin-top:40px;}}
 .dsubs{display:flex;gap:6px;margin:-8px 0 20px;flex-wrap:wrap;}
 .dsubs button{height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:14px;color:#7a8396;cursor:pointer;}
 .dsubs button.on{background:rgba(91,194,234,.16);color:var(--skydeep);}
@@ -382,6 +383,7 @@ const logosClientes = [
   { nm: 'Comercio', src: LOGO_CO },
   { nm: 'MigaGO', src: LOGO_MG },
   { nm: 'Llévalo Listo', src: LOGO_LL },
+  { nm: 'Renato', src: LOGO_RE },
 ];
 
 // «Mirá cómo funciona» (Diego 15/11/2026): las guías de Anthony de la app, contadas como beneficio,
@@ -953,23 +955,6 @@ export default function LazarilloLanding() {
 
       <ComoFunciona />
 
-      {/* ANTES / AHORA: el relato de un dueño (Diego 07/12/2026) */}
-      <section className="antes">
-        <div className="wrap">
-          <div className="kick">Lo que cambia en el día a día</div>
-          <div className="agrid2">
-            <div className="acol a0">
-              <div className="alab">Antes</div>
-              <p>Para saber cuánto venía facturando o cómo iba a cerrar el mes tenía que bajar mil informes, cruzar planillas, chequear fórmulas y perder horas. A veces no llegaba a ningún lado, o los datos no me coincidían.</p>
-            </div>
-            <div className="acol a1">
-              <div className="alab">Ahora, con Lazarillo</div>
-              <p>Abro la app y en un segundo veo cómo vengo y cómo voy a cerrar el mes, cuánto les debo a los proveedores y si a este ritmo voy a ganar o perder plata. <b>Estoy fascinado.</b></p>
-            </div>
-          </div>
-          <div className="afirma">— Diego Sebastián Albo, gastronómico y fundador de Lazarillo</div>
-        </div>
-      </section>
 
       {/* MARCAS: clientes en banda oscura que se mueve */}
       <section className="marca">
@@ -998,6 +983,21 @@ export default function LazarilloLanding() {
                 {c.by && <div className="by">{c.by}</div>}
               </div>
             ))}
+          </div>
+          {/* ANTES / AHORA: el relato de un dueño, en primera persona (Diego 07/12/2026) */}
+          <div className="antes">
+            <div className="kick">Desde adentro</div>
+            <div className="agrid2">
+            <div className="acol a0">
+              <div className="alab">Antes</div>
+              <p>Para saber cuánto venía facturando o cómo iba a cerrar el mes tenía que bajar mil informes, cruzar planillas, chequear fórmulas y perder horas. A veces no llegaba a ningún lado, o los datos no me coincidían.</p>
+            </div>
+            <div className="acol a1">
+              <div className="alab">Ahora, con Lazarillo</div>
+              <p>Abro la app y en un segundo veo cómo vengo y cómo voy a cerrar el mes, cuánto les debo a los proveedores y si a este ritmo voy a ganar o perder plata. <b>Estoy fascinado.</b></p>
+            </div>
+          </div>
+            <div className="afirma">— Diego Sebastián Albo, gastronómico y fundador de Lazarillo</div>
           </div>
         </div>
       </section>
