@@ -847,7 +847,7 @@ export default function RrhhCronogramas() {
   };
   const guardarEspacio = async (nombre) => {
     const nuevo = !!espacioSel?.nuevo;
-    const clave = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const clave = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
     if ((config?.espacios || []).some((e) => e.id !== espacioSel?.id && clave(e.nombre) === clave(nombre))) {
       avisar(`Ya hay un espacio «${nombre}».`, 'error');
       return;
@@ -1030,7 +1030,7 @@ export default function RrhhCronogramas() {
   const pasosTour = pasosVacio ? pasosVacio.map((p) => ({ ...p, s: 'cronograma' })).concat(cel ? [] : pasosHeaderCrono).filter((p) => !sectorCrono || p.s === sectorCrono) : [
     { k: 'semana', t: <>Elegí la <b>semana</b> que querés armar o mirar.</> },
     { k: 'dias', t: <>Los <b>feriados</b> (🔒) ya vienen del calendario de Lazarillo, nacionales y de tu provincia. Tocá un día para cargar un <b>cierre</b>, un <b>evento</b> o marcar que un feriado <b>abren igual</b>: con eso Lazarillo <b>proyecta mejor las ventas del mes</b>.</> },
-    { k: 'fila', t: <>Cada fila es una persona. <b>Clic</b> en un día le carga el turno, <b>clic derecho</b> lo saca y con <b style={{ whiteSpace: 'nowrap' }}>⋮⋮</b> la arrastrás a otro lugar o turno. Tocando el nombre cambiás toda la fila.</> },
+    { k: 'fila', t: <>Cada fila es una persona. <b>Clic</b> en un día le carga el turno, <b>clic derecho</b> lo saca y con <b style={{ whiteSpace: 'nowrap' }}>⋮⋮</b> la arrastrás a otro lugar o turno. Tocando el nombre cambiás toda la fila. En la ventana del día también le cargás las <b>vacaciones</b> (desde y hasta): se marcan con 🏖 sin tocar su horario.</> },
     { k: 'agregar', t: <>¿Falta alguien? Sumalo acá. Si no está en la nómina, lo <b>das de alta</b> en el momento.</>, abajo: true },
     { k: 'puestos', t: <>Tus <b>puestos</b>: tocá uno para editarlo o borrarlo, y con <b>+ Puesto</b> agregás otro.</>, abajo: true },
     { k: 'copiar', t: <><b>+ Semana</b> crea la semana siguiente copiando esta, así no la armás de cero.</> },
