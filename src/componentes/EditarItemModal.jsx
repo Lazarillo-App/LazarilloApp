@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   Dialog, DialogContent, Box, Stack, Typography, TextField, Checkbox,
-  Button, IconButton, Paper, Popper, ClickAwayListener, InputAdornment, Divider,
+  Button, IconButton, Paper, Popper, ClickAwayListener, InputAdornment, Divider, Autocomplete,
 } from '@mui/material';
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
@@ -12,6 +12,96 @@ import SelectorBuscable from './SelectorBuscable';
 import { showConfirm } from '@/servicios/appConfirm';
 import { httpBiz } from '@/servicios/apiBusinesses';
 import { achicarFoto } from '@/utils/achicarFoto';
+
+// Código del POS de un artículo creado en Lazarillo (Diego 07/12/2026): se busca entre los artículos
+// del POS que todavía no tienen receta ni vínculo, del código más nuevo al más viejo, y al elegirlo se
+// pregunta si en Lazarillo queda el nombre del POS o el que tenía acá (muchas veces se crea con un
+// nombre para costear y en el POS se da de alta con el definitivo). La respuesta se puede recordar
+// para el sector (Artículos), en este navegador.
+const LS_NOMBRE_POS = 'lz.vincularPos.nombre.articulos';
+const leerRecordado = () => { try { return localStorage.getItem(LS_NOMBRE_POS); } catch { return null; } };
+function CodigoPos({ value, onChange, nombreDelPos, onNombreDelPos, onNombrePos }) {
+  const [opciones, setOpciones] = useState([]);
+  const [texto, setTexto] = useState('');
+  const [elegido, setElegido] = useState(null);
+  useEffect(() => { onNombrePos?.(elegido?.nombre || null); }, [elegido]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let vivo = true;
+    const t = setTimeout(() => {
+      const q = /^\d+$/.test(texto) || texto.length >= 2 ? texto : '';
+      httpBiz(`/articles/pos-libres${q ? `?q=${encodeURIComponent(q)}` : ''}`, { method: 'GET' })
+        .then((r) => { if (vivo) setOpciones(r?.articulos || []); }).catch(() => {});
+    }, 250);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [texto]);
+  // Con un código ya guardado, se busca su nombre en el POS (si ya llegó).
+  useEffect(() => {
+    if (value && !elegido) { const o = opciones.find((x) => String(x.id) === String(value)); if (o) setElegido(o); }
+  }, [value, opciones, elegido]);
+  // Respuesta recordada: se aplica sola.
+  useEffect(() => {
+    const r = leerRecordado();
+    if (value && nombreDelPos == null && r) onNombreDelPos(r === 'pos');
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+      <Autocomplete
+        freeSolo size="small" options={opciones} filterOptions={(x) => x}
+        value={elegido ?? (value || null)}
+        inputValue={texto || (elegido ? String(elegido.id) : (value || ''))}
+        getOptionLabel={(o) => (typeof o === 'string' ? o : String(o.id))}
+        onInputChange={(_, v, motivo) => { if (motivo === 'input') { setTexto(v.replace(/[^0-9a-záéíóúñ ]/gi, '')); if (/^\d*$/.test(v)) { setElegido(null); onChange(v); } } }}
+        onChange={(_, o) => {
+          if (o && typeof o === 'object') { setElegido(o); setTexto(''); onChange(String(o.id)); }
+          else if (typeof o === 'string' && /^\d+$/.test(o)) { setElegido(null); onChange(o); }
+          else if (!o) { setElegido(null); setTexto(''); onChange(''); onNombreDelPos(null); }
+        }}
+        renderOption={(props, o) => (
+          <li {...props} key={o.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
+            <b style={{ fontVariantNumeric: 'tabular-nums', minWidth: 42 }}>{o.id}</b>
+            <span style={{ flex: 1 }}>{o.nombre}<span style={{ color: '#8B9A95', fontSize: 11, marginLeft: 6 }}>{o.rubro}</span></span>
+          </li>
+        )}
+        noOptionsText="No hay artículos del POS sin vincular con eso"
+        renderInput={(params) => (
+          <TextField {...params} label="Cód. del POS" placeholder="Buscar…"
+            title="Con el código del POS se vinculan sus ventas" InputLabelProps={{ shrink: true }} />
+        )}
+        sx={{ width: { sm: 140 }, flexShrink: 0 }}
+        slotProps={{ popper: { sx: { minWidth: 360 }, placement: 'bottom-start' } }}
+      />
+  );
+}
+
+function PreguntaNombrePos({ nomPos, nombreLz, nombreDelPos, onNombreDelPos }) {
+  const [recordar, setRecordar] = useState(() => leerRecordado() != null);
+  const elegir = (pos) => {
+    onNombreDelPos(pos);
+    try { if (recordar) localStorage.setItem(LS_NOMBRE_POS, pos ? 'pos' : 'lazarillo'); } catch { /* sin storage */ }
+  };
+  const mismo = nomPos && nombreLz && nomPos.trim().toLowerCase() === String(nombreLz).trim().toLowerCase();
+  if (mismo) return null;
+  return (
+        <Box sx={{ border: '1px solid #BFDCEF', background: '#F3F9FD', borderRadius: 1.5, px: 1.2, py: .8 }}>
+          <Typography sx={{ fontSize: '.78rem', fontWeight: 600, mb: .5 }}>
+            ¿El artículo en Lazarillo se llama igual que en tu sistema de venta?
+          </Typography>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Button size="small" variant={nombreDelPos === true ? 'contained' : 'outlined'} onClick={() => elegir(true)}
+              sx={{ textTransform: 'none', minHeight: 32 }}>Sí, como en el POS{nomPos ? `: «${nomPos}»` : ''}</Button>
+            <Button size="small" variant={nombreDelPos === false ? 'contained' : 'outlined'} onClick={() => elegir(false)}
+              sx={{ textTransform: 'none', minHeight: 32 }}>No, dejar «{nombreLz || 'el de acá'}»</Button>
+            <Stack direction="row" alignItems="center" sx={{ ml: 'auto' }}>
+              <Checkbox size="small" checked={recordar} sx={{ p: .4 }}
+                onChange={(e) => { setRecordar(e.target.checked); try {
+                  if (!e.target.checked) localStorage.removeItem(LS_NOMBRE_POS);
+                  else if (nombreDelPos != null) localStorage.setItem(LS_NOMBRE_POS, nombreDelPos ? 'pos' : 'lazarillo'); } catch { /* sin storage */ } }} />
+              <Typography sx={{ fontSize: '.75rem', color: 'text.secondary' }}>Recordar en Artículos</Typography>
+            </Stack>
+          </Stack>
+        </Box>
+  );
+}
+
 
 // Mismos tokens que RecetaModal/helpers.js — los colores del negocio, no el
 // tema genérico de MUI. Se duplican acá (son 2 líneas) para no acoplar este
@@ -188,6 +278,7 @@ export default function EditarItemModal({
       precioBase: item.precioBase ?? item.precio ?? '',
       foto: item.foto ?? null,
       codigoPos: '',
+      nombreDelPos: null,
     });
     setSucio(false);
   }, [item, reinicio]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,6 +290,7 @@ export default function EditarItemModal({
   // del POS»). La tabla no lo trae: sale del mismo pedido (nombre_maxi; en uno creado en Lazarillo,
   // el nombre con que se creó).
   const [nombrePos, setNombrePos] = React.useState(null);
+  const [nomPosElegido, setNomPosElegido] = React.useState(null);
   useEffect(() => {
     setNombrePos(null);
     if (tipo !== 'articulo' || !item?.id) return undefined;
@@ -634,19 +726,19 @@ export default function EditarItemModal({
                   value={item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? item.id : '') ?? ''} sx={{ width: { sm: 140 }, flexShrink: 0 }} />
               )}
               {esManual && tipo === 'articulo' && (
-                <TextField label="Cód. del POS" size="small"
-                  value={d.codigoPos ?? ''} placeholder="Sin código"
-                  onChange={(e) => set('codigoPos', e.target.value.replace(/[^0-9]/g, ''))}
-                  title="Con el código del POS se vinculan sus ventas"
-                  inputProps={{ inputMode: 'numeric' }}
-                  InputLabelProps={{ shrink: true }}
-                  sx={{ width: { sm: 140 }, flexShrink: 0 }} />
+                <CodigoPos key={item?.id} value={d.codigoPos ?? ''} onChange={(v) => set('codigoPos', v)}
+                  nombreDelPos={d.nombreDelPos ?? null} onNombrePos={setNomPosElegido}
+                  onNombreDelPos={(v) => set('nombreDelPos', v)} />
               )}
               <TextField label="Cód. Lazarillo" size="small" disabled
                 value={codigoLazarilloMostrar} sx={{ width: { sm: 140 }, flexShrink: 0 }} />
               <TextField label="Nombre original" size="small" disabled fullWidth
                 value={nombrePos ?? item.nombreOriginal ?? item.nombre ?? ''} />
             </Stack>
+            {esManual && tipo === 'articulo' && d.codigoPos && (
+              <PreguntaNombrePos nomPos={nomPosElegido} nombreLz={d.nombre}
+                nombreDelPos={d.nombreDelPos ?? null} onNombreDelPos={(v) => set('nombreDelPos', v)} />
+            )}
 
             <TextField label="Nombre *" size="small" fullWidth autoFocus
               value={d.nombre ?? ''} onChange={(e) => set('nombre', e.target.value)}
