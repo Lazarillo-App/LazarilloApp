@@ -14,7 +14,7 @@ import UploadComprasModal from '@/componentes/UploadComprasModal';
 import { downloadVentasCSV, clearVentasCache } from '@/servicios/apiVentas';
 import { purchasesDownloadCsv } from '@/servicios/apiPurchases';
 import { showAlert } from '@/servicios/appAlert';
-import { lastNDaysUntilYesterday } from '@/utils/fechas';
+import { lastNDaysUntilYesterday, getRangeByMode } from '@/utils/fechas';
 import instructionImage1 from '@/assets/brand/maxirest-menu.jpeg';
 import instructionImage2 from '@/assets/brand/maxirest-config.jpeg';
 
@@ -24,7 +24,12 @@ const DIAS_DEFAULT = { ventas: 7, compras: 30 };
 function rangoInicial(tipo) {
   try {
     const r = JSON.parse(localStorage.getItem(CLAVE[tipo]) || 'null');
-    if (r?.from && r?.to) return { from: String(r.from).slice(0, 10), to: String(r.to).slice(0, 10) };
+    if (r?.from && r?.to) {
+      // «90 días», «Mes actual»…: al día de hoy, no las fechas del día en que se eligieron.
+      const m = String(r.mode || '');
+      const d = ['7', '30', '90', 'mtd', 'ytd'].includes(m) ? getRangeByMode(m) : r;
+      return { from: String(d.from).slice(0, 10), to: String(d.to).slice(0, 10) };
+    }
   } catch { /* sin storage */ }
   const d = lastNDaysUntilYesterday(DIAS_DEFAULT[tipo]);
   return { from: String(d.from).slice(0, 10), to: String(d.to).slice(0, 10) };
