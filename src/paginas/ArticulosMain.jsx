@@ -15,7 +15,7 @@ import { BusinessesAPI, httpBiz, RecetasAPI, PriceConfigAPI } from "../servicios
 import { BASE, api } from "../servicios/apiBase";
 import { applyCreateGroup, applyAppend, applyRemove, applyMove } from '../utils/groupMutations';
 import { obtenerAgrupaciones, actualizarAgrupacion, eliminarAgrupacion } from "../servicios/apiAgrupaciones";
-import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar } from '../utils/articuloGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar, esNuevosGroup, NUEVOS_CANTIDAD } from '../utils/articuloGruposEspeciales';
 import { ensureTop20 } from '../servicios/apiAgrupacionesTodo';
 import { emitGroupsChanged } from "../utils/groupsBus";
 import { buildAgrupacionesIndex, findGroupsForQuery } from '../servicios/agrupacionesIndex';
@@ -2151,6 +2151,41 @@ export default function ArticulosMain(props) {
       .catch(() => { });
     return () => { cancel = true; };
   }, [activeBizId, promoIdsTick]);
+
+  // «Nuevos» (Diego 07/12/2026): los últimos dados de alta, sin la carga inicial. La lista la arma el
+  // servidor (40, del más nuevo al más viejo); acá se queda con los primeros 10 que este negocio ve.
+  const [nuevosRaw, setNuevosRaw] = useState([]);
+  useEffect(() => {
+    if (!activeBizId) { setNuevosRaw([]); return; }
+    let cancel = false;
+    fetch(`${BASE}/businesses/${activeBizId}/nuevos`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, 'X-Business-Id': String(activeBizId) },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancel) setNuevosRaw(Array.isArray(d?.articulos) ? d.articulos : []); })
+      .catch(() => { });
+    return () => { cancel = true; };
+  }, [activeBizId, promoIdsTick]);
+  // id → fecha de alta, en orden (del más nuevo al más viejo).
+  const altasNuevos = useMemo(() => {
+    const m = new Map();
+    for (const r of nuevosRaw) {
+      const id = Number(r?.id);
+      if (!metaById.has(id) || effectiveDiscIds.has(id)) continue;
+      m.set(id, r.alta);
+      if (m.size >= NUEVOS_CANTIDAD) break;
+    }
+    return m;
+  }, [nuevosRaw, metaById, effectiveDiscIds]);
+  const nuevosIds = useMemo(() => new Set(altasNuevos.keys()), [altasNuevos]);
+  const resumenNuevos = useMemo(() => {
+    let sinReceta = 0;
+    for (const id of altasNuevos.keys()) {
+      const rec = recetasCostosVista[String(id)] || recetasCostosVista[id];
+      if (!(rec && Number(rec.costoTotal) > 0)) sinReceta += 1;
+    }
+    return { n: altasNuevos.size, sinReceta };
+  }, [altasNuevos, recetasCostosVista]);
   useEffect(() => {
     const h = () => setPromoIdsTick(t => t + 1);
     window.addEventListener('articulos:updated', h);
@@ -2185,6 +2220,10 @@ export default function ArticulosMain(props) {
 
     if (esARevisarGroup(sel)) {
       return aRevisarIds;
+    }
+
+    if (esNuevosGroup(sel)) {
+      return nuevosIds;
     }
 
     if (isDiscontinuadosGroup(sel)) {
@@ -2228,7 +2267,7 @@ export default function ArticulosMain(props) {
       s.add(id);
     }
     return s;
-  }, [agrupacionSeleccionada, agrupaciones, todoInfo, todoIdsFromTree, discIds, top20Ids, vendenPocoIds, aRevisarIds, promoIdsResumen, isStaff]);
+  }, [agrupacionSeleccionada, agrupaciones, todoInfo, todoIdsFromTree, discIds, top20Ids, vendenPocoIds, aRevisarIds, nuevosIds, promoIdsResumen, isStaff]);
 
   // Si hay lista activa en el sidebar → usar esos IDs como filtro
   const effectiveVisibleIds = useMemo(() => {
@@ -3321,6 +3360,7 @@ export default function ArticulosMain(props) {
             resumenTop20={resumenTop20}
             resumenVendenPoco={resumenVendenPoco}
             resumenARevisar={resumenARevisar}
+            resumenNuevos={resumenNuevos}
             staff={!!isStaff}
             businessId={activeBizId}
             categorias={categorias}
@@ -3476,6 +3516,7 @@ export default function ArticulosMain(props) {
             abcVentas={rankingVentas.abc}
             acumuladoVentas={rankingVentas.acumulado}
             motivosARevisar={aRevisar}
+            altasNuevos={altasNuevos}
             isStaff={isStaff}
             branches={[]}
             ventasMapByBranch={{}}
