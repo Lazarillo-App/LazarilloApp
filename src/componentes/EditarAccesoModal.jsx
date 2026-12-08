@@ -60,9 +60,12 @@ const textoPermisos = (p) => {
 const ERRORES = {
   titular_pasa_primero: 'Es el titular de la cuenta: primero pasá la titularidad a otro Dueño.',
   only_owner_assigns_owner: 'Solo un Dueño puede hacer Dueño a otra persona.',
+  only_owner_assigns_roles: 'Solo un Dueño puede asignar o cambiar roles de Administración.',
+  cannot_modify_owner: 'Solo otro Dueño puede cambiar el acceso de un Dueño.',
   cannot_revoke_owner: 'Al titular de la cuenta no se le puede quitar el acceso.',
   nuevo_no_es_duenio: 'La persona tiene que ser Dueño en todos los negocios antes de ser titular.',
   only_titular: 'Solo el titular puede pasar la titularidad.',
+  forbidden: 'No tenés permisos para modificar este acceso.',
 };
 const textoError = (e, def) => {
   const c = e?.response?.data?.error || e?.data?.error || e?.message;
