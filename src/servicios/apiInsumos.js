@@ -1054,3 +1054,4 @@ export default {
   toggleInsumoElaborado,
   toggleInsumosElaboradosBulk,
 };
+
