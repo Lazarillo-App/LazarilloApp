@@ -103,6 +103,68 @@ function PreguntaNombrePos({ nomPos, nombreLz, nombreDelPos, onNombreDelPos }) {
 }
 
 
+// Artículo del POS que vino de vincular uno creado en Lazarillo (Diego 08/12/2026: «me puedo
+// equivocar en la vinculación y ahí no hay vuelta atrás»): se puede pasar a otro código del POS
+// o desvincular. Las ventas ya cargadas quedan en el código del POS que las registró.
+function VinculoPos({ posId, vinculo, onHecho }) {
+  const [cambiando, setCambiando] = useState(false);
+  const [nuevo, setNuevo] = useState('');
+  const [nombreNuevo, setNombreNuevo] = useState(null);
+  const [error, setError] = useState('');
+  const [trabajando, setTrabajando] = useState(false);
+  const lz = `L${String(Math.abs(Number(vinculo.lazarilloId))).padStart(3, '0')}`;
+  const fecha = vinculo.fecha ? new Date(vinculo.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : null;
+  const ejecutar = async (body, mensaje, opciones) => {
+    setError('');
+    if (!(await showConfirm(mensaje, opciones))) return;
+    setTrabajando(true);
+    try {
+      const r = await httpBiz(`/articles/${posId}/vinculo`, { method: 'POST', body });
+      onHecho?.(r);
+    } catch (e) {
+      setError(e?.message || 'No se pudo hacer el cambio');
+    } finally { setTrabajando(false); }
+  };
+  const cambiar = () => ejecutar({ accion: 'cambiar', codigo: nuevo },
+    `La receta, la agrupación y el precio pasan del ${posId} al ${nuevo}${nombreNuevo ? ` «${nombreNuevo}»` : ''}. `
+    + `El ${posId} vuelve a quedar como lo trae el POS. Las ventas ya cargadas no se mueven.`,
+    { confirmText: 'Cambiar' });
+  const desvincular = () => ejecutar({ accion: 'desvincular' },
+    `«${vinculo.nombre}» vuelve a ser un artículo de Lazarillo (${lz}) con su receta, agrupación y precio, `
+    + `y el ${posId} queda como lo trae el POS. Las ventas ya cargadas quedan en el ${posId}.`,
+    { danger: true, confirmText: 'Desvincular' });
+  return (
+    <Box sx={{ border: '1px solid #BFDCEF', background: '#F3F9FD', borderRadius: 1.5, px: 1.2, py: .8 }}>
+      <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+        <Typography sx={{ fontSize: '.78rem', flex: 1, minWidth: 220 }}>
+          Vinculado con <b>«{vinculo.nombre}»</b> ({lz}), creado en Lazarillo{fecha ? `, el ${fecha}` : ''}.
+        </Typography>
+        {!cambiando && (
+          <>
+            <Button size="small" variant="outlined" disabled={trabajando} onClick={() => setCambiando(true)}
+              sx={{ textTransform: 'none', minHeight: 32 }}>Cambiar código</Button>
+            <Button size="small" color="error" disabled={trabajando} onClick={desvincular}
+              sx={{ textTransform: 'none', minHeight: 32 }}>Desvincular</Button>
+          </>
+        )}
+      </Stack>
+      {cambiando && (
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+          <CodigoPos value={nuevo} onChange={setNuevo} nombreDelPos onNombreDelPos={() => {}} onNombrePos={setNombreNuevo} />
+          {nombreNuevo && <Typography sx={{ fontSize: '.78rem', color: 'text.secondary' }}>«{nombreNuevo}»</Typography>}
+          <Box sx={{ flex: 1 }} />
+          <Button size="small" onClick={() => { setCambiando(false); setNuevo(''); setError(''); }}
+            sx={{ textTransform: 'none', minHeight: 32, color: 'text.secondary' }}>Cancelar</Button>
+          <Button size="small" variant="contained" disabled={!/^\d+$/.test(nuevo) || Number(nuevo) === Number(posId) || trabajando}
+            onClick={cambiar} sx={{ textTransform: 'none', minHeight: 32 }}>Pasar al {nuevo || '…'}</Button>
+        </Stack>
+      )}
+      {error && <Typography sx={{ fontSize: '.75rem', color: 'error.main', mt: .5 }}>{error}</Typography>}
+    </Box>
+  );
+}
+
+
 // Mismos tokens que RecetaModal/helpers.js — los colores del negocio, no el
 // tema genérico de MUI. Se duplican acá (son 2 líneas) para no acoplar este
 // componente compartido a la carpeta de RecetaModal.
@@ -239,6 +301,7 @@ export default function EditarItemModal({
   onEstado,                   // embebido: ({sucio, faltan, guardando, puedeBorrar, guardar, descartar, borrar}) => void
   // Celular (Diego 01/12/2026): la ficha solo se consulta; se edita desde la compu.
   consultaCelular = false,
+  onVinculoCambiado,          // ({articuloId}) => void — se cambió o deshizo la vinculación con el POS
 }) {
   const cfg = CFG[tipo] ?? CFG.articulo;
 
@@ -291,8 +354,9 @@ export default function EditarItemModal({
   // el nombre con que se creó).
   const [nombrePos, setNombrePos] = React.useState(null);
   const [nomPosElegido, setNomPosElegido] = React.useState(null);
+  const [vinculo, setVinculo] = React.useState(null);
   useEffect(() => {
-    setNombrePos(null);
+    setNombrePos(null); setVinculo(null);
     if (tipo !== 'articulo' || !item?.id) return undefined;
     let vivo = true;
     httpBiz(`/articles/${item.id}`, { method: 'GET' })
@@ -302,6 +366,7 @@ export default function EditarItemModal({
         if (esArticuloManual && a.codigo_pos) setD((p) => ({ ...p, codigoPos: String(a.codigo_pos) }));
         if (esArticuloManual && typeof a.nombre_del_pos === 'boolean') setD((p) => ({ ...p, nombreDelPos: a.nombre_del_pos }));
         setNombrePos(a.nombre_maxi || a.nombre_original || null);
+        setVinculo(a.vinculo || null);
       })
       .catch(() => {});
     return () => { vivo = false; };
@@ -514,7 +579,6 @@ export default function EditarItemModal({
   return (
     <Envoltorio {...propsEnvoltorio}>
       {!embebido && (<>
-
       {/* ───────── encabezado: navegación, posición y buscador ─────────
           Mismo estilo y lugar que el header de RecetaModal: flecha
           anterior a la izquierda del nombre, flecha siguiente a la
@@ -736,6 +800,9 @@ export default function EditarItemModal({
               <TextField label="Nombre original" size="small" disabled fullWidth
                 value={nombrePos ?? item.nombreOriginal ?? item.nombre ?? ''} />
             </Stack>
+            {!esManual && tipo === 'articulo' && vinculo && !consultaCelular && (
+              <VinculoPos key={item?.id} posId={item.id} vinculo={vinculo} onHecho={onVinculoCambiado} />
+            )}
             {esManual && tipo === 'articulo' && d.codigoPos && (
               <PreguntaNombrePos nomPos={nomPosElegido} nombreLz={d.nombre}
                 nombreDelPos={d.nombreDelPos ?? null} onNombreDelPos={(v) => set('nombreDelPos', v)} />
