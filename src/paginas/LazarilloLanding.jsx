@@ -16,7 +16,7 @@ import { DEMO_COCINA } from '@/componentes/landing-demos/cocina';
 import { DEMO_CONCILIACION } from '@/componentes/landing-demos/conciliacion';
 import { DEMO_EQUIPO } from '@/componentes/landing-demos/equipo';
 import { DEMO_RESULTADOS } from '@/componentes/landing-demos/resultados';
-import { DEMO_RECETA } from '@/componentes/landing-demos/receta';
+import { DEMO_RECETA, DEMO_RECETA_FOTO } from '@/componentes/landing-demos/receta';
 import { DEMO_MOVIL_MES } from '@/componentes/landing-demos/movilmes';
 import { DEMO_MOVIL_NOV } from '@/componentes/landing-demos/movilnov';
 import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
@@ -220,8 +220,9 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .dbody{display:grid;grid-template-columns:1fr 330px;gap:28px;align-items:start;}
 .dshot{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(21,33,62,.18);border:1px solid var(--line);background:#fff;}
 .dshot img{display:block;width:100%;height:auto;}
+.dshot img.dfoto{position:absolute;object-fit:cover;border-radius:6%;box-shadow:0 2px 8px rgba(21,33,62,.18);}
 .ncaja{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 18px 50px rgba(21,33,62,.12);}
-.ntit{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;}
+.ntit{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;}
 .ntit b{font-family:'Sora',system-ui,sans-serif;font-size:18px;color:var(--ink);}
 .ntit span{font-size:13px;color:#8a93a3;}
 .nchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
@@ -229,6 +230,12 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .nchips button em{font-style:normal;color:#8a93a3;margin-left:4px;}
 .nchips button.on{background:var(--paper);border-color:var(--ink);}
 .ngrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.npag{margin-left:auto;display:flex;align-items:center;gap:6px;}
+.npag span{font-size:12.5px;color:#8a93a3;margin-right:4px;white-space:nowrap;}
+.npag button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;line-height:1;color:var(--ink);cursor:pointer;}
+.npag button:disabled{opacity:.35;cursor:default;}
+.nlz{height:120px;background:var(--navy);display:flex;align-items:center;justify-content:center;}
+.ncard .nlz img{height:96px;width:auto;object-fit:contain;background:none;}
 .ncard{border:1px solid var(--line);border-top:4px solid;border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;}
 .ncard img{width:100%;height:120px;object-fit:cover;display:block;background:var(--paper);}
 .nbody{padding:12px 14px 14px;display:flex;flex-direction:column;flex:1;}
@@ -426,37 +433,63 @@ function BandaClientes() {
 // x / y = dónde va cada punto, en % de la imagen.
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
+// «Las noticias de tu negocio» (Diego 07–08/12/2026): Compras primero (lo que más le importa a un
+// dueño), con foto; y las novedades de Lazarillo como en la app. De a 4, con flechas, como en el Inicio.
+const CL = 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/';
 const NOTICIAS = [
-  { area: 'Compras', tag: 'Subió', color: '#2492C8', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313571/lazarillo/recetas/1501/receta_2088_1796313571424_0.jpg',
+  { area: 'Compras', tag: 'Subió', color: '#2492C8', foto: 'https://images.unsplash.com/photo-1582284540020-8acbe03f4924?w=480&h=280&fit=crop&auto=format&q=70',
     t: 'Tomate subió 38 %', l1: '$ 2.310 → $ 3.190 el kilo', l2: 'Lo usan 12 recetas, entre ellas Festival de milanesas (#1 en ventas).', acc: 'Ver sus compras' },
-  { area: 'Ventas', tag: '#2 en ventas', color: '#12805a', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313623/lazarillo/recetas/73/receta_4818_1796313622987_0.jpg',
+  { area: 'Compras', tag: 'Subió', color: '#2492C8', foto: CL + 'v1796313770/lazarillo/recetas/3546/receta_1176_1796313770432_0.jpg',
+    t: 'Ojo de bife subió 14 %', l1: '$ 14.900 → $ 16.990 el kilo', l2: 'Está en 3 de tus 20 platos que más venden. El costo del Ojo de bife al plato pasó del 31 % al 35 %.', acc: 'Ver sus compras' },
+  { area: 'Compras', tag: 'Bajó', color: '#12805a', foto: CL + 'v1796313821/lazarillo/recetas/3125/receta_2838_1796313821668_0.jpg',
+    t: 'Papa bajó 22 %', l1: '$ 1.150 → $ 900 el kilo', l2: 'Lo usan 9 recetas. Buen momento para sostener el precio de las papas y ganar margen.', acc: 'Ver sus compras' },
+  { area: 'Compras', tag: 'Para revisar', color: '#d9a400', foto: CL + 'v1796313644/lazarillo/recetas/858/receta_5174_1796313644174_0.jpg',
+    t: '¿El cheddar está bien cargado?', l1: 'Dos compras de $ 86.400: una de 12 kg y otra de 24 kg.', l2: 'Misma plata, el doble de cantidad. Si una está mal, el costo de tus recetas también.', acc: 'Ver las compras' },
+  { area: 'Ventas', tag: '#2 en ventas', color: '#12805a', foto: CL + 'v1796313623/lazarillo/recetas/73/receta_4818_1796313622987_0.jpg',
     t: 'Bastones de muzza vendió 380 % más', l1: '24 unidades esta semana, contra 5 la anterior.', l2: 'Es uno de tus 20 artículos que más facturan.', acc: 'Ver el artículo' },
-  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313760/lazarillo/recetas/1345/receta_6009_1796313760667_0.jpg',
+  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: CL + 'v1796313760/lazarillo/recetas/1345/receta_6009_1796313760667_0.jpg',
     t: '¿Al Combo kids le falta algo?', l1: 'Cuesta el 11 % del precio; las otras 10 promociones, el 24 %.', l2: 'Puede faltarle un ingrediente o tener una cantidad baja.', acc: 'Abrir la receta' },
-  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/v1796313548/lazarillo/recetas/369/receta_1828_1796313548019_0.jpg',
+  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: CL + 'v1796313548/lazarillo/recetas/369/receta_1828_1796313548019_0.jpg',
     t: '¿A la H. veggie le falta algo?', l1: 'Cuesta el 7 % del precio; las otras 10 hamburguesas, el 15 %.', l2: '10 de 11 llevan medallón; esta no. Si va, cargalo.', acc: 'Abrir la receta' },
+  { area: 'Lazarillo', tag: 'Novedad', color: '#5BC2EA', lz: true,
+    t: 'Lazarillo en tu celular, como una app', l1: 'Agregalo a la pantalla de inicio en 4 toques.', l2: 'Lo abrís directo, sin bajar nada.', acc: 'Ver cómo' },
+  { area: 'Lazarillo', tag: 'Novedad', color: '#5BC2EA', lz: true,
+    t: 'Cada factura te dice cuánto ganás', l1: 'La guía de compras, paso a paso.', l2: 'Qué cambia en tus recetas y en tu estado de resultados cuando cargás tus compras.', acc: 'Ver la guía' },
 ];
+const POR_PAGINA = 4;
 
 function Noticias() {
   const [area, setArea] = useState('Todas');
+  const [desde, setDesde] = useState(0);
   const areas = ['Todas', ...new Set(NOTICIAS.map((n) => n.area))];
   const lista = area === 'Todas' ? NOTICIAS : NOTICIAS.filter((n) => n.area === area);
+  const pagina = lista.slice(desde, desde + POR_PAGINA);
+  const elegir = (a) => { setArea(a); setDesde(0); };
   return (
     <div className="ncaja">
-      <div className="ntit"><b>Las noticias de tu negocio</b><span>esta semana</span></div>
+      <div className="ntit">
+        <b>Las noticias de tu negocio</b><span>esta semana</span>
+        {lista.length > POR_PAGINA && (
+          <div className="npag">
+            <span>{desde + 1}–{Math.min(desde + POR_PAGINA, lista.length)} de {lista.length}</span>
+            <button type="button" aria-label="Anteriores" disabled={desde === 0} onClick={() => setDesde(Math.max(0, desde - POR_PAGINA))}>‹</button>
+            <button type="button" aria-label="Siguientes" disabled={desde + POR_PAGINA >= lista.length} onClick={() => setDesde(desde + POR_PAGINA)}>›</button>
+          </div>
+        )}
+      </div>
       <div className="nchips">
         {areas.map((a) => (
-          <button key={a} type="button" className={a === area ? 'on' : ''} onClick={() => setArea(a)}>
+          <button key={a} type="button" className={a === area ? 'on' : ''} onClick={() => elegir(a)}>
             {a} <em>{a === 'Todas' ? NOTICIAS.length : NOTICIAS.filter((n) => n.area === a).length}</em>
           </button>
         ))}
       </div>
       <div className="ngrid">
-        {lista.map((n) => (
+        {pagina.map((n) => (
           <article className="ncard" key={n.t} style={{ borderTopColor: n.color }}>
-            <img src={n.foto} alt="" loading="lazy" />
+            {n.lz ? <div className="nlz"><img src={DOG} alt="" /></div> : <img src={n.foto} alt="" loading="lazy" />}
             <div className="nbody">
-              <div className="ntag" style={{ color: n.color }}>{n.area} · {n.tag}</div>
+              <div className="ntag" style={{ color: n.lz ? '#2492C8' : n.color }}>{n.area} · {n.tag}</div>
               <h4>{n.t}</h4>
               <p className="l1">{n.l1}</p>
               <p>{n.l2}</p>
@@ -482,12 +515,12 @@ const demos = [
       { x: 70.0, y: 7, t: 'Qué parte del precio se va en mercadería', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
       { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Sugerencias de actualización de precios que podés tomar con un clic. También podés subir un % a todo un rubro, agrupación o menú.' },
     ] },
-  { id: 'receta', tab: 'Recetas', img: DEMO_RECETA, alt: 'Modal de receta con ingredientes, costo, % de costo y precio sugerido',
+  { id: 'receta', tab: 'Recetas', img: DEMO_RECETA, foto: DEMO_RECETA_FOTO, alt: 'Modal de receta con foto, ingredientes, costo, % de costo y precio sugerido',
     pasos: [
-      { x: 2, y: 34, t: 'Cada ingrediente con su costo', d: 'Se actualiza solo con la última compra de cada insumo, también los elaborados.' },
-      { x: 2, y: 85, t: 'Cuánto te cuesta el plato', d: 'El costo total y qué parte del precio se va en mercadería, contra tu objetivo.' },
-      { x: 41, y: 85, t: 'El precio que necesitás', d: 'El sugerido para llegar a tu objetivo, y lo que te queda por comensal.' },
-      { x: 77, y: 18, t: 'Producto, promoción o servicio', d: 'Cada artículo con su receta, su ficha y su foto, en un solo lugar.' },
+      { x: 2, y: 37, t: 'Cada ingrediente con su costo', d: 'Se actualiza solo con la última compra de cada insumo, también los elaborados.' },
+      { x: 2, y: 88, t: 'Cuánto te cuesta el plato', d: 'El costo total y qué parte del precio se va en mercadería, contra tu objetivo.' },
+      { x: 41, y: 88, t: 'El precio que necesitás', d: 'El sugerido para llegar a tu objetivo, y lo que te queda por comensal.' },
+      { x: 77, y: 19.5, t: 'Producto, promoción o servicio', d: 'Cada artículo con su receta, su ficha y su foto, en un solo lugar.' },
     ] },
   { id: 'resultados', tab: 'Resultados', img: DEMO_RESULTADOS, alt: 'Estado de resultados con mix, canasta, proyección y gastos por rubro',
     pasos: [
@@ -669,6 +702,7 @@ function ComoFunciona() {
           {d.noticias ? <Noticias /> : (
           <div className={'dshot' + (d.movil ? ' movil' : '')}>
             <img src={d.img} alt={d.alt} loading="lazy" />
+            {d.foto && <img className="dfoto" src={d.foto.src} alt="" loading="lazy" style={{ left: d.foto.left + '%', top: d.foto.top + '%', width: d.foto.width + '%', height: d.foto.height + '%' }} />}
             {d.pasos.map((p, i) => (
               <button key={i} className={'dpin' + (i === paso ? ' on' : '')} style={{ left: p.x + '%', top: p.y + '%' }} onClick={() => setPaso(i)} aria-label={p.t}>{i + 1}</button>
             ))}
