@@ -579,6 +579,7 @@ export default function EditarItemModal({
   return (
     <Envoltorio {...propsEnvoltorio}>
       {!embebido && (<>
+
       {/* ───────── encabezado: navegación, posición y buscador ─────────
           Mismo estilo y lugar que el header de RecetaModal: flecha
           anterior a la izquierda del nombre, flecha siguiente a la
