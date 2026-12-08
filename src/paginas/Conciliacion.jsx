@@ -28,7 +28,7 @@ const PASOS_CONC = [
   { k: 'conc-fuentes', s: 'fuentes', t: <>Lo que no se trae solo lo subís con su <b>archivo</b>: ventas no efectivo, cobranzas de cuenta corriente y movimientos del banco. Cada tarjeta tiene su instructivo.</> },
   { k: 'conc-periodo', s: 'fuentes', t: <>Elegí el <b>mes</b> o las fechas. <b>Tolerancia</b>: si el cobro puede caer un día después. Debajo de <b>Auto-conciliar</b> se concilia solo; hasta <b>Margen sugerencias</b> te lo propone para que lo revises.</> },
   { k: 'conc-buscar', s: 'conciliar', t: <>Buscás un <b>comprobante o cliente</b> a la izquierda y un <b>pago por importe</b> o pagador a la derecha.</> },
-  { k: 'conc-barra', s: 'conciliar', t: <>La barra compara lo que <b>vendiste</b> con lo que <b>entró al banco</b>, con el día a la izquierda. Tildás filas de los dos lados y con <b>Conciliar</b> las cerrás a mano. Si algo es de <b>otro PDV</b>, tildalo y mandalo con los botones que aparecen abajo.</> },
+  { k: 'conc-barra', s: 'conciliar', t: <>La barra compara lo que <b>vendiste</b> con lo que <b>entró al banco</b>, con el día a la izquierda. Tildás filas de los dos lados y con <b>Conciliar</b> las cerrás a mano. Si algo es de <b>otro PDV</b>, tildalo y mandalo con los botones que aparecen abajo. Tocá la <b>diferencia</b> de un día y te muestra de dónde sale: qué registros pendientes explican lo que sobra o falta.</> },
   { k: 'conc-paneles', s: 'conciliar', t: <>A la izquierda, tus <b>facturas y cobranzas</b>; a la derecha, el <b>banco</b>. Arriba del banco elegís <b>Pendientes</b>, <b>Conciliadas</b> o <b>Todas</b>.</> },
 ];
 

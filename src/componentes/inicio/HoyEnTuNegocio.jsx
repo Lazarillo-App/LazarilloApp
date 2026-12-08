@@ -248,6 +248,7 @@ function Vacio({ base, celular }) {
 // recetas; si no, se ve desde el chat de Anthony › Guías.
 const PASOS_GUIA = [
   { k: 'hoy-titulo', t: <><b>Hoy en tu negocio</b> te cuenta lo que cambió, por área. Cada noticia sale de tus facturas, tus recetas, tus ventas o tu equipo, nunca de un promedio de afuera.</> },
+  { k: 'hoy-chips', t: <>Con los <b>chips</b> ves solo un área (Compras, Ventas, Recetas…); en <b>Todas</b> van mezcladas. En <b>Lazarillo</b> están las novedades de Lazarillo: funciones nuevas y guías para sacarle más provecho.</> },
   { k: 'hoy-revisar', t: <><b>Para revisar</b> son las cargas raras: la misma plata cargada con cantidades distintas. Corregí la unidad en esa factura y el costo de tus recetas vuelve a estar bien.</> },
   { k: 'hoy-cambios', t: <>Los <b>cambios de precio</b> son insumos de tus recetas que subieron o bajaron 10% o más. Tocalo y ves todas sus compras.</> },
   { k: 'hoy-ventas', t: <>En <b>Ventas</b> aparecen los platos de tu Top 20 que vendieron 20% más o menos la semana pasada que la anterior.</> },
@@ -285,7 +286,7 @@ function ChipsArea({ lista, area, setArea, celular }) {
     );
   };
   return (
-    <div className="lz-hoy-scroll" style={{ display: 'flex', gap: 6, overflowX: 'auto', minWidth: 0, scrollbarWidth: 'none' }}>
+    <div className="lz-hoy-scroll" data-tour="hoy-chips" style={{ display: 'flex', gap: 6, overflowX: 'auto', minWidth: 0, maxWidth: '100%', alignSelf: 'flex-start', scrollbarWidth: 'none' }}>
       {chip('todas', 'Todas', lista.length, C.tinta, '#15213E12')}
       {areas.map((k) => chip(k, AREA[k].label, cuenta[k], AREA[k].fg, AREA[k].bg))}
     </div>
