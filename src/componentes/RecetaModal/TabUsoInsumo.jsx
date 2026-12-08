@@ -8,9 +8,10 @@ import {
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import {
   insumoUsoList, insumoMermasList, insumoUsoCambiarMerma, insumoUsoCambiarCantidad, insumoUsoQuitar,
-  insumoMermaCreate,
+  insumoMermaCreate, insumoUsoDiscontinuar,
 } from '@/servicios/apiInsumos';
 import { showConfirm } from '@/servicios/appConfirm';
+import { showAlert } from '@/servicios/appAlert';
 import { PRIMARY } from './helpers';
 import ModalAplicarMermaDefault from './ModalAplicarMermaDefault';
 import { downwardMenuProps } from '@/utils/menuProps';
@@ -37,6 +38,9 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
   const [sortDir, setSortDir] = useState('asc');
   const [seleccionados, setSeleccionados] = useState(new Set());
   const [quitando, setQuitando] = useState(false);
+  const [verDisc, setVerDisc] = useState(false);
+  const [discontinuando, setDiscontinuando] = useState(false);
+  const { isStaff } = useAccess() || {};
 
   // Mini-modal "+ Nueva merma…" disparado desde el Select de una fila puntual:
   // crea la merma en el catálogo del insumo y la deja aplicada a ESA receta,
@@ -153,6 +157,32 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
     }
   };
 
+  // Discontinuar las recetas tildadas desde acá (Diego 07/12/2026): el artículo pasa a Discontinuados
+  // (o el elaborado, a los insumos discontinuados). Optimista: bajan a «Discontinuadas» enseguida.
+  const discontinuarRecetas = async (filas) => {
+    if (!filas.length) return;
+    const ok = await showConfirm(
+      filas.length > 1
+        ? `¿Discontinuar ${filas.length} recetas (${filas.map((u) => u.nombre).join(', ')})? Pasan a Discontinuados; las podés reactivar cuando quieras.`
+        : `¿Discontinuar «${filas[0].nombre}»? Pasa a Discontinuados; lo podés reactivar cuando quieras.`
+    );
+    if (!ok) return;
+    const ids = new Set(filas.map((u) => u.item_id));
+    const anterior = uso;
+    setUso((prev) => prev.map((x) => (ids.has(x.item_id) ? { ...x, discontinuada: true } : x)));
+    setSeleccionados((prev) => { const n = new Set(prev); ids.forEach((id) => n.delete(id)); return n; });
+    setDiscontinuando(true);
+    try {
+      await insumoUsoDiscontinuar(insumoId, filas.map((u) => ({ owner_id: u.owner_id, es_elaborado: u.es_elaborado, business_id: u.business_id })), businessId);
+      avisarCambio();
+    } catch (e) {
+      setUso(anterior);
+      showAlert(e.message || 'No se pudo discontinuar', 'error');
+    } finally {
+      setDiscontinuando(false);
+    }
+  };
+
   const abrirEdicionCantidad = (u) => {
     setEditandoCantidadId(u.item_id);
     setCantidadDraft(String(u.cantidad ?? ''));
@@ -224,81 +254,12 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
     }
   };
 
-  return (
-    <Box sx={{ py: 1 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-        <Typography variant="body2" color="text.secondary">
-          Recetas donde se usa <b>{insumoData?.nombre || 'este insumo'}</b>
-          {uso.length > 0 && ` · ${uso.length} ${uso.length === 1 ? 'receta' : 'recetas'}`}
-        </Typography>
-        {/* Acá (no en el selector de entrada) es donde en los hechos se decide si
-            reemplazar el insumo: viendo en qué recetas se usa y por cuánto pesan. */}
-        {onReemplazar && (
-          <Button size="small" variant="outlined" onClick={onReemplazar} sx={{ flexShrink: 0 }}>
-            🔁 Reemplazar insumo
-          </Button>
-        )}
-      </Box>
+  // Activas arriba; las de artículos o elaborados discontinuados, aparte (Diego 07/12/2026).
+  const activas = usoOrdenado.filter((u) => !u.discontinuada);
+  const discontinuadas = usoOrdenado.filter((u) => u.discontinuada);
+  const selActivas = activas.filter((u) => seleccionados.has(u.item_id));
 
-      {/* Modificar la merma de uno o varios productos/elaborados a la vez, desde acá
-          mismo — sin tener que ir insumo por insumo hasta la pestaña Merma. */}
-      {mermas.length > 0 && uso.length > 0 && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-            Aplicar merma en estas recetas:
-          </Typography>
-          <Select MenuProps={downwardMenuProps()}
-            size="small"
-            displayEmpty
-            value={mermaElegidaId}
-            onChange={e => setMermaElegidaId(e.target.value)}
-            sx={{ fontSize: '0.8rem', minWidth: 160, height: 32 }}
-          >
-            <MenuItem value="" disabled sx={{ fontSize: '0.8rem' }}>Elegir merma…</MenuItem>
-            {mermas.map(m => (
-              <MenuItem key={m.id} value={m.id} sx={{ fontSize: '0.8rem' }}>{m.nombre}</MenuItem>
-            ))}
-          </Select>
-          <Button
-            size="small" variant="outlined"
-            sx={{ height: 32 }}
-            disabled={!mermaElegidaId}
-            onClick={() => {
-              const m = mermas.find(x => String(x.id) === String(mermaElegidaId));
-              if (m) setMermaParaAplicar(m);
-            }}
-          >
-            Aplicar…
-          </Button>
-        </Box>
-      )}
-
-      {/* Selección múltiple: quitar el insumo de varias recetas de una — las
-          filas tildadas con el checkbox de la izquierda. */}
-      {seleccionados.size > 0 && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {seleccionados.size} {seleccionados.size === 1 ? 'receta seleccionada' : 'recetas seleccionadas'}
-          </Typography>
-          <Button
-            size="small" variant="outlined" color="error"
-            disabled={quitando}
-            onClick={() => quitarDeRecetas(Array.from(seleccionados))}
-          >
-            🗑 Quitar de {seleccionados.size > 1 ? `las ${seleccionados.size} recetas` : 'esta receta'}
-          </Button>
-        </Box>
-      )}
-
-      {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress size={28} />
-        </Box>
-      ) : uso.length === 0 ? (
-        <Box sx={{ py: 4, textAlign: 'center', color: 'text.disabled' }}>
-          <Typography variant="body2">Este insumo no se usa en ninguna receta todavía.</Typography>
-        </Box>
-      ) : (
+  const renderTabla = (lista) => (
         <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
           {/* Header — clickeable para ordenar de mayor a menor y viceversa */}
           <Box sx={{
@@ -308,10 +269,10 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
           }}>
             <Checkbox
               size="small"
-              checked={usoOrdenado.length > 0 && seleccionados.size === usoOrdenado.length}
-              indeterminate={seleccionados.size > 0 && seleccionados.size < usoOrdenado.length}
+              checked={lista.length > 0 && seleccionados.size === lista.length}
+              indeterminate={seleccionados.size > 0 && seleccionados.size < lista.length}
               onChange={() => setSeleccionados(prev =>
-                prev.size === usoOrdenado.length ? new Set() : new Set(usoOrdenado.map(u => u.item_id))
+                prev.size === lista.length ? new Set() : new Set(lista.map(u => u.item_id))
               )}
               sx={{ p: 0.25 }}
             />
@@ -338,11 +299,11 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
             <div />
           </Box>
           {/* Filas */}
-          {usoOrdenado.map((u, i) => (
+          {lista.map((u, i) => (
             <Box key={u.item_id ?? i} sx={{
               display: 'grid', gridTemplateColumns: '28px 64px minmax(110px, 1fr) 76px 140px 28px', gap: 1,
               px: 1.5, py: 1, alignItems: 'center',
-              borderBottom: i < usoOrdenado.length - 1 ? '1px solid' : 'none', borderColor: 'divider',
+              borderBottom: i < lista.length - 1 ? '1px solid' : 'none', borderColor: 'divider',
               fontSize: '0.82rem',
               '&:hover': { bgcolor: '#f8fafc' },
             }}>
@@ -365,8 +326,9 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
                         cursor: puedeAbrir ? 'pointer' : 'default',
                       }}
                     >
-                      {u.codigo || '—'}
+                      {u.codigo ? (String(u.codigo).startsWith('-') ? `L${u.codigo}` : u.codigo) : '—'}
                     </div>
+                    <div style={{ minWidth: 0 }}>
                     <div
                       onClick={abrir}
                       title={puedeAbrir ? 'Abrir esta receta' : undefined}
@@ -384,6 +346,15 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
                       }}>
                         {u.nombre}
                       </span>
+                    </div>
+                    {/* Observación del insumo en ESTA receta (Diego 07/12/2026: para decidir si reemplazarlo). */}
+                    {u.observaciones && (
+                      <Tooltip title={u.observaciones}>
+                        <div style={{ fontSize: '0.72rem', color: '#92400e', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          📝 {u.observaciones}
+                        </div>
+                      </Tooltip>
+                    )}
                     </div>
                   </>
                 );
@@ -484,7 +455,103 @@ export default function TabUsoInsumo({ insumoId, businessId, insumoData, desperd
             </Box>
           ))}
         </Box>
+  );
+
+  return (
+    <Box sx={{ py: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+        <Typography variant="body2" color="text.secondary">
+          Recetas donde se usa <b>{insumoData?.nombre || 'este insumo'}</b>
+          {uso.length > 0 && ` · ${activas.length} ${activas.length === 1 ? 'receta activa' : 'recetas activas'}`}
+          {discontinuadas.length > 0 && ` · ${discontinuadas.length} ${discontinuadas.length === 1 ? 'discontinuada' : 'discontinuadas'}`}
+        </Typography>
+        {/* Acá (no en el selector de entrada) es donde en los hechos se decide si
+            reemplazar el insumo: viendo en qué recetas se usa y por cuánto pesan. */}
+        {onReemplazar && (
+          <Button size="small" variant="outlined" onClick={onReemplazar} sx={{ flexShrink: 0 }}>
+            🔁 Reemplazar insumo
+          </Button>
+        )}
+      </Box>
+
+      {/* Modificar la merma de uno o varios productos/elaborados a la vez, desde acá
+          mismo — sin tener que ir insumo por insumo hasta la pestaña Merma. */}
+      {mermas.length > 0 && uso.length > 0 && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            Aplicar merma en estas recetas:
+          </Typography>
+          <Select MenuProps={downwardMenuProps()}
+            size="small"
+            displayEmpty
+            value={mermaElegidaId}
+            onChange={e => setMermaElegidaId(e.target.value)}
+            sx={{ fontSize: '0.8rem', minWidth: 160, height: 32 }}
+          >
+            <MenuItem value="" disabled sx={{ fontSize: '0.8rem' }}>Elegir merma…</MenuItem>
+            {mermas.map(m => (
+              <MenuItem key={m.id} value={m.id} sx={{ fontSize: '0.8rem' }}>{m.nombre}</MenuItem>
+            ))}
+          </Select>
+          <Button
+            size="small" variant="outlined"
+            sx={{ height: 32 }}
+            disabled={!mermaElegidaId}
+            onClick={() => {
+              const m = mermas.find(x => String(x.id) === String(mermaElegidaId));
+              if (m) setMermaParaAplicar(m);
+            }}
+          >
+            Aplicar…
+          </Button>
+        </Box>
       )}
+
+      {/* Selección múltiple: quitar el insumo de varias recetas de una — las
+          filas tildadas con el checkbox de la izquierda. */}
+      {seleccionados.size > 0 && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {seleccionados.size} {seleccionados.size === 1 ? 'receta seleccionada' : 'recetas seleccionadas'}
+          </Typography>
+          <Button
+            size="small" variant="outlined" color="error"
+            disabled={quitando}
+            onClick={() => quitarDeRecetas(Array.from(seleccionados))}
+          >
+            🗑 Quitar de {seleccionados.size > 1 ? `las ${seleccionados.size} recetas` : 'esta receta'}
+          </Button>
+          {!isStaff && selActivas.length > 0 && (
+            <Button size="small" variant="outlined" color="warning" disabled={discontinuando}
+              onClick={() => discontinuarRecetas(selActivas)}>
+              ⛔ Discontinuar {selActivas.length > 1 ? `las ${selActivas.length} recetas` : 'esta receta'}
+            </Button>
+          )}
+        </Box>
+      )}
+
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <CircularProgress size={28} />
+        </Box>
+      ) : uso.length === 0 ? (
+        <Box sx={{ py: 4, textAlign: 'center', color: 'text.disabled' }}>
+          <Typography variant="body2">Este insumo no se usa en ninguna receta todavía.</Typography>
+        </Box>
+      ) : (<>
+        {activas.length > 0 ? renderTabla(activas) : (
+          <Typography variant="body2" sx={{ color: 'text.disabled', py: 1 }}>Ninguna receta activa lo usa: solo las discontinuadas.</Typography>
+        )}
+        {/* Recetas discontinuadas aparte (Diego 07/12/2026): abajo, atenuadas y plegadas. */}
+        {discontinuadas.length > 0 && (
+          <Box sx={{ mt: 2 }}>
+            <Button size="small" onClick={() => setVerDisc((v) => !v)} sx={{ textTransform: 'none', color: 'text.secondary', fontWeight: 700, px: 0.5 }}>
+              {verDisc ? '▾' : '▸'} Discontinuadas ({discontinuadas.length})
+            </Button>
+            {verDisc && <Box sx={{ mt: 1, opacity: 0.7 }}>{renderTabla(discontinuadas)}</Box>}
+          </Box>
+        )}
+      </>)}
 
       {mermaNuevaParaItemId != null && (
         <Dialog open onClose={() => !guardandoMermaNueva && setMermaNuevaParaItemId(null)} maxWidth="xs" fullWidth>
