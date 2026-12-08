@@ -3319,6 +3319,15 @@ export default function TablaArticulos({
     );
   };
 
+  // Se cambió o deshizo la vinculación con el POS (Diego 08/12/2026): el artículo cambia de número,
+  // así que se cierra el modal, se recarga la tabla y se va al artículo que quedó con la receta.
+  const alCambiarVinculo = (r) => {
+    setRecetaArticulo(null); setEditandoArticuloId(null);
+    try { if (r?.articuloId != null) sessionStorage.setItem('pendingFocusArticulo', String(r.articuloId)); } catch { /* sin storage */ }
+    refetchLocal();
+    window.dispatchEvent(new CustomEvent('articulos:updated'));
+  };
+
   return (
     <>
       {editandoArticuloId != null && (
@@ -3335,6 +3344,7 @@ export default function TablaArticulos({
           onClose={() => setEditandoArticuloId(null)}
           onNavegar={(id) => setEditandoArticuloId(id)}
           onGuardar={guardarEdicionArticulo}
+          onVinculoCambiado={alCambiarVinculo}
           // Igual que ArticuloAccionesMenu: solo se puede borrar un artículo
           // manual (id negativo) — si no, onBorrar queda undefined y el
           // botón directamente no aparece.
@@ -3365,6 +3375,7 @@ export default function TablaArticulos({
             listas: listasParaEditModal,
             precioManualDe: (artId) => getPrecioManualArticulo({ id: artId }),
             onGuardar: guardarEdicionArticulo,
+            onVinculoCambiado: alCambiarVinculo,
             onBorrar: Number(recetaArticulo.id) < 0
               ? async (id) => {
                   const ok = await showConfirm('¿Seguro que querés eliminar este artículo? Esta acción no se puede deshacer.', { danger: true });
