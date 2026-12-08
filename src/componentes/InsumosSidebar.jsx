@@ -23,7 +23,7 @@ import { notifyGroupMovedToDivision } from '../servicios/notifyGroupActions';
 import { assignInsumoGroupToDivision as assignInsumoGroupToDivisionAPI } from '@/servicios/apiDivisions';
 import { showConfirm } from '@/servicios/appConfirm';
 import { downwardMenuProps } from '@/utils/menuProps';
-import { esTodoGroup, esDiscontinuadosGroup, esElaboradosGroup, esTop20Group } from '@/utils/insumoGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup, esElaboradosGroup, esTop20Group, grupoNuevosInsumos, esNuevosInsumos } from '@/utils/insumoGruposEspeciales';
 import { nombreAgrupacionVisible, estiloAgrupacion } from '@/utils/agrupacionNombre';
 import { useAccess } from '@/context/AccessContext';
 
@@ -105,6 +105,7 @@ function InsumosSidebar({
   todoGroupId,
   elaboradosGroupId = null,
   top20GroupId = null,
+  nuevosResumen = null, // «Nuevos» (07/12/2026): { n, sinCompras }
   idsSinAgrupCount,
 
   onMutateGroups,
@@ -204,12 +205,14 @@ function InsumosSidebar({
     // negocio (por monto) → Discontinuados, al final de todo.
     const ordered = [];
     if (isMainDivision && top20) ordered.push(top20);
+    // «Nuevos» (Diego 07/12/2026): los últimos 10 dados de alta, vista virtual.
+    if (isMainDivision && !staff) ordered.push(grupoNuevosInsumos);
     if (isMainDivision && todo) ordered.push(todo);
     if (isMainDivision && elaborados) ordered.push(elaborados);
     ordered.push(...middle);
     if (isMainDivision) ordered.push(...discontinuados);
     return ordered;
-  }, [groups, todoGroupId, elaboradosGroupId, top20GroupId, assignedGroupIds, activeDivisionGroupIds, isMainDivision, idsSinAgrupCount, comprasMap]);
+  }, [groups, todoGroupId, elaboradosGroupId, top20GroupId, assignedGroupIds, activeDivisionGroupIds, isMainDivision, idsSinAgrupCount, comprasMap, staff]);
 
   const selectedGroupValue = useMemo(() => {
     const idsOpciones = opcionesSelect.map((g) => Number(g.id));
@@ -267,7 +270,7 @@ function InsumosSidebar({
     // viene de `group.items` — si `visibleIds` da un Set vacío (negocio sin
     // elaborados/compras todavía) no hay que caer al fallback de abajo, que buscaría
     // en items y mostraría algo incorrecto.
-    if (isTodoSelected || isElabSelected || isTop20Selected) {
+    if (isTodoSelected || isElabSelected || isTop20Selected || esNuevosInsumos(selectedGroupId)) {
       return visibleIds instanceof Set ? visibleIds : new Set();
     }
 
@@ -344,6 +347,9 @@ function InsumosSidebar({
       } else if (Number.isFinite(top20IdNum) && Number(g.id) === top20IdNum) {
         // Top 20: ídem, membresía calculada (ranking de compras), no viene de g.items
         ids = Array.from(idsTop20Set || []);
+      } else if (esNuevosInsumos(g)) {
+        // «Nuevos»: no se muestra monto (no es una agrupación de gasto).
+        continue;
       } else {
         const items = g.items || g.insumos || [];
         ids = items.map(it => Number(it.insumo_id ?? it.id)).filter(n => Number.isFinite(n) && n > 0);
@@ -672,7 +678,7 @@ function InsumosSidebar({
                   <MenuItem key={g.id} value={Number(g.id)}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
                       <span style={estiloAgrupacion({
-                        top20: esTop20Group(g),
+                        top20: esTop20Group(g) || esNuevosInsumos(g),
                         sistema: esTodoGroup(g) || esElaboradosGroup(g),
                         discontinuados: esDiscontinuadosGroup(g),
                       })}>
@@ -701,7 +707,7 @@ function InsumosSidebar({
                           const isElab = esElaboradosGroup(g);
                           const isTop20 = esTop20Group(g);
 
-                          if (isDisc || isTop20) return null;
+                          if (isDisc || isTop20 || esNuevosInsumos(g)) return null;
 
                           if (isElab) {
                             // Su contenido se calcula (igual que Sin agrupación), no se
@@ -830,7 +836,15 @@ function InsumosSidebar({
           Los 20 insumos con más gasto en compras ($) en el período elegido arriba.
         </div>
       )}
-      {activeTab === 'agrupaciones' && !(top20GroupId && Number(selectedGroupId) === Number(top20GroupId)) && (
+      {activeTab === 'agrupaciones' && esNuevosInsumos(selectedGroupId) && (
+        <div style={{ padding: '4px 14px 8px', fontSize: '0.75rem', color: '#64748b', lineHeight: 1.45 }}>
+          Los últimos {nuevosResumen?.n || 10} insumos dados de alta, del más nuevo al más viejo. Se arma solo; la carga inicial no cuenta.
+          {nuevosResumen?.sinCompras > 0 && (
+            <div style={{ marginTop: 6 }}><b style={{ color: '#c2410c' }}>{nuevosResumen.sinCompras}</b> todavía sin compras.</div>
+          )}
+        </div>
+      )}
+      {activeTab === 'agrupaciones' && !(top20GroupId && Number(selectedGroupId) === Number(top20GroupId)) && !esNuevosInsumos(selectedGroupId) && (
         <>
           <ul className="sidebar-draggable-list">
             {loading && <li style={{ opacity: 0.7 }}>Cargando rubros…</li>}
