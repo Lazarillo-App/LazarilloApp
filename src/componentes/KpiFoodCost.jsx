@@ -995,7 +995,7 @@ export default function KpiFoodCost({
     'fc-calc': <>Las <b>ventas</b> y las <b>compras</b> del mes y el resultado: el %, cuánto subió o bajó contra el mes anterior y contra el <b>promedio del año</b>. Con ‹ › pasás de mes.</>,
     'fc-teo': <>El <b>teórico</b>: lo que tendría que haber costado según tus recetas (unidades vendidas y salidas de stock × costo de la receta). La <b>diferencia</b> con el real es lo que se pierde: mermas, desperdicio, faltantes o recetas que no reflejan lo que se usa. El real sale de las compras: es aproximado hasta que cargues stock.</>,
     'fc-vista': <><b>▦</b> muestra los números y <b>∿</b> el gráfico mes a mes, para ver la tendencia.</>,
-    'fc-config': <><b>⚙ Configurar</b>: elegís qué ventas (por agrupación, rubro o artículo) y qué compras (por rubro o insumo) entran. Queda como regla: lo nuevo de un rubro elegido entra solo. Si armaste áreas, <b>✓ cuadra</b> te avisa que sumen el general.</>,
+    'fc-config': <><b>⚙ Configurar</b>: elegís qué ventas (por agrupación, rubro o artículo) y qué compras (por rubro o insumo) entran. Queda como regla: lo nuevo de un rubro elegido entra solo. Si armaste áreas, <b>✓ cuadra</b> te avisa que sumen el general, y lo que no entró en ninguna queda en <b>Sin asignar</b>, abajo de la configuración de cada área: tocá un artículo o un rubro y lo sumás a esa área.</>,
   };
   const [clavesFc, setClavesFc] = useState([]);
   useEffect(() => {
