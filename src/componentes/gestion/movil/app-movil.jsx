@@ -95,9 +95,12 @@ export function AppMovil() {
     // siempre está entre ellos y es el de Cargar / Impagas / Sin carga.
     const { items: negocios = [], activeBusinessId: negocioId, select: elegirNegocio } = useBusiness() || {};
     const [negociosVer, setNegociosVer] = useState(() => (typeof window === "undefined" ? null : leerNegocios()));
+    // Solo se juntan negocios de la misma organización (Diego 09/12/2026): los de otra se miran de a uno.
+    const orgDe = (id) => negocios.find((n) => Number(n.id) === Number(id))?.organization_id ?? null;
     const negIds = useMemo(() => {
         const act = negocioId != null ? Number(negocioId) : null;
-        const resto = (negociosVer ?? []).filter((x) => x !== act && negocios.some((n) => Number(n.id) === x));
+        const orgAct = act != null ? negocios.find((n) => Number(n.id) === act)?.organization_id ?? null : null;
+        const resto = (negociosVer ?? []).filter((x) => x !== act && negocios.some((n) => Number(n.id) === x && (orgAct == null || n.organization_id === orgAct)));
         return act != null ? [act, ...resto] : resto;
     }, [negocioId, negociosVer, negocios]);
     const guardarNegocios = (ids) => {
@@ -145,7 +148,11 @@ export function AppMovil() {
     // Tocar un negocio lo suma o lo saca de lo que se mira (siempre queda al menos uno).
     const alternarNegocio = async (id) => {
         id = Number(id);
-        if (!negIds.includes(id)) { guardarNegocios([...negIds, id]); return; }
+        if (!negIds.includes(id)) {
+            // De otra organización: no se suma, se pasa a mirar solo ese negocio.
+            if (orgDe(id) !== orgDe(negocioId)) { guardarNegocios([id]); await activar(id); return; }
+            guardarNegocios([...negIds, id]); return;
+        }
         if (negIds.length === 1) return;
         const resto = negIds.filter((x) => x !== id);
         guardarNegocios(resto);
@@ -835,21 +842,35 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
     const tiene = (id) => ids.includes(id);
     const alternar = (id) => setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
     const todosDe = (ls) => ls.length > 0 && ls.every(tiene);
+    // Negocios agrupados por organización; la del negocio activo, primero.
+    const orgActiva = negocios.find((n) => String(n.id) === String(negocioId))?.organization_id ?? null;
+    const grupos = [];
+    for (const n of negocios) {
+        const org = n.organization_id ?? null;
+        let g = grupos.find((x) => x.org === org);
+        if (!g) { g = { org, nombre: n.organization_name || "Sin organización", negocios: [] }; grupos.push(g); }
+        g.negocios.push(n);
+    }
+    grupos.sort((a, b) => (b.org === orgActiva) - (a.org === orgActiva));
     const fila = "flex w-full items-center gap-3 border-b border-zinc-100 dark:border-zinc-800 py-2.5 text-left text-[15px]";
     return (<div className="fixed inset-0 z-[1350] flex items-end bg-black/40" onClick={onCerrar}>
       <div className="max-h-[85svh] w-full overflow-y-auto rounded-t-3xl bg-white dark:bg-zinc-950 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300"/>
         {negocios.length > 1 && (<>
             <b className="text-[16px]">Negocios</b>
-            <div className="text-[12.5px] text-zinc-500">Tocá varios para verlos juntos</div>
-            <div className="mt-2 mb-4 flex flex-wrap gap-2">
-              {negocios.map((n) => {
-                const on = negociosVer.some((x) => String(x) === String(n.id));
-                return (<button key={n.id} type="button" onClick={() => { if (!on) setSumando((s) => [...s, Number(n.id)]); onNegocio?.(n.id); }}
-                    className={cn("rounded-full border px-3.5 py-1.5 text-[14px]", on ? "border-zinc-900 bg-zinc-900 font-bold text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:text-zinc-200")}>
-                    {n.name || n.nombre || `Negocio ${n.id}`}</button>);
-              })}
-            </div>
+            <div className="text-[12.5px] text-zinc-500">{grupos.length > 1 ? "Tocá varios de la misma organización para verlos juntos" : "Tocá varios para verlos juntos"}</div>
+            {grupos.map((g) => (<div key={g.org ?? "sin"} className={grupos.length > 1 ? "mt-3" : ""}>
+              {grupos.length > 1 && <div className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">{g.nombre}</div>}
+              <div className="mt-2 mb-1 flex flex-wrap gap-2">
+                {g.negocios.map((n) => {
+                  const on = negociosVer.some((x) => String(x) === String(n.id));
+                  return (<button key={n.id} type="button" onClick={() => { if (!on) setSumando((s) => (g.org === orgActiva ? [...s, Number(n.id)] : [Number(n.id)])); onNegocio?.(n.id); }}
+                      className={cn("rounded-full border px-3.5 py-1.5 text-[14px]", on ? "border-zinc-900 bg-zinc-900 font-bold text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:text-zinc-200")}>
+                      {n.name || n.nombre || `Negocio ${n.id}`}</button>);
+                })}
+              </div>
+            </div>))}
+            <div className="mb-4"/>
           </>)}
         <b className="text-[16px]">Qué PDV ver</b>
         <div className="text-[12.5px] text-zinc-500">Se suman ventas, gastos e indicadores</div>

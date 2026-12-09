@@ -732,6 +732,9 @@
 .gestion-tw .w-\[110px\] {
     width: 110px;
   }
+.gestion-tw .w-\[118px\] {
+    width: 118px;
+  }
 .gestion-tw .w-\[calc\(50\%-4px\)\] {
     width: calc(50% - 4px);
   }
@@ -785,6 +788,9 @@
   }
 .gestion-tw .min-w-\[70px\] {
     min-width: 70px;
+  }
+.gestion-tw .min-w-\[200px\] {
+    min-width: 200px;
   }
 .gestion-tw .flex-1 {
     flex: 1;
@@ -1187,6 +1193,9 @@
   }
 .gestion-tw .bg-\[\#fafaf8\] {
     background-color: #fafaf8;
+  }
+.gestion-tw .bg-\[\#fff6e8\] {
+    background-color: #fff6e8;
   }
 .gestion-tw .bg-amber-50 {
     background-color: var(--color-amber-50);
@@ -1701,6 +1710,9 @@
   }
 .gestion-tw .text-\[\#b45309\] {
     color: #b45309;
+  }
+.gestion-tw .text-\[\#c77d08\] {
+    color: #c77d08;
   }
 .gestion-tw .text-\[\#c62828\] {
     color: #c62828;
@@ -3220,6 +3232,9 @@
 }
 .gestion-tw thead th.bg-\[\#fafaf8\] {
     background-color: #fafaf8 !important;
+}
+.gestion-tw thead th.bg-\[\#fff6e8\] {
+    background-color: #fff6e8 !important;
 }
 .gestion-tw thead th.bg-amber-50 {
     background-color: var(--color-amber-50) !important;
