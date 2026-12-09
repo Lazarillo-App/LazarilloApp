@@ -292,7 +292,7 @@ export default function App() {
       {isLogged && role !== 'app_admin' && !enAppMovil && <AvisoAjuste />}
 
       <Routes>
-        <Route path="/" element={isLogged ? <Navigate to="/inicio" replace /> : <LazarilloLanding />} />
+        <Route path="/" element={isLogged ? <Navigate to={role === 'app_admin' ? '/admin' : '/inicio'} replace /> : <LazarilloLanding />} />
         {/* Pestaña Asesoría de la página pública: se ve con o sin sesión. */}
         <Route path="/asesoria" element={<LazarilloLanding />} />
         <Route path="/funcionalidades" element={<LazarilloLanding />} />
@@ -406,7 +406,7 @@ export default function App() {
           )}
         </Route>
 
-        <Route path="*" element={isLogged ? <Navigate to="/inicio" replace /> : <LazarilloLanding />} />
+        <Route path="*" element={isLogged ? <Navigate to={role === 'app_admin' ? '/admin' : '/inicio'} replace /> : <LazarilloLanding />} />
 
       </Routes>
     </ThemeProviderNegocio>
