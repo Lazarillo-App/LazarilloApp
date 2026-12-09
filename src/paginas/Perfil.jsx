@@ -52,7 +52,8 @@ import {
   listMembers, resendInvitation, revokeAssignment,
 } from '@/servicios/apiTeam';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
-import AsistenteOnboarding from '@/componentes/asistente/AsistenteOnboarding';
+// El asistente de alta (~340 KB) se baja solo si hace falta (08/12/2026).
+const AsistenteOnboarding = React.lazy(() => import('@/componentes/asistente/AsistenteOnboarding'));
 import SuperUsuariosSection from '@/componentes/SuperUsuariosSection';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { useRecorrido } from '@/hooks/useRecorrido';
@@ -1138,7 +1139,7 @@ export default function Perfil() {
   // refrescamos la lista y entramos a la app.
   if (sinNegocios) {
     return (
-      <AsistenteOnboarding
+      <React.Suspense fallback={null}><AsistenteOnboarding
         onDone={async () => {
           try { await refetchBusinesses?.(); } catch { }
           // Avisa que hay negocio nuevo: permisos (rol dueño → Configuración completa y
@@ -1146,7 +1147,7 @@ export default function Perfil() {
           window.dispatchEvent(new CustomEvent('business:created'));
           navigate('/menu');
         }}
-      />
+      /></React.Suspense>
     );
   }
 
