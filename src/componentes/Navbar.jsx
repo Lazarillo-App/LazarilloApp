@@ -10,7 +10,6 @@ import MenuIcon from '@mui/icons-material/Menu';
 import SettingsIcon from '@mui/icons-material/Settings';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import logoLight from '@/assets/brand/logo-light.png';
-import logoDark from '@/assets/brand/logo-dark.png';
 import SucursalSelector from './SucursalSelector';
 import SucursalesChips from './SucursalesChips';
 import SucursalPrincipalFaltante from './SucursalPrincipalFaltante';
@@ -154,7 +153,7 @@ export default function Navbar() {
     return () => { alive = false; };
   }, [activeBusinessId]);
 
-  const [colors, setColors] = React.useState(() => ({
+  const [, setColors] = React.useState(() => ({
     primary: '#111111',
     onPrimary: '#ffffff',
   }));
@@ -197,8 +196,6 @@ export default function Navbar() {
     return null;
   })();
 
-  const isLightBg = colors.onPrimary === '#000000';
-  const brandSrc = isLightBg ? logoDark : logoLight;
 
   React.useEffect(() => {
     recomputeColors();
@@ -567,16 +564,19 @@ export default function Navbar() {
                 aria-label="Ir al inicio"
                 sx={{ position: 'relative', display: 'flex', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
               >
+                {/* El logo se pinta con el mismo color que el texto del menú (--on-primary), usando la
+                    imagen como máscara: nunca puede quedar negro sobre negro ni blanco sobre blanco,
+                    sea cual sea el color del negocio (Diego 09/12/2026, «solución definitiva»). */}
                 <Box
-                  component="img"
-                  src={brandSrc}
-                  alt="Lazarillo"
+                  role="img"
+                  aria-label="Lazarillo"
                   sx={{
                     height: 45,
+                    aspectRatio: '3125 / 644',
                     display: 'block',
-                    filter: isLightBg
-                      ? 'drop-shadow(0 0 1px rgba(0,0,0,.45))'
-                      : 'none',
+                    backgroundColor: 'var(--on-primary, #ffffff)',
+                    WebkitMask: `url(${logoLight}) center / contain no-repeat`,
+                    mask: `url(${logoLight}) center / contain no-repeat`,
                   }}
                 />
                 {nombreModulo && (
