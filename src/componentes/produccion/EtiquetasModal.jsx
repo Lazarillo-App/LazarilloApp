@@ -18,6 +18,18 @@ const sxFecha = {
 };
 const ddmm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : '');
 
+// Si la receta rinde en unidades/porciones/bolsas/envases, precargamos Cuántas con lo que rindió
+// (o con lo que tiene que rendir si todavía está en curso). En peso/volumen (kg, g, l, ml) queda en 1.
+const UNIDAD_CONTABLE = /^(u|un|unid|unidad|unidades|ud|uds|porc|porcion|porciones|porción|bolsa|bolsas|paq|paquete|paquetes|bandeja|bandejas|taper|tapers|pote|potes|frasco|frascos|envase|envases|botella|botellas|lata|latas|caja|cajas|doc|docena|docenas|pieza|piezas|racion|raciones|ración)$/i;
+function copiasSugeridas(tarea) {
+  const u = String(tarea?.unidad || '').trim().toLowerCase();
+  if (u && !UNIDAD_CONTABLE.test(u)) return '1';
+  const raw = tarea?.rinde_real != null && Number(tarea.rinde_real) > 0
+    ? Number(tarea.rinde_real)
+    : (tarea?.rinde_esperado != null && Number(tarea.rinde_esperado) > 0 ? Number(tarea.rinde_esperado) : 1);
+  return String(Math.max(1, Math.min(200, Math.round(raw))));
+}
+
 function aIso(fecha) {
   if (!fecha) return isoHoy();
   const d = new Date(fecha);
@@ -38,7 +50,7 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
     const e = aIso(tarea.terminada_at || tarea.iniciada_at || tarea.fecha);
     setElab(e);
     setVenc(etiqueta?.dias_vida != null ? sumarDias(e, etiqueta.dias_vida) : '');
-    setCopias('1'); setContenido('');
+    setCopias(copiasSugeridas(tarea)); setContenido('');
   }, [abierto, tarea, etiqueta]);
   const conserva = [etiqueta?.heladera && `Heladera: ${etiqueta.heladera}`, etiqueta?.freezer && `Freezer: ${etiqueta.freezer}`].filter(Boolean).join(' · ');
   const datos = { nombre: tarea?.titulo || '', elab, venc, lote: etiqueta?.lote, quien: tarea?.responsable || '', conserva, contenido: contenido.trim() };
@@ -79,7 +91,7 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
             <Texto sutil>Así sale ({medidas(cfg).nombre} · {medidas(cfg).ancho} × {medidas(cfg).alto} mm · {medidas(cfg).hoja ? 'varias por hoja' : '1 por corte'}):</Texto>
             {puede && <span onClick={() => setFormato(true)} style={{ fontSize: 12.5, fontWeight: 600, color: T.accentTxt, cursor: 'pointer', fontFamily: FB }}>⚙ Formato</span>}
           </div>
-          <VistaEtiqueta cfg={cfg} etiqueta={una} logo={logo} maxAncho={cel ? 260 : 300} />
+          <VistaEtiqueta cfg={cfg} etiqueta={una} logo={logo} maxAncho={cel ? 230 : 240} />
         </div>
         {editor}
       </div>

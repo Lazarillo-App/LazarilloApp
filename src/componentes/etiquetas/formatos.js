@@ -68,12 +68,12 @@ export function documento({ cfg, etiquetas, titulo = 'Etiquetas', logo = null, i
     : `@page { size: ${ancho}mm ${alto}mm; margin: 0; } .et { page-break-after: always; break-after: page; } .et:last-child { page-break-after: auto; break-after: auto; }`}
     .et { width: ${ancho}mm; height: ${altoEt.toFixed(1)}mm; max-height: ${altoEt.toFixed(1)}mm; padding: ${padV}mm ${padH}mm; overflow: hidden;
           display: flex; flex-direction: column; gap: ${(0.5 * k).toFixed(1)}mm; ${hoja ? 'border: 1px dashed #888; border-radius: 2mm;' : ''} page-break-inside: avoid; break-inside: avoid; }
-    .cab { display: flex; align-items: center; gap: 1.5mm; } .logo { height: ${(6.5 * k).toFixed(1)}mm; max-width: ${(15 * k).toFixed(1)}mm; object-fit: contain; }
-    .nom { font-weight: 800; font-size: ${pt(10.5)}; line-height: 1.08; max-height: 2.2em; overflow: hidden; }
-    .txt { font-size: ${pt(8.5)}; line-height: 1.1; overflow: hidden; }
-    .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; font-size: ${pt(8.8)}; line-height: 1.12; } .fila.g b { font-size: ${pt(11.5)}; }
-    .pie { margin-top: auto; padding-top: ${(0.6 * k).toFixed(1)}mm; border-top: 0.25mm solid #bbb; display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(7.2)}; line-height: 1.1; }
-    .nota { font-size: ${pt(7)}; line-height: 1.1; }
+    .cab { display: flex; align-items: center; gap: 1.5mm; flex-shrink: 0; } .logo { height: ${(6.5 * k).toFixed(1)}mm; max-width: ${(15 * k).toFixed(1)}mm; object-fit: contain; }
+    .nom { font-weight: 800; font-size: ${pt(10.5)}; line-height: 1.14; max-height: 2.35em; overflow: hidden; }
+    .txt { font-size: ${pt(8.5)}; line-height: 1.12; overflow: hidden; flex-shrink: 0; }
+    .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; font-size: ${pt(8.8)}; line-height: 1.14; flex-shrink: 0; } .fila.g b { font-size: ${pt(11.5)}; }
+    .pie { margin-top: auto; padding-top: ${(0.6 * k).toFixed(1)}mm; border-top: 0.25mm solid #bbb; display: flex; justify-content: space-between; gap: 2mm; font-size: ${pt(7.2)}; line-height: 1.14; flex-shrink: 0; }
+    .nota { font-size: ${pt(7)}; line-height: 1.14; flex-shrink: 0; }
     .et.cen { align-items: center; justify-content: center; text-align: center; }
     .cent { font-weight: 800; font-size: ${pt(13)}; line-height: 1.12; white-space: pre-line; overflow: hidden; overflow-wrap: anywhere; }
     .cent.g { font-size: ${pt(26)}; letter-spacing: 0.5pt; }`;
