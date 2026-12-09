@@ -6,7 +6,6 @@
 // Cualquiera del equipo reporta una falla; jefe / dueño / admin arman equipos y planes.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import * as XLSX from 'xlsx';
 import { useBusiness } from '@/context/BusinessContext';
 import { useBranch } from '@/hooks/useBranch';
 import { setSucursalOperacion } from '@/servicios/apiProduccion';
@@ -494,9 +493,10 @@ function Registros({ businessId, equipos, registros, setRegistros, ctx, cel }) {
     if (!window.confirm('¿Borrar este registro?')) return;
     try { const r = await MantenimientoAPI.borrarRegistro(businessId, id); setRegistros(r.registros || []); } catch (e) { setError(textoError(e)); }
   };
-  const exportarExcel = () => {
+  const exportarExcel = async () => {
     if (!visibles.length) return;
     try {
+      const XLSX = await import('xlsx'); // se baja recién al exportar
       const filas = visibles.map((r) => ({
         'Fecha y hora': fechaHora(r.created_at),
         Equipo: r.equipo || '',
