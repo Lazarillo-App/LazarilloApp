@@ -13,12 +13,14 @@ import SuperFunciones from '@/componentes/super/SuperFunciones';
 import SuperSoporte from '@/componentes/super/SuperSoporte';
 import SuperManual from '@/componentes/super/SuperManual';
 import SuperFeriados from '@/componentes/super/SuperFeriados';
-import SuperLogosHome from '@/componentes/super/SuperLogosHome';
 import { T, FT, FB, cargarFuentes } from '@/componentes/ui/temaDiego';
 import SuperAjustes from '@/componentes/super/SuperAjustes';
 import SuperChatConfig from '@/componentes/super/SuperChatConfig';
 import SuperUsuariosSection from '@/componentes/SuperUsuariosSection';
 import { SuperAPI } from '@/servicios/apiSoporte';
+
+// Se baja aparte: trae los logos de la landing en base64 (08/12/2026).
+const SuperLogosHome = React.lazy(() => import('@/componentes/super/SuperLogosHome'));
 
 const PESTANAS = [['pedidos', 'Pedidos'], ['tareas', 'Pendientes de desarrollo'], ['funciones', 'Funciones por negocio'], ['soporte', 'Soporte de cuentas'], ['guia', 'Guía del proyecto'], ['manual', 'Manual'], ['feriados', 'Feriados'], ['logos', 'Logos de la home'], ['ajustes', 'Ajustes a medida'], ['chat', 'Chat y avisos'], ['super', 'Super usuarios']];
 
@@ -67,7 +69,7 @@ export default function SuperPanel() {
       {tab === 'guia' && <SuperGuia />}
       {tab === 'manual' && <SuperManual />}
       {tab === 'feriados' && <SuperFeriados />}
-      {tab === 'logos' && <SuperLogosHome />}
+      {tab === 'logos' && <React.Suspense fallback={<div>Cargando…</div>}><SuperLogosHome /></React.Suspense>}
       {tab === 'ajustes' && <SuperAjustes catalogo={catalogo} onCatalogo={setCatalogo} />}
       {tab === 'chat' && <SuperChatConfig />}
       {tab === 'super' && <SuperUsuariosSection />}
