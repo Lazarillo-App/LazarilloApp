@@ -14,6 +14,7 @@ import useCelular from '@/componentes/base/useCelular';
 import { useBranch } from '@/hooks/useBranch';
 import { ConciliacionAPI, MercadoPagoAPI, sucursalNum } from '@/servicios/apiConciliacion';
 import MenuColumna from '@/componentes/base/MenuColumna';
+import CampoFecha from '@/componentes/CampoFecha';
 import DescuentosMP from '@/componentes/bancos/DescuentosMP';
 import { pasaFiltro, filtroActivo } from '@/componentes/base/filtrosColumna';
 import logoMercadoPago from '@/assets/bancos/mercadopago.svg';
@@ -59,21 +60,50 @@ const claveMx = (id) => {
   if (!/^\d+$/.test(s)) return '';
   return s.length > 10 ? `${s.slice(0, 9)}${s.slice(-1)}` : s;
 };
-// Etiqueta legible para salidas (#184): evita mostrar códigos crudos de MP («payout», «payment», «Varios»).
+// Etiqueta legible para salidas (#184 + 09/12): traduce códigos crudos de MP y separa a quién se pagó / para qué es.
 const DETALLE_CRUDO_SALIDA = {
   payout: 'Retiro a cuenta bancaria',
+  withdrawal: 'Retiro a cuenta bancaria',
   payment: 'Pago con Mercado Pago',
   varios: 'Transferencia enviada',
+  money_transfer: 'Transferencia enviada',
+  transfer: 'Transferencia enviada',
+  credit_payment: 'Cuota de Mercado Crédito',
+  tax_payment_iibb: 'Retención / impuesto IIBB',
+  tax_withholding_iibb: 'Retención IIBB',
+  tax_withholding_iva: 'Retención IVA',
+  tax_withholding: 'Retención impositiva',
+  tax_deb_cred: 'Impuesto débitos y créditos',
+  shipping: 'Costo de envío',
+  mercadopago_fee: 'Comisión de Mercado Pago',
+  financing_fee: 'Costo de financiación / cuotas',
+  refund: 'Devolución de cobro',
+  chargeback: 'Contracargo',
+  mediation: 'Disputa / mediación',
 };
+function traducirDetalleSalida(raw, tipo) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const k = s.toLowerCase();
+  if (DETALLE_CRUDO_SALIDA[k]) {
+    if (k === 'varios' && tipo !== 'Transferencia') return 'Pago con Mercado Pago';
+    return DETALLE_CRUDO_SALIDA[k];
+  }
+  if (k.startsWith('tax_')) return `Impuesto / retención (${s.replace(/^tax_/i, '').replace(/_/g, ' ')})`;
+  if (k.startsWith('asset_management')) return 'Mercado Fondo (inversión / rescate)';
+  if (k.startsWith('shipping')) return 'Costo de envío';
+  if (k.includes('fee')) return 'Comisión de Mercado Pago';
+  return s;
+}
 function etiquetaSalida(f) {
   const rawDet = String(f.detalle || '').trim();
-  const detBajo = rawDet.toLowerCase();
-  const detLimpio = DETALLE_CRUDO_SALIDA[detBajo]
-    ? (detBajo === 'varios' && f.tipo !== 'Transferencia' ? 'Pago con Mercado Pago' : DETALLE_CRUDO_SALIDA[detBajo])
-    : rawDet;
-  const principal = f.quien || detLimpio || (f.tipo === 'Retiro' ? 'Retiro de Mercado Pago' : f.tipo === 'Transferencia' ? 'Transferencia enviada' : 'Pago con Mercado Pago');
-  const secundario = f.quien && rawDet && !DETALLE_CRUDO_SALIDA[detBajo] && rawDet.toLowerCase() !== f.quien.toLowerCase() ? rawDet : '';
-  return { principal, secundario };
+  const detLimpio = traducirDetalleSalida(rawDet, f.tipo);
+  const conceptoLimpio = traducirDetalleSalida(f.concepto || '', f.tipo);
+  const paraQue = conceptoLimpio || detLimpio;
+  const principal = f.quien || paraQue || (f.tipo === 'Retiro' ? 'Retiro de Mercado Pago' : f.tipo === 'Transferencia' ? 'Transferencia enviada' : 'Pago con Mercado Pago');
+  const secundario = paraQue && paraQue.toLowerCase() !== principal.toLowerCase() ? paraQue : '';
+  const descripcionCol = secundario || (!f.quien ? paraQue : '');
+  return { principal, secundario, descripcionCol };
 }
 
 function normalizar(banco = [], egresos = [], devoluciones = []) {
@@ -106,6 +136,7 @@ function normalizar(banco = [], egresos = [], devoluciones = []) {
     return {
       id: String(e.id), lado: 'salida', fecha: String(e.fecha || '').slice(0, 10), hora: e.hora || '',
       tipo: e.tipo || 'Egreso', medio: e.medio || '—', quien: e.destinatario || '', detalle: e.detalle || '',
+      concepto: e.concepto || '',
       destinoCuenta: e.destinoCuenta || '',
       bruto: imp, comision: 0, retenciones: null, neto: -imp,
       ref: e.ref || '', doc: fmtDoc(e.doc, e.docTipo), acredita: '', cuotas: null, caja: '', tarjeta: '',
@@ -246,7 +277,12 @@ export default function MovimientosBancarios() {
     const hoy = new Date();
     if (periodo === 'mes') return [isoLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), isoLocal(hoy)];
     if (periodo === 'ant') return [isoLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), isoLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0))];
-    if (periodo === 'fechas') return [desde || '0000', hasta || '9999'];
+    if (periodo === 'fechas') {
+      if (desde && hasta) return desde <= hasta ? [desde, hasta] : [hasta, desde];
+      if (desde) return [desde, desde];
+      if (hasta) return [hasta, hasta];
+      return ['0000', '9999'];
+    }
     return ['0000', '9999'];
   }, [periodo, desde, hasta]);
 
@@ -263,7 +299,7 @@ export default function MovimientosBancarios() {
     detalle: f.detalle, medio: f.medio, op: f.op, ref: f.ref, acredita: f.acredita, cuotas: f.cuotas ? String(f.cuotas) : '',
     tarjeta: f.tarjeta, caja: f.caja, cuenta: f.cuenta, importe: f.bruto, comision: f.comision || 0, retenciones: f.retenciones || 0, neto: f.neto,
   }[k]);
-  const textoDe = (f, k) => (k === 'pagador' ? `${valorDe(f, k) || ''} ${f.destinoCuenta || ''} ${f.doc || ''} ${f.detalle || ''}` : valorDe(f, k));
+  const textoDe = (f, k) => (k === 'pagador' ? `${valorDe(f, k) || ''} ${f.concepto || ''} ${f.destinoCuenta || ''} ${f.doc || ''} ${f.detalle || ''}` : valorDe(f, k));
   const ordenDe = (f, k) => (k === 'fecha' ? `${f.fecha} ${f.hora || ''}` : valorDe(f, k) ?? '');
   const base = useMemo(() => {
     const q = buscar.trim().toLowerCase();
@@ -271,7 +307,7 @@ export default function MovimientosBancarios() {
       && (kpiSel !== 'comision' || f.comision > 0)
       && (kpiSel !== 'impuestos' || (f.retenciones || 0) > 0)
       && (kpiSel !== 'personal' || personales.has(f.id))
-      && (!q || `${f.quien} ${f.destinoCuenta || ''} ${f.email || ''} ${f.detalle} ${f.tipo} ${f.ref} ${f.doc} ${f.op} ${f.claveMx}`.toLowerCase().includes(q) || String(Math.round(f.bruto)).includes(q.replace(/\D/g, '') || '§')));
+      && (!q || `${f.quien} ${f.concepto || ''} ${f.destinoCuenta || ''} ${f.email || ''} ${f.detalle} ${f.tipo} ${f.ref} ${f.doc} ${f.op} ${f.claveMx}`.toLowerCase().includes(q) || String(Math.round(f.bruto)).includes(q.replace(/\D/g, '') || '§')));
   }, [delPeriodo, lado, buscar, kpiSel, personales]);
   const visibles = useMemo(() => {
     const ks = Object.keys(filtros).filter((k) => filtroActivo(filtros[k]));
@@ -312,7 +348,7 @@ export default function MovimientosBancarios() {
       const filas = visibles.map((f) => ({
         Fecha: f.fecha, Hora: f.hora || '', Tipo: f.tipo, 'Pagador / Destinatario': f.lado === 'salida' ? etiquetaSalida(f).principal : (f.quien || ''),
         'CBU / CVU destino': f.destinoCuenta || '',
-        'CUIT / DNI': f.doc || '', Email: f.email || '', Descripción: f.lado === 'entrada' && f.detalle !== 'Varios' ? (f.detalle || '') : (f.lado === 'salida' ? etiquetaSalida(f).secundario : ''), Medio: f.medio || '',
+        'CUIT / DNI': f.doc || '', Email: f.email || '', Descripción: f.lado === 'entrada' && f.detalle !== 'Varios' ? (f.detalle || '') : (f.lado === 'salida' ? etiquetaSalida(f).descripcionCol : ''), Medio: f.medio || '',
         'Nº operación': f.op ? String(f.op) : '', 'Cupón (POS)': f.claveMx || '', 'Referencia externa': f.ref || '',
         ...(variasCuentas ? { Cuenta: nombreCuenta(f.cuenta) } : {}),
         Acreditación: f.acredita || '', Cuotas: f.cuotas || '', Tarjeta: f.tarjeta ? `•••• ${f.tarjeta}` : '', 'Caja / QR': f.caja || '',
@@ -535,13 +571,32 @@ export default function MovimientosBancarios() {
         {PERIODOS.map((p) => <button key={p.k} type="button" onClick={() => setPeriodo(p.k)} style={chip(periodo === p.k)}>{p.l}</button>)}
         {periodo === 'fechas' && (
           <>
-            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} style={campo} />
-            <span>a</span>
-            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} style={campo} />
+            <CampoFecha
+              value={desde}
+              placeholder="Desde (dd/mm/aaaa)"
+              sx={{ width: 146, '& .MuiInputBase-root': { height: 34, fontSize: 13, borderRadius: '8px', bgcolor: '#fff' }, '& .MuiInputBase-input': { py: '4px', px: '8px' } }}
+              onChange={(v) => {
+                setDesde(v);
+                // Al elegir una fecha nueva (cuando Hasta estaba vacío, era el mismo día o quedaba anterior),
+                // igualamos Hasta = Desde para filtrar EXACTAMENTE ese día (día/mes/año).
+                if (!v) return;
+                if (!hasta || hasta === desde || v > hasta) setHasta(v);
+              }}
+            />
+            <span style={{ color: T.txt3, fontSize: 13 }}>a</span>
+            <CampoFecha
+              value={hasta}
+              placeholder="Hasta (dd/mm/aaaa)"
+              sx={{ width: 146, '& .MuiInputBase-root': { height: 34, fontSize: 13, borderRadius: '8px', bgcolor: '#fff' }, '& .MuiInputBase-input': { py: '4px', px: '8px' } }}
+              onChange={(v) => {
+                setHasta(v);
+                if (v && desde && v < desde) setDesde(v);
+              }}
+            />
           </>
         )}
         <span style={{ color: T.txt3, fontSize: 12.5, marginLeft: 6 }}>
-          {tot.desde ? `Del ${dma(tot.desde)} al ${dma(tot.hasta)}` : 'Sin movimientos en ese período'}
+          {tot.desde ? (tot.desde === tot.hasta ? `Día ${dma(tot.desde)}` : `Del ${dma(tot.desde)} al ${dma(tot.hasta)}`) : 'Sin movimientos en ese período'}
         </span>
         <span style={{ marginLeft: 'auto' }}>{barra}</span>
       </div>
@@ -704,7 +759,9 @@ export default function MovimientosBancarios() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
                   <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: f.lado === 'salida' ? T.txt : (f.quien ? T.txt : T.txt3) }}>
-                    {f.lado === 'salida' ? `${etiquetaSalida(f).principal}${f.destinoCuenta ? ` · ${f.destinoCuenta}` : ''}` : (f.quien || 'sin nombre')}
+                    {f.lado === 'salida'
+                      ? [etiquetaSalida(f).principal, etiquetaSalida(f).secundario, f.destinoCuenta].filter(Boolean).join(' · ')
+                      : (f.quien || 'sin nombre')}
                   </span>
                   {f.neto != null && f.neto !== f.bruto && <span style={{ fontSize: 12, color: f.neto >= 0 ? T.verde : T.rojo, fontWeight: 700, whiteSpace: 'nowrap' }}>neto {pesos(f.neto)}</span>}
                 </div>
@@ -772,7 +829,15 @@ export default function MovimientosBancarios() {
                     )}
                   </td>}
                   {ve('email') && <td style={{ ...td, color: f.email ? T.txt2 : T.txt3, textAlign: 'left', fontSize: 12.5 }}>{f.email || '—'}</td>}
-                  {ve('detalle') && <td style={{ ...td, color: T.txt3, whiteSpace: 'normal', maxWidth: 220, textAlign: 'left' }}>{f.lado === 'entrada' && f.detalle !== 'Varios' ? (f.detalle || '—') : '—'}</td>}
+                  {ve('detalle') && (
+                    <td style={{ ...td, color: T.txt2, whiteSpace: 'normal', maxWidth: 240, textAlign: 'left' }}>
+                      {f.lado === 'entrada'
+                        ? (f.detalle && f.detalle !== 'Varios' ? f.detalle : '—')
+                        : f.lado === 'salida'
+                          ? (etiquetaSalida(f).descripcionCol || '—')
+                          : (f.detalle || '—')}
+                    </td>
+                  )}
                   {ve('medio') && <td style={{ ...td, color: T.txt2 }}>{f.medio}</td>}
                   {ve('op') && <td title={f.claveMx ? `En MaxiRest (cupón del informe 22): ${f.claveMx}` : ''}
                     style={{ ...td, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, color: f.op ? T.txt : T.txt3 }}>{f.op || '—'}</td>}

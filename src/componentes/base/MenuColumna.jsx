@@ -4,6 +4,7 @@
 // 'fecha' (desde/hasta) y 'lista' (tildar valores, con cuántos hay de cada uno).
 import React, { useMemo, useState } from 'react';
 import { filtroActivo } from './filtrosColumna';
+import CampoFecha from '@/componentes/CampoFecha';
 
 const T = { txt: '#15213E', txt3: '#8A93A3', line: '#E3E7EE', rojo: '#C2410C' };
 
@@ -14,6 +15,19 @@ const T = { txt: '#15213E', txt3: '#8A93A3', line: '#E3E7EE', rojo: '#C2410C' };
 export default function MenuColumna({ col, pos, valores = [], filtro, onFiltro, onOrden, onCerrar }) {
   const [busca, setBusca] = useState('');
   const f = filtro || {};
+  // En filtros de fecha: por defecto «Un día» (elegir una fecha filtra SOLO ese día/mes/año);
+  // si ya hay un rango abierto (desde !== hasta), arranca en «Rango».
+  const [modoFecha, setModoFecha] = useState(() => (f.desde && f.hasta && f.desde !== f.hasta ? 'rango' : 'dia'));
+  const sxFecha = {
+    width: '100%',
+    '& .MuiInputBase-root': { height: 34, fontSize: 13, borderRadius: '6px', bgcolor: '#fff', fontFamily: 'inherit' },
+    '& .MuiInputBase-input': { py: '4px', px: '8px' },
+  };
+  const pillModo = (on) => ({
+    flex: 1, height: 28, borderRadius: 6, fontSize: 12, fontWeight: on ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit',
+    border: `1px solid ${on ? '#2492C8' : 'rgba(21,33,62,.16)'}`,
+    background: on ? '#5BC2EA22' : '#fff', color: on ? '#12627F' : T.txt,
+  });
   const campo = { fontFamily: 'inherit', fontSize: 13, height: 32, boxSizing: 'border-box', padding: '0 8px', borderRadius: 6, border: '1px solid rgba(21,33,62,.18)', width: '100%' };
   const fila = { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 13, cursor: 'pointer', borderRadius: 6, background: 'none', border: 'none', width: '100%', textAlign: 'left', fontFamily: 'inherit', color: T.txt };
   const elegidos = f.valores ? new Set(f.valores) : null;
@@ -46,8 +60,39 @@ export default function MenuColumna({ col, pos, valores = [], filtro, onFiltro, 
           )}
           {col.f === 'fecha' && (
             <div style={{ display: 'grid', gap: 6 }}>
-              <input type="date" value={f.desde || ''} style={campo} onChange={(e) => onFiltro({ ...f, desde: e.target.value })} />
-              <input type="date" value={f.hasta || ''} style={campo} onChange={(e) => onFiltro({ ...f, hasta: e.target.value })} />
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" style={pillModo(modoFecha === 'dia')} onClick={() => {
+                  setModoFecha('dia');
+                  const d = f.desde || f.hasta || '';
+                  onFiltro(d ? { desde: d, hasta: d } : null);
+                }}>Un día</button>
+                <button type="button" style={pillModo(modoFecha === 'rango')} onClick={() => setModoFecha('rango')}>Rango</button>
+              </div>
+              {modoFecha === 'dia' ? (
+                <CampoFecha value={f.desde || ''} placeholder="dd/mm/aaaa" sx={sxFecha}
+                  onChange={(iso) => onFiltro(iso ? { desde: iso, hasta: iso } : null)} />
+              ) : (
+                <>
+                  <div>
+                    <div style={{ fontSize: 11, color: T.txt3, marginBottom: 2 }}>Desde</div>
+                    <CampoFecha value={f.desde || ''} placeholder="dd/mm/aaaa" sx={sxFecha}
+                      onChange={(iso) => {
+                        if (!iso && !f.hasta) { onFiltro(null); return; }
+                        const h = !f.hasta || (iso && f.hasta < iso) ? iso : f.hasta;
+                        onFiltro({ desde: iso, hasta: h });
+                      }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: T.txt3, marginBottom: 2 }}>Hasta</div>
+                    <CampoFecha value={f.hasta || ''} placeholder="dd/mm/aaaa" sx={sxFecha}
+                      onChange={(iso) => {
+                        if (!iso && !f.desde) { onFiltro(null); return; }
+                        const d = f.desde && iso && iso < f.desde ? iso : (f.desde || iso);
+                        onFiltro({ desde: d, hasta: iso });
+                      }} />
+                  </div>
+                </>
+              )}
             </div>
           )}
           {col.f === 'lista' && (
