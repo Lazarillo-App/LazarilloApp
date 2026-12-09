@@ -104,7 +104,8 @@ function Formulario({ businessId, onGuardado }) {
           {error && <span style={{ color: T.bad, fontSize: 13 }}>{error}</span>}
           {!m.hoja && (
             <div style={{ fontSize: 12, color: T.text2, background: '#F4F7FB', border: `1px solid ${T.border2}`, borderRadius: 10, padding: '8px 10px', lineHeight: 1.4 }}>
-              <b>Para no desperdiciar papel en rollo:</b> dejá <b>Márgenes: Ninguno</b> y <b>Escala: 100%</b>. Si la impresora sigue cortando un recorte muy largo con espacio en blanco afuera, cambiá el <b>Largo de papel</b> a <b>{m.alto} mm</b> (o activá <b>Recortar cinta</b>) una sola vez en las <b>Preferencias de la impresora</b> de Windows.
+              <b>Para no desperdiciar papel en rollo:</b> en Chrome dejá <b>Márgenes: Ninguno</b> y <b>Escala: 100%</b>. Si sale larga con espacio en blanco afuera, en las <b>Preferencias de la impresora</b> de Windows poné <b>Longitud: {m.alto} mm</b>, <b>Vertical</b> y tildá <b>Cortar cinta tras datos</b>.{' '}
+              <a href="/manual/impresora-etiquetas" target="_blank" rel="noreferrer" style={{ color: T.accentTxt, fontWeight: 600, textDecoration: 'none' }}>Ver paso a paso en el Manual ›</a>
             </div>
           )}
         </div>

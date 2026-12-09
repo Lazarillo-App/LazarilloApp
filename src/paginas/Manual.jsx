@@ -11,6 +11,7 @@ import { useAccess } from '@/context/AccessContext';
 import { api, BASE } from '@/servicios/apiBase';
 import { GUIAS, GRUPOS_GUIAS, NOMBRE_SECTOR, pedirGuia } from '@/componentes/asistente/guias';
 import { T, FT, FB, cargarFuentes } from '@/componentes/ui/temaDiego';
+import imgBrotherQL800 from '@/assets/brother-ql800-preferencias.png';
 
 // /guia/:id(/:sector): el link que se comparte. Abre la pantalla de la guía y la arranca.
 export function AbrirGuia() {
@@ -109,6 +110,57 @@ Cada rol ve lo que necesita para su trabajo:
 - **Tipos de novedad:** **Algo dañado**, **Algo sucio**, **Se hizo limpieza**, **Cómo quedó algo** u **Otro**.
 - **Aviso al equipo:** al publicar una novedad les llega una notificación en pantalla y en la campana a todo el equipo de cocina de la sucursal (cocineros y jefes) y al dueño y administrador; al tocarla abre directo la pestaña **Novedades**.
 - **Filtros y control:** la lista se ordena de la más nueva a la más vieja y se puede filtrar por **tipo** y por **persona**. Solo el **dueño** y el **administrador** pueden marcar una novedad como **✓ Vista** o **Eliminarla**.`,
+      },
+    ],
+  },
+  {
+    id: 'impresora-etiquetas',
+    grupo: 'Operación',
+    titulo: 'Impresora de etiquetas',
+    resumen: 'Cómo configurar una sola vez el formato en Lazarillo, las preferencias de Windows para impresoras térmicas (como Brother QL-800 con rollo continuo 62 mm) y Chrome para que cada etiqueta salga compacta y sin desperdiciar papel.',
+    orden: 25,
+    secciones: [
+      {
+        id: 'elegir-formato-lazarillo',
+        titulo: 'Elegir el formato en Lazarillo',
+        texto: `Lazarillo imprime etiquetas de **Producción** (elaborados con vencimiento y lote), **etiquetas sueltas** (fechas o texto libre) y **Mantenimiento** directo desde el navegador, sin instalar programas extra.
+
+- Abrí cualquier botón **🏷 Etiquetas** y tocá **⚙ Formato** (arriba a la derecha de la vista previa).
+- Elegí tu impresora o rollo: **Brother 62 mm continuo (DK-22205)**, **Brother troquelada** (\`29 × 62 mm\` o \`29 × 90 mm\`), **Térmica** (\`50 × 25 mm\` o \`60 × 40 mm\`), **A medida** o **Hoja A4 · impresora común** (si no tienen impresora térmica).
+- Si usás rollo continuo **Brother 62 mm**, dejá **Ancho: 62 mm** y **Largo: 35 mm** (o **40 mm** si preferís un poco más de aire) y apretá **Guardar formato**.
+- El formato queda guardado para toda la sucursal; lo puede cambiar el **dueño**, el **administrador** o el **jefe de cocina**.`,
+        tip: 'Cuando imprimís desde una producción medida en unidades, porciones o bolsas, **Cuántas** se precarga sola con lo que rindió la tanda (siempre podés cambiar el número antes de imprimir).',
+      },
+      {
+        id: 'configurar-brother-windows',
+        titulo: 'Configurar Brother QL-800 (rollo 62 mm) en Windows',
+        texto: `En impresoras con rollo continuo (como la **Brother QL-800** con cinta **DK-22205**), Windows trae de fábrica un largo de casi 9 cm por etiqueta. Configurándolo **una sola vez** en la compu que tiene conectada la impresora, cada etiqueta sale compacta y sin espacio en blanco de más:
+
+- En Windows, entrá a **Configuración › Impresoras y escáneres › Brother QL-800 › Preferencias de impresión** (pestaña **Básico**).
+- **Tamaño de papel:** elegí **62mm** (y **Tipo de papel:** **Monocromo**).
+- **Longitud:** cambiala a **35,0 mm** (o **40,0 mm**, que coincida con el **Largo** que guardaste en Lazarillo).
+- **Alimentar:** dejalo en **3,0 mm**.
+- **Orientación:** **Vertical** (así los 62 mm son el ancho del texto y el rollo solo avanza 35–40 mm).
+- **Opciones:** dejá tildados **Cortar cada 1 Etiquetas**, **Cortar al final** y **Cortar cinta tras datos** (recorta el rollo justo donde termina el texto para no desperdiciar cinta).
+- Tocá **Aplicar** y **Aceptar**.`,
+        imagen: imgBrotherQL800,
+        imagenEscala1: true,
+        pie: 'Configuración recomendada en Preferencias de impresión de Brother QL-800 (pestaña Básico): 62mm, Longitud 35,0 mm, Vertical y Cortar cinta tras datos activado.',
+      },
+      {
+        id: 'ajustes-chrome-problemas',
+        titulo: 'Al imprimir desde Chrome y solución rápida',
+        texto: `La primera vez que imprimís desde el navegador (Chrome o Edge), desplegá **Más opciones de configuración** en la ventana de impresión y dejá estos tres valores (Chrome los recuerda después):
+
+- **Tamaño del papel:** **62mm** (o la medida exacta de tu rollo).
+- **Márgenes:** **Ninguno**.
+- **Escala:** **100%** (o **Predeterminado**).
+
+Si algo no sale bien al probar:
+
+- **Sale una tira larga con mucho blanco afuera:** revisá que en **⚙ Formato** de Lazarillo esté elegido **Brother 62 mm continuo** (no *Térmica 60 × 40*) y que en las preferencias de Windows **Longitud** esté en **35–40 mm** con **Cortar cinta tras datos** tildado.
+- **Salen varias etiquetas chiquitas en la misma tira:** en **⚙ Formato** de Lazarillo todavía estaba guardado **Hoja A4**; elegí tu impresora térmica y tocá **Guardar formato**.
+- **Se muerde el borde izquierdo o superior:** verificá que en Chrome esté **Márgenes: Ninguno** y **Escala: 100%**.`,
       },
     ],
   },
@@ -427,7 +479,7 @@ export default function Manual() {
                       <a href={urlImagen(s.imagen)} target="_blank" rel="noreferrer" title="Ver la imagen grande"><img src={urlImagen(s.imagen)} alt={s.pie || s.titulo} loading="lazy"
                         // Las capturas son al doble de resolución: se muestran a la mitad de su ancho (un modal
                         // chico no se agranda a todo el ancho), nunca más anchas que la columna.
-                        onLoad={(e) => { e.currentTarget.style.maxWidth = `${Math.round(e.currentTarget.naturalWidth / 2)}px`; }}
+                        onLoad={(e) => { e.currentTarget.style.maxWidth = `${s.imagenEscala1 ? e.currentTarget.naturalWidth : Math.round(e.currentTarget.naturalWidth / 2)}px`; }}
                         style={{ display: 'block', width: '100%', borderRadius: 12, border: `1px solid ${T.border}`, boxShadow: T.sombraSuave }} /></a>
                       {s.pie && <figcaption style={{ fontSize: 12.5, color: T.text3, marginTop: 6 }}>{s.pie}</figcaption>}
                     </figure>
