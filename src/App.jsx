@@ -37,7 +37,9 @@ import { obtenerAgrupaciones as apiObtenerAgrupaciones } from './servicios/apiAg
 import AsistenteOnboarding from './componentes/asistente/AsistenteOnboarding';
 import SugerirApp from './componentes/SugerirApp';
 import Login from './paginas/Login';
-import LazarilloLanding from './paginas/LazarilloLanding';
+// La landing (con sus capturas en base64) se baja aparte: quien entra a la app no la descarga (08/12/2026).
+const LazarilloLandingLazy = lazy(() => import('./paginas/LazarilloLanding'));
+const LazarilloLanding = () => <Suspense fallback={<div style={{ minHeight: '100vh', background: '#12121F' }} />}><LazarilloLandingLazy /></Suspense>;
 import Register from './paginas/Register';
 import Perfil, { MiEquipo } from './paginas/Perfil';
 import Manual, { AbrirGuia } from './paginas/Manual';
