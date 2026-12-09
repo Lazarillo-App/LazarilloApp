@@ -100,4 +100,9 @@ export const EtiquetasAPI = {
   guardar: (bid, body) => http(conSucursal(`${base(bid)}/config`), { method: 'PUT', body }),
   registrar: (bid, body) => http(conSucursal(`${base(bid)}/impresiones`), { method: 'POST', body }).catch(() => null),
   historial: (bid) => http(conSucursal(`${base(bid)}/impresiones`), { cache: false }),
+  // Cola de impresión de cocina (celular → compu fija con Brother)
+  cola: (bid) => http(conSucursal(`${base(bid)}/cola`), { cache: false }),
+  encolar: (bid, body) => http(conSucursal(`${base(bid)}/cola`), { method: 'POST', body }),
+  marcarColaImpresa: (bid, id) => http(conSucursal(`${base(bid)}/cola/${id}/imprimir`), { method: 'POST' }),
+  descartarCola: (bid, id) => http(conSucursal(`${base(bid)}/cola/${id}`), { method: 'DELETE' }),
 };

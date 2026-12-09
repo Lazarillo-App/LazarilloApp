@@ -22,6 +22,7 @@ import { MiseEnPlace, Registros, Consumos } from '@/componentes/produccion/Regis
 import { MiPlaza, ControlesPlaza } from '@/componentes/produccion/PlazaCompleta';
 import Novedades from '@/componentes/produccion/Novedades';
 import Sugerencias from '@/componentes/produccion/Sugerencias';
+import TableroCocina from '@/componentes/produccion/TableroCocina';
 import { useNavigate } from 'react-router-dom';
 import { Boton, Pastilla, Vacio, Texto } from '@/componentes/produccion/ui';
 import { isoHoy, lunesDe, sumarDias, diasDeSemana, rangoSemana, diaLargo, textoError } from '@/componentes/produccion/util';
@@ -114,8 +115,8 @@ export default function Produccion() {
   }, [bid, lunes, ctx?.planifica, clave]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSugerencias(null); }, [clave, lunes]);
   useEffect(() => { if ((vista === 'sugerencia' || programar) && !sugerencias) cargarSugerencias(); }, [vista, programar, sugerencias, cargarSugerencias]);
-  // vista por defecto según quién entra
-  useEffect(() => { if (ctx && !vista) setVista(ctx.planifica ? 'turno' : 'mias'); }, [ctx, vista]);
+  // vista por defecto según quién entra (Estación Cocina abre directo en el tablero En vivo)
+  useEffect(() => { if (ctx && !vista) setVista(ctx.pantalla && !ctx.planifica ? 'envivo' : ctx.planifica ? 'turno' : 'mias'); }, [ctx, vista]);
   // ?tarea=ID (desde un aviso de la campana) abre la tarea
   useEffect(() => {
     const id = Number(params.get('tarea'));
@@ -206,9 +207,11 @@ export default function Produccion() {
   if (!ctx) return <div style={{ padding: 24, fontFamily: FB, color: T.text3 }}>Cargando…</div>;
 
   const pestañas = ctx.planifica
-    ? [['turno', 'Semana'], ['persona', 'Por persona'], ['plaza', 'Por plaza'], ['sugerencia', 'Según ventas'], ['mias', 'Mis tareas'], ['panel', 'Panel'], ...(ctx.decide ? [['cambios', 'Cambios']] : []), ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades'], ['consumos', 'Consumos'],
+    ? [['envivo', '🟢 En vivo'], ['turno', 'Semana'], ['persona', 'Por persona'], ['plaza', 'Por plaza'], ['sugerencia', 'Según ventas'], ['mias', 'Mis tareas'], ['panel', 'Panel'], ...(ctx.decide ? [['cambios', 'Cambios']] : []), ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades'], ['consumos', 'Consumos'],
       ['mise', 'Mise en place'], ['plazas', 'Plazas marcadas'], ['estimados', 'Estimados'], ['equipo', 'Equipo']]
-    : [['mias', 'Mis tareas'], ['semana_staff', 'Semana'], ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades']];
+    : ctx.pantalla
+      ? [['envivo', '🟢 En vivo'], ['turno', 'Semana'], ['plaza', 'Por plaza'], ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades']]
+      : [['mias', 'Mis tareas'], ['semana_staff', 'Semana'], ['registros', 'Mermas y desperdicios'], ['novedades', 'Novedades']];
   const enSemana = ['turno', 'persona', 'plaza', 'semana_staff', 'panel', 'registros', 'consumos', 'sugerencia', 'plazas'].includes(vista);
   const mias = tareas.filter((t) => t.responsable_user_id === ctx.uid || (!t.responsable_user_id && !ctx.planifica));
 
@@ -262,6 +265,18 @@ export default function Produccion() {
       )}
 
       <div data-tour="prod-cuerpo" style={{ background: T.band, border: `1px solid ${T.border}`, borderRadius: 16, padding: cel ? 10 : 14, boxShadow: T.sombraSuave }}>
+        {vista === 'envivo' && (
+          <TableroCocina
+            businessId={bid}
+            ctx={ctx}
+            cel={cel}
+            onAbrir={(t) => setAbierta(t.id)}
+            onIrVista={setVista}
+            onIrMantenimiento={() => navigate('/mantenimiento')}
+            onAbrirEtiquetasSueltas={() => setEtqOpen(true)}
+            onCambioGlobal={refrescar}
+          />
+        )}
         {(vista === 'turno' || vista === 'persona' || vista === 'plaza' || vista === 'semana_staff') && (
           cargando && !tareas.length ? <Texto sutil>Cargando…</Texto> : !tareas.length ? (
             <SemanaEjemplo dias={dias} filas={filas} cel={cel} planifica={ctx.planifica}

@@ -298,9 +298,22 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
                   </div>
                 )
               )}
-              {d.etiqueta && (t.estado === 'hecha' || enCurso) && (
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <Boton onClick={() => setEtiquetas(true)}>🏷 Etiquetas · {d.etiqueta.lote}</Boton>
+              {(d.etiqueta && (t.estado === 'hecha' || enCurso) || (t.estado === 'hecha' && puede.marchar)) && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {d.etiqueta && (t.estado === 'hecha' || enCurso) && (
+                    <Boton onClick={() => setEtiquetas(true)}>🏷 Etiquetas · {d.etiqueta.lote}</Boton>
+                  )}
+                  {t.estado === 'hecha' && puede.marchar && (
+                    t.marchada_at ? (
+                      <Boton deshabilitado={ocupado} onClick={() => hacer(() => ProduccionAPI.marchar(businessId, t.id, false))}>
+                        ✓ Marchada{t.marchada_por_nombre ? ` (${t.marchada_por_nombre})` : ''} · Deshacer
+                      </Boton>
+                    ) : (
+                      <Boton primario deshabilitado={ocupado} onClick={() => hacer(() => ProduccionAPI.marchar(businessId, t.id, true))}>
+                        ✓ Marchar / revisada
+                      </Boton>
+                    )
+                  )}
                 </div>
               )}
               {t.estado === 'pendiente' && t.tipo === 'produccion' && puede.ejecutar && (

@@ -45,12 +45,14 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
   const [elab, setElab] = useState(isoHoy());
   const [venc, setVenc] = useState('');
   const [contenido, setContenido] = useState('');
+  const [enviandoCola, setEnviandoCola] = useState(false);
+  const [avisoCola, setAvisoCola] = useState('');
   useEffect(() => {
     if (!abierto || !tarea) return;
     const e = aIso(tarea.terminada_at || tarea.iniciada_at || tarea.fecha);
     setElab(e);
     setVenc(etiqueta?.dias_vida != null ? sumarDias(e, etiqueta.dias_vida) : '');
-    setCopias(copiasSugeridas(tarea)); setContenido('');
+    setCopias(copiasSugeridas(tarea)); setContenido(''); setAvisoCola('');
   }, [abierto, tarea, etiqueta]);
   const conserva = [etiqueta?.heladera && `Heladera: ${etiqueta.heladera}`, etiqueta?.freezer && `Freezer: ${etiqueta.freezer}`].filter(Boolean).join(' · ');
   const datos = { nombre: tarea?.titulo || '', elab, venc, lote: etiqueta?.lote, quien: tarea?.responsable || '', conserva, contenido: contenido.trim() };
@@ -68,10 +70,29 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
     EtiquetasAPI.registrar(businessId, { tipo: 'produccion', titulo: una.titulo, copias: Number(copias) || 1,
       datos: { tarea_id: tarea.id, elab: datos.elab, venc: datos.venc, lote: datos.lote, quien: datos.quien } });
   };
+  const enviarACola = async () => {
+    setEnviandoCola(true); setAvisoCola('');
+    try {
+      const n = Math.max(1, Math.min(200, Number(copias) || 1));
+      await EtiquetasAPI.encolar(businessId, {
+        tipo: 'produccion', tarea_id: tarea.id, titulo: una.titulo, copias: n, etiqueta: una,
+        datos: { tarea_id: tarea.id, elab: datos.elab, venc: datos.venc, lote: datos.lote, quien: datos.quien },
+      });
+      setAvisoCola(`Enviado a la cola de Cocina (${n} ${n === 1 ? 'etiqueta' : 'etiquetas'}) ✓`);
+    } catch {
+      setAvisoCola('No se pudo enviar a la cola de Cocina.');
+    } finally { setEnviandoCola(false); }
+  };
 
   return (
-    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Etiquetas" cel={cel} ancho={520}
-      pie={<><Boton onClick={onCerrar}>Cerrar</Boton><Boton primario onClick={imprimir}>🖨 Imprimir {Number(copias) > 1 ? `${copias} etiquetas` : 'etiqueta'}</Boton></>}>
+    <Modal abierto={abierto} onCerrar={onCerrar} titulo="Etiquetas" cel={cel} ancho={540}
+      pie={<>
+        <Boton onClick={onCerrar}>Cerrar</Boton>
+        <Boton deshabilitado={enviandoCola} onClick={enviarACola} title="Deja el pedido en la compu de cocina sin interrumpir">
+          {enviandoCola ? 'Enviando…' : '📤 Enviar a cola de Cocina'}
+        </Boton>
+        <Boton primario onClick={imprimir}>🖨 Imprimir {Number(copias) > 1 ? `${copias} etiquetas` : 'etiqueta'}</Boton>
+      </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: cel ? '1fr 1fr' : '1fr 1fr 1fr', gap: 10 }}>
           <Campo label="Elaboración"><CampoFecha sx={sxFecha} value={elab} onChange={(v) => {
@@ -94,6 +115,7 @@ export default function EtiquetasModal({ abierto, onCerrar, tarea, etiqueta, cel
           <VistaEtiqueta cfg={cfg} etiqueta={una} logo={logo} maxAncho={cel ? 230 : 240} />
         </div>
         {editor}
+        {avisoCola && <div style={{ fontFamily: FB, fontSize: 13, fontWeight: 600, color: avisoCola.includes('✓') ? T.ok : T.bad }}>{avisoCola}</div>}
       </div>
       <EtiquetasConfigModal abierto={formato} onCerrar={() => setFormato(false)} businessId={businessId} cel={cel} onGuardado={(_, opts) => { recargar(); if (opts?.cerrar !== false) setFormato(false); }} />
     </Modal>

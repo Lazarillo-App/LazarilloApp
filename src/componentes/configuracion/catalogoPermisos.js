@@ -45,6 +45,7 @@ export const PERMISOS_STAFF = [
   ] },
   { grupo: 'Equipo', items: [
     ['es_cocina', 'Es de cocina (entra a Producción, Mantenimiento y Novedades)'],
+    ['es_pantalla_cocina', 'Es estación de cocina (ve todas las plazas en vivo, marcha terminadas e imprime cola; no modifica ni borra tareas)'],
     ['aprobar_equipo', 'Dar el OK a los cambios de su equipo (es el jefe de sus sectores)'],
   ] },
 ];

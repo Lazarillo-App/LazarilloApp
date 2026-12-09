@@ -53,7 +53,8 @@ const textoPermisos = (p) => {
   if (p.aprobar_equipo) q.push('aprueba al equipo');
   if (p.ver_precio) q.push('ve precios');
   if (p.ver_costo_pct) q.push('ve el % de costo');
-  if (p.es_cocina) q.push('entra a Producción y Mantenimiento');
+  if (p.es_pantalla_cocina) q.push('ve toda la cocina en vivo, marcha terminadas e imprime cola (sin modificar tareas)');
+  else if (p.es_cocina) q.push('entra a Producción y Mantenimiento');
   return q.length ? `Este puesto ${q.join(', ')}.` : 'Lo básico del Staff: sin plata, solo lo de sus áreas.';
 };
 // Errores del back de co-dueño (Diego 14/11/2026) en castellano.

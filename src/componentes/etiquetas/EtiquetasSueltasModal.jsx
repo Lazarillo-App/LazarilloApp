@@ -21,6 +21,7 @@ export default function EtiquetasSueltasModal({ abierto, onCerrar, businessId, c
   const [copias, setCopias] = useState('1');
   const [formato, setFormato] = useState(false);
   const [aviso, setAviso] = useState('');
+  const [enviandoCola, setEnviandoCola] = useState(false);
   if (!abierto) return null;
 
   const etiqueta = modo === 'fecha'
@@ -34,11 +35,32 @@ export default function EtiquetasSueltasModal({ abierto, onCerrar, businessId, c
     EtiquetasAPI.registrar(businessId, { tipo: modo === 'fecha' ? 'insumo' : 'personalizada', titulo: etiqueta.titulo.slice(0, 160), copias: Number(copias) || 1, datos: { modo } });
     setAviso(`Mandé ${Number(copias) || 1} a imprimir ✓`);
   };
+  const enviarACola = async () => {
+    if (!listo) return;
+    setEnviandoCola(true); setAviso('');
+    try {
+      const n = Math.max(1, Math.min(200, Number(copias) || 1));
+      const e = { titulo: etiqueta.titulo, centrado: true, grande: etiqueta.grande };
+      await EtiquetasAPI.encolar(businessId, {
+        tipo: modo === 'fecha' ? 'insumo' : 'personalizada',
+        titulo: etiqueta.titulo.slice(0, 160), copias: n, etiqueta: e, datos: { modo },
+      });
+      setAviso(`Enviado a la cola de Cocina (${n} ${n === 1 ? 'etiqueta' : 'etiquetas'}) ✓`);
+    } catch {
+      setAviso('No se pudo enviar a la cola de Cocina.');
+    } finally { setEnviandoCola(false); }
+  };
   const cerrar = () => { setAviso(''); setTexto(''); setFecha(hoyDDMM()); setCopias('1'); onCerrar(); };
 
   return (
     <Modal abierto={abierto} onCerrar={cerrar} cel={cel} ancho={560} titulo="🏷 Etiquetas"
-      pie={<><Boton onClick={cerrar}>Cerrar</Boton><Boton primario deshabilitado={!listo} onClick={imprimirYa}>🖨 Imprimir {Number(copias) > 1 ? `${copias} etiquetas` : 'etiqueta'}</Boton></>}>
+      pie={<>
+        <Boton onClick={cerrar}>Cerrar</Boton>
+        <Boton deshabilitado={!listo || enviandoCola} onClick={enviarACola}>
+          {enviandoCola ? 'Enviando…' : '📤 Enviar a cola de Cocina'}
+        </Boton>
+        <Boton primario deshabilitado={!listo} onClick={imprimirYa}>🖨 Imprimir {Number(copias) > 1 ? `${copias} etiquetas` : 'etiqueta'}</Boton>
+      </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FB }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <Boton chico activo={modo === 'fecha'} onClick={() => { setModo('fecha'); setAviso(''); }}>📅 Por fecha</Boton>

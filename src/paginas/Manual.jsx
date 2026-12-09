@@ -114,6 +114,43 @@ Cada rol ve lo que necesita para su trabajo:
     ],
   },
   {
+    id: 'estacion-cocina',
+    grupo: 'Operación',
+    titulo: 'Estación Cocina (En vivo)',
+    resumen: 'Cuenta fija en la compu de cocina con tablero en tiempo real de todas las plazas, marcha de tareas terminadas y cola de impresión de etiquetas enviada desde los celulares de los cocineros.',
+    orden: 22,
+    secciones: [
+      {
+        id: 'como-crear-cuenta-cocina',
+        titulo: 'Crear el usuario fijo de la compu de cocina',
+        texto: `Para tener una pantalla central en la cocina sin exponer precios, costos ni permitir cambios accidentales en la planificación:
+
+- Invitá un usuario para la compu de la sucursal (por ejemplo \`cocina@tunegocio.com\`) desde **Perfil › Equipo**.
+- Asignale rol **Staff** y el puesto **Estación Cocina** (también podés habilitar el permiso **Es estación de cocina** en cualquier puesto de Staff desde **Equipo › Roles**).
+- Al iniciar sesión en la compu de cocina, entra directo a **Producción › 🟢 En vivo** viendo **todas las plazas y todo el equipo** de esa sucursal, sin precios ni costos.
+- **Seguridad:** la Estación Cocina **no puede crear, modificar, mover ni eliminar tareas**; para cambiar la planificación se necesita iniciar sesión como **Jefe de cocina**, **Administración** o **Dueño**.`,
+      },
+      {
+        id: 'tablero-en-vivo',
+        titulo: 'Tablero En vivo y marcha de terminadas',
+        texto: `Los cocineros siguen trabajando desde su propio celular con su usuario habitual: arrancan el cronómetro, cargan observaciones o cambios de ingredientes y tocan **✓ Terminé** indicando cuánto rindió.
+
+- La compu de cocina se **actualiza sola cada 15 segundos** (sin apretar F5) mostrando 3 columnas filtrables por **Día**, **Turno** y **Plaza**: **Pendientes**, **En curso ahora** (con el reloj vivo) y **Terminadas · para marchar**.
+- Cada producción terminada llega arriba con **quién la hizo**, **rinde real vs esperado**, tiempo real, observaciones y cambios de ingrediente.
+- Tocando **✓ Marchar** se valida y pasa al bloque colapsable **Ya marchadas** (con opción **Deshacer** si se tocó por error). El **Jefe de cocina**, **Admin** y **Dueño** también tienen esta pestaña **🟢 En vivo**.`,
+      },
+      {
+        id: 'cola-impresion-etiquetas',
+        titulo: 'Cola de impresión de etiquetas (celular → compu)',
+        texto: `Como la impresora térmica (por ejemplo Brother QL-800) suele estar conectada a la compu de cocina, los cocineros pueden pedir etiquetas desde el celular sin interrumpir a nadie:
+
+- Desde cualquier ventana de **🏷 Etiquetas** (en una tarea, etiquetas sueltas o mantenimiento), el cocinero toca **📤 Enviar a cola de Cocina**.
+- En la compu de cocina aparece un contador discreto **🖨 Cola de impresión (N)** sin popups que corten el trabajo.
+- Al abrir la cola, se ve cada pedido en orden (producto, cantidad, quién lo pidió y hora) con **🖨 Imprimir ahora** (abre la impresión lista para la Brother y la marca como impresa) o **✕** para descartar.`,
+      },
+    ],
+  },
+  {
     id: 'impresora-etiquetas',
     grupo: 'Operación',
     titulo: 'Impresora de etiquetas',

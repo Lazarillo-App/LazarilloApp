@@ -30,6 +30,7 @@ export const ProduccionAPI = {
   borrar: (bid, id, motivo) => http(`${base(bid)}/tareas/${id}`, { method: 'DELETE', body: { motivo } }),
   copiarSemana: (bid, desde, hacia, sumar = false) => http(`${base(bid)}/semana/copiar`, { method: 'POST', body: { desde, hacia, sumar } }),
   detalle: (bid, id) => http(`${base(bid)}/tareas/${id}`, sin),
+  marchar: (bid, id, marchada = true) => http(`${base(bid)}/tareas/${id}/marchar`, { method: 'POST', body: { marchada } }),
   accion: (bid, id, accion, body = {}) => http(`${base(bid)}/tareas/${id}/${accion}`, { method: 'POST', body }),
   insumo: (bid, id, itemId, body) => http(`${base(bid)}/tareas/${id}/insumos/${itemId}`, { method: 'PATCH', body }),
   agregarInsumo: (bid, id, body) => http(`${base(bid)}/tareas/${id}/insumos`, { method: 'POST', body }),
