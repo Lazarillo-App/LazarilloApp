@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import TextField from '@mui/material/TextField';
 import Autocomplete from '@mui/material/Autocomplete';
+import CopiarLinkArticulo from './CopiarLinkArticulo';
 
 export default function Buscador({
   value = '',
@@ -14,6 +15,7 @@ export default function Buscador({
   clearOnPick = true,
   autoFocusAfterPick = false,
   noResultsText = null,  // ej: "No se encontraron artículos"
+  conCopiar = false,     // 📋 al lado del chip ARTÍCULO / INSUMO: copia código + nombre + link (Diego 07/12/2026)
 }) {
   const [inputValue, setInputValue] = useState(value || '');
   const [open, setOpen] = useState(false);
@@ -28,12 +30,15 @@ export default function Buscador({
     String(s || '')
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\p{M}/gu, '')
       .replace(/[^a-z0-9\s]/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
   const tokenize = (s) => normalize(s).split(' ').filter(Boolean);
+  // Códigos: se comparan solo letras y números, así «L-1284», «l1284» y «1284» encuentran el mismo
+  // (Diego 07/12/2026: «si lo busco con guion el producto no aparece»).
+  const compacto = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
   function scoreMatch(nombre, query) {
     const q = normalize(query);
@@ -142,11 +147,12 @@ export default function Buscador({
     if (!text) return -Infinity;
 
     // ✅ Match directo por código — prioridad máxima
-    const codigoNorm = String(opt?._codigo ?? '').toLowerCase().trim();
-    if (codigoNorm && qNorm) {
-      if (codigoNorm === qNorm) return 1200;        // código exacto
-      if (codigoNorm.startsWith(qNorm)) return 950; // prefijo de código
-      if (codigoNorm.includes(qNorm)) return 700;   // código contiene query
+    const codigoNorm = compacto(opt?._codigo);
+    const qCod = compacto(qNorm);
+    if (codigoNorm && qCod) {
+      if (codigoNorm === qCod) return 1200;        // código exacto
+      if (codigoNorm.startsWith(qCod)) return 950; // prefijo de código
+      if (codigoNorm.includes(qCod)) return 700;   // código contiene query
     }
 
     // match ALL tokens (pero con regla para tokens de 1 char)
@@ -198,12 +204,9 @@ export default function Buscador({
     const scored = [];
     for (const opt of options) {
       // ✅ Si matchea por código, incluir aunque no pase el filtro de tokens
-      const codigoNorm = String(opt?._codigo ?? '').toLowerCase().trim();
-      const matchesCodigo = codigoNorm && (
-        codigoNorm === qNorm ||
-        codigoNorm.startsWith(qNorm) ||
-        codigoNorm.includes(qNorm)
-      );
+      const codigoNorm = compacto(opt?._codigo);
+      const qCod = compacto(qNorm);
+      const matchesCodigo = codigoNorm && qCod && codigoNorm.includes(qCod);
       const s = scoreOption(opt, qNorm, qTokens);
       if (s === -Infinity && !matchesCodigo) continue;
       scored.push({ opt, s: s === -Infinity ? 100 : s }); // score mínimo si solo matchea código
@@ -347,6 +350,9 @@ export default function Buscador({
               }}>
                 {option?.esPromo ? 'Promoción' : (tipo === 'articulo' ? 'Artículo' : 'Insumo')}
               </span>
+            )}
+            {conCopiar && (tipo === 'articulo' || tipo === 'insumo') && (
+              <CopiarLinkArticulo id={option?.id} nombre={label} tipo={tipo} codigo={codigo || null} size={14} color="#64748b" />
             )}
           </li>
         );

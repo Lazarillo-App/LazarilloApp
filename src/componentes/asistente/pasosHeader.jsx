@@ -48,7 +48,7 @@ function textoBotonera(path) {
 // La barra de Recetas (Artículos / Insumos): período, buscador y food cost.
 const BARRA = [
   { k: 'barra-periodo', t: () => <>El <b>período</b>: las ventas, las compras y el food cost de esta pantalla se calculan con estas fechas.</> },
-  { k: 'barra-buscador', t: () => <>Buscás cualquier <b>artículo o insumo</b> por nombre o código y te lleva directo.</> },
+  { k: 'barra-buscador', t: () => <>Buscás cualquier <b>artículo o insumo</b> por nombre o código (con o sin guion) y te lleva directo. El <b>botón de copiar</b> de cada resultado copia su código, nombre y link para pasárselo a alguien.</> },
   { k: 'barra-foodcost', t: () => <>Tu <b>food cost</b> del período: cuánto de lo que vendés se va en mercadería. Tocalo para verlo mes a mes y elegir qué ventas y compras entran en la cuenta.</> },
 ];
 

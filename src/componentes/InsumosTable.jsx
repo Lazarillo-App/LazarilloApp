@@ -18,7 +18,8 @@ import TuneIcon from '@mui/icons-material/Tune';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { useConfig } from '@/context/ConfigContext';
 import UsoInsumoCell from './UsoInsumoCell';
-import { esTodoGroup, esDiscontinuadosGroup, esTop20Group } from '@/utils/insumoGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup, esTop20Group, esNuevosInsumos } from '@/utils/insumoGruposEspeciales';
+import { fechaAlta, SIN_AGRUP_PLANA_MAX } from '@/utils/articuloGruposEspeciales';
 import { useAccess } from '@/context/AccessContext';
 import ListaCelular from '@/componentes/base/ListaCelular';
 const fmtCelular = (v, d) => `$ ${Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
@@ -226,6 +227,8 @@ const InsumosTable = forwardRef(function InsumosTable({
   top20GroupId = null,
   // Map id → puesto (1 = más gasto) del Top 20; viene del ranking de compras.
   puestosTop20 = null,
+  // «Nuevos» (07/12/2026): Map id → { alta, sinCompras }, del más nuevo al más viejo.
+  altasNuevos = null,
   onOpenGroupModalForInsumo,
   onCreateGroupFromRubro,
   rubrosMap = new Map(),
@@ -798,6 +801,29 @@ const InsumosTable = forwardRef(function InsumosTable({
 
     // Top 20: sin divisiones (pedido de Diego, 02/11) — una sola lista
     // ordenada por puesto (1 = el de más gasto en compras).
+    // «Nuevos» (Diego 07/12/2026): una sola lista, del más nuevo al más viejo, con la fecha de alta.
+    if (esNuevosInsumos(selectedGroupId)) {
+      const orden = new Map([...(altasNuevos?.keys?.() || [])].map((id, k) => [Number(id), k]));
+      const todos = groupedRows.flatMap((g) => g.rows);
+      todos.sort((a, b) => (orden.get(Number(a.id)) ?? 1e9) - (orden.get(Number(b.id)) ?? 1e9));
+      todos.forEach((r) => out.push({
+        type: "insumo", data: r, key: `insumo-${r.id}`,
+        nuevo: altasNuevos?.get?.(Number(r.id)) || null,
+      }));
+      return out;
+    }
+
+    // «Sin agrupación» sin separar por rubro, como las vistas automáticas (Diego 07/12/2026). En una carga
+    // inicial (más de SIN_AGRUP_PLANA_MAX sin agrupar) se mantienen los rubros: sirven para ordenar.
+    const enTodo = !!todoGroupId && !!selectedGroupId && Number(selectedGroupId) === Number(todoGroupId);
+    if (enTodo) {
+      const todos = groupedRows.flatMap((g) => g.rows);
+      if (todos.length > 0 && todos.length <= SIN_AGRUP_PLANA_MAX) {
+        todos.forEach((r) => out.push({ type: "insumo", data: r, key: `insumo-${r.id}` }));
+        return out;
+      }
+    }
+
     const enTop20 = !!top20GroupId && !!selectedGroupId && Number(selectedGroupId) === Number(top20GroupId);
     if (enTop20) {
       const todos = groupedRows.flatMap((g) => g.rows);
@@ -836,7 +862,7 @@ const InsumosTable = forwardRef(function InsumosTable({
     });
 
     return out;
-  }, [groupedRows, agrupacionInfo, top20GroupId, selectedGroupId, puestosTop20]);
+  }, [groupedRows, agrupacionInfo, top20GroupId, selectedGroupId, puestosTop20, altasNuevos, todoGroupId]);
 
   const idsVisibles = useMemo(
     () => flatRows.filter((r) => r.type === "insumo").map((r) => Number(r.data?.id)).filter(Number.isFinite),
@@ -939,7 +965,8 @@ const InsumosTable = forwardRef(function InsumosTable({
   // Top 20 es automática y de solo lectura — sin ningún ícono de gestión,
   // ni por rubro ni por insumo (no hay membresía persistida que editar).
   const isTop20View =
-    !!top20GroupId && !!selectedGroupId && Number(selectedGroupId) === Number(top20GroupId);
+    (!!top20GroupId && !!selectedGroupId && Number(selectedGroupId) === Number(top20GroupId))
+    || esNuevosInsumos(selectedGroupId); // «Nuevos»: también automática y de solo lectura
 
   // Resumen para el aviso de Sin Agrupación: cuántos insumos hay en total y
   // cuántos de ellos tienen un destino sin ambigüedad (su rubro vive en una
@@ -1006,19 +1033,27 @@ const InsumosTable = forwardRef(function InsumosTable({
     const compraDe = (r) => { const c = comprasMap.get(Number(r.id)); return c ? (Number(c.neto ?? 0) + Number(c.iva ?? 0)) : 0; };
     // En el celular, de lo que más se compra a lo que menos: rubros y, adentro, insumos.
     const gruposCel = [...groupedRows].sort((x, y) => (y.__ventasMonto || 0) - (x.__ventasMonto || 0));
-    const filas = gruposCel.flatMap((g) => [...g.rows].sort((x, y) => compraDe(y) - compraDe(x)).map((r) => {
+    // «Nuevos»: del más nuevo al más viejo, con la fecha de alta (07/12/2026).
+    const enNuevos = esNuevosInsumos(selectedGroupId);
+    const ordenNuevo = new Map([...(altasNuevos?.keys?.() || [])].map((id, k) => [Number(id), k]));
+    const filasNuevos = enNuevos ? groupedRows.flatMap((g) => g.rows.map((r) => ({ r, g })))
+      .sort((a, b) => (ordenNuevo.get(Number(a.r.id)) ?? 1e9) - (ordenNuevo.get(Number(b.r.id)) ?? 1e9)) : null;
+    const filas = (enNuevos ? [{ rows: filasNuevos, nuevos: true }] : gruposCel).flatMap((g) => (g.nuevos ? g.rows : [...g.rows].sort((x, y) => compraDe(y) - compraDe(x)).map((r) => ({ r, g })))).map(({ r, g: gr }) => {
+      const g = gr;
       const compra = compraDe(r);
       const pct = g.__ventasMonto > 0 && compra > 0 ? (compra / g.__ventasMonto) * 100 : 0;
       const precio = getDisplayedPrice(r);
       return {
         key: String(r.id),
         nombre: r.nombre,
-        sub: [r.unidad_med ? `por ${String(r.unidad_med).toLowerCase()}` : null, g.label].filter(Boolean).join(' · '),
+        sub: enNuevos
+          ? `Alta ${fechaAlta(altasNuevos?.get?.(Number(r.id))?.alta)}${altasNuevos?.get?.(Number(r.id))?.sinCompras ? ' · ⚠ sin compras' : ''}`
+          : [r.unidad_med ? `por ${String(r.unidad_med).toLowerCase()}` : null, g.label].filter(Boolean).join(' · '),
         medio: modoCel === 'compras' ? (compra > 0 ? fmtCelular(compra, 0) : '—') : (precio > 0 ? fmtCelular(precio, 2) : '—'),
         pct: pct > 0 ? `${pct.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : '—',
         onClick: () => onOpenRecetaElaborado?.(r),
       };
-    }));
+    });
     const modosCel = [{ id: 'costo', label: 'Costo' }, { id: 'compras', label: 'Compras' }];
     return (
       <div style={{ height: '100%', overflowY: 'auto' }}>
@@ -1489,6 +1524,17 @@ const InsumosTable = forwardRef(function InsumosTable({
                         );
                       })()}
                     </div>
+                    {row.nuevo ? (
+                      // «Nuevos» (07/12/2026): abajo del nombre, la fecha de alta y si todavía no se compró.
+                      <span onClick={() => onOpenRecetaElaborado?.(r)}
+                        style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, cursor: 'pointer' }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}>{r.nombre}</span>
+                        <span style={{ fontSize: '0.7rem', color: '#94a3b8', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+                          Alta {fechaAlta(row.nuevo.alta)}
+                          {row.nuevo.sinCompras && <span style={{ color: '#c2410c', fontWeight: 600 }}> · ⚠ sin compras</span>}
+                        </span>
+                      </span>
+                    ) : (
                     <span
                       onClick={() => onOpenRecetaElaborado?.(r)}
                       style={{
@@ -1498,6 +1544,7 @@ const InsumosTable = forwardRef(function InsumosTable({
                     >
                       {r.nombre}
                     </span>
+                    )}
                   </div>
 
                   <div>{r.unidad_med || "-"}</div>

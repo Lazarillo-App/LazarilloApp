@@ -99,6 +99,7 @@ export function usePasosReceta({ open, recResumenRef, recAgregarRef, recIngredie
     { k: 'rec-avanzadas', s: 'ingredientes', ref: refTour('rec-avanzadas'), t: <>En el <b>⚙</b> de cada ingrediente cargás la <b>merma</b> (lo que se pierde al limpiarlo o cocinarlo), si va al <b>pedido</b> y qué <b>costo</b> usar.</> },
     { k: 'foto', s: 'encabezado', ref: recFotoRef, pose: 'presenta', t: <>Tocando la <b>foto</b> abrís «Notas e imagen»: subís la foto del plato terminado y armás el <b>paso a paso</b> de la preparación (lo ordenás y lo separás en secciones, como Preparación o Cocción).</> },
     { k: 'rec-marcar', s: 'encabezado', ref: refTour('rec-marcar'), t: <><b>Marcar</b>: tildás ingredientes y los mandás a <b>revisión</b> con una nota.</> },
+    { k: 'rec-copiar', s: 'encabezado', ref: refTour('rec-copiar'), t: <>Con el <b>botón de copiar</b> (al lado del código) copiás el código, el nombre y el <b>link</b>: quien lo abra llega directo acá.</> },
     { k: 'rec-cocina', s: 'encabezado', ref: refTour('rec-cocina'), t: <><b>Vista Cocina</b>: la receta como la ve la cocina, con la foto, los ingredientes y el paso a paso.</> },
     { k: 'rec-buscar', s: 'encabezado', ref: refTour('rec-buscar'), t: <>Con la <b>lupa</b> buscás otro artículo y lo abrís sin cerrar este.</> },
     { k: 'guardar', s: 'pie', ref: recGuardarRef, pose: 'saluda', t: <>Cuando termines, <b>guardá</b>. Si cambia el precio de un insumo, el costo de la receta se actualiza solo.</> },

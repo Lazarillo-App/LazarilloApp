@@ -2,7 +2,7 @@
 // Botón "Ingresar" navega a /login
 // Botones de contacto abren un modal funcional
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 
 import LOGO from '@/assets/brand/logo.png';
@@ -15,7 +15,14 @@ import { DEMO_COBROS } from '@/componentes/landing-demos/cobros';
 import { DEMO_COCINA } from '@/componentes/landing-demos/cocina';
 import { DEMO_CONCILIACION } from '@/componentes/landing-demos/conciliacion';
 import { DEMO_EQUIPO } from '@/componentes/landing-demos/equipo';
+import { DEMO_RESULTADOS } from '@/componentes/landing-demos/resultados';
+import { DEMO_RECETA, DEMO_RECETA_FOTO } from '@/componentes/landing-demos/receta';
+import { DEMO_MOVIL_MES } from '@/componentes/landing-demos/movilmes';
+import { DEMO_MOVIL_NOV } from '@/componentes/landing-demos/movilnov';
+import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
+import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
+import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -213,6 +220,48 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .dbody{display:grid;grid-template-columns:1fr 330px;gap:28px;align-items:start;}
 .dshot{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(21,33,62,.18);border:1px solid var(--line);background:#fff;}
 .dshot img{display:block;width:100%;height:auto;}
+.dshot img.dfoto{position:absolute;object-fit:cover;border-radius:6%;box-shadow:0 2px 8px rgba(21,33,62,.18);}
+.ncaja{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 18px 50px rgba(21,33,62,.12);}
+.ntit{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;}
+.ntit b{font-family:'Sora',system-ui,sans-serif;font-size:18px;color:var(--ink);}
+.ntit span{font-size:13px;color:#8a93a3;}
+.nchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.nchips button{height:34px;padding:0 12px;border-radius:50px;border:1px solid var(--line);background:#fff;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:13px;color:var(--ink);cursor:pointer;}
+.nchips button em{font-style:normal;color:#8a93a3;margin-left:4px;}
+.nchips button.on{background:var(--paper);border-color:var(--ink);}
+.ngrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.npag{margin-left:auto;display:flex;align-items:center;gap:6px;}
+.npag span{font-size:12.5px;color:#8a93a3;margin-right:4px;white-space:nowrap;}
+.npag button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;line-height:1;color:var(--ink);cursor:pointer;}
+.npag button:disabled{opacity:.35;cursor:default;}
+.nlz{height:120px;background:var(--navy);display:flex;align-items:center;justify-content:center;}
+.ncard .nlz img{height:96px;width:auto;object-fit:contain;background:none;}
+.ncard{border:1px solid var(--line);border-top:4px solid;border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;}
+.ncard img{width:100%;height:120px;object-fit:cover;display:block;background:var(--paper);}
+.nbody{padding:12px 14px 14px;display:flex;flex-direction:column;flex:1;}
+.ntag{font-family:'Sora',system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin-bottom:4px;}
+.ncard h4{font-family:'Sora',system-ui,sans-serif;font-size:16px;line-height:1.25;color:var(--ink);margin:0 0 6px;}
+.ncard p{font-size:13px;line-height:1.4;margin:0 0 4px;color:#5a6476;}
+.ncard p.l1{color:var(--ink);font-weight:600;}
+.nacc{margin-top:auto;align-self:flex-start;margin-top:10px;background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-family:'Sora',system-ui,sans-serif;font-size:13px;font-weight:600;}
+@media(max-width:560px){.ngrid{grid-template-columns:1fr;}}
+.antes{margin-top:56px;}
+.agrid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px;}
+.acol{border-radius:18px;padding:30px 32px;}
+.acol p{font-family:'Sora',system-ui,sans-serif;font-size:21px;line-height:1.45;font-weight:500;margin:0;}
+.a0{background:#fff;border:1px solid var(--line);}
+.a0 p{color:#7a8396;}
+.a1{background:var(--navy);}
+.a1 p{color:#fff;}
+.a1 p b{color:var(--sky);}
+.alab{font-family:'Sora',system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:12px;color:#8a93a3;}
+.a1 .alab{color:var(--sky);}
+.afirma{margin-top:18px;font-size:15px;font-weight:600;color:var(--skydeep);}
+@media(max-width:820px){.agrid2{grid-template-columns:1fr;}.acol{padding:22px;}.acol p{font-size:17px;}.antes{margin-top:40px;}}
+.dsubs{display:flex;gap:6px;margin:-8px 0 20px;flex-wrap:wrap;}
+.dsubs button{height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:14px;color:#7a8396;cursor:pointer;}
+.dsubs button.on{background:rgba(91,194,234,.16);color:var(--skydeep);}
+.dsubs button:hover{color:var(--ink);}
 .dshot.movil .dpin{width:22px;height:22px;font-size:11px;}
 .dshot.movil{max-width:300px;margin:0 auto;border:10px solid var(--navy);border-radius:34px;box-shadow:0 22px 50px rgba(21,33,62,.28);}
 .dpin{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;background:var(--sky);color:var(--ink);font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .15s;}
@@ -300,6 +349,22 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
   .diff p{font-size:28px;} .cta h2{font-size:30px;} .hero h1,.ases-top h2{font-size:32px;} .dbody{grid-template-columns:1fr;} .fgrid{grid-template-columns:1fr 1fr;} .navtabs{display:none!important;} .navsel{display:block;} .demo h2,.funcs h2{font-size:28px;} .dpin{width:24px;height:24px;font-size:11px;border-width:1.5px;} .dtabs{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px;scrollbar-width:none;} .dtabs button{flex:none;padding:0 16px;font-size:14px;} .ases-top .sub{font-size:17px;} .ases-top .sub .solo{font-size:20px;}
 }
 @media(max-width:560px){.fgrid{grid-template-columns:1fr;}}
+/* Revisión general (07/12/2026): mismo título y mismo aire en todas las secciones. */
+.relato h2,.demo h2,.clientes h2,.integra h2,.funcs h2,.servicios h2,.faq h2,.principios h2,.vision h2{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.12;}
+.relato,.demo,.clientes,.integra,.vision,.faq,.servicios,.principios{padding-top:88px;padding-bottom:88px;}
+.demo{background:#fff;}
+section[id]{scroll-margin-top:84px;}
+footer .flinks{display:flex;gap:22px;flex-wrap:wrap;}
+footer .flinks a{color:rgba(255,255,255,.75);text-decoration:none;font-size:14px;font-weight:600;}
+footer .flinks a:hover{color:var(--sky);}
+.rail{display:none;}
+@media(min-width:1600px){.lz,.rail{zoom:1.1;} nav .wrap{max-width:1232px;height:80px;} nav img{height:44px;} .navtabs a,.btn-link{font-size:17px;} nav .btn-sky{font-size:16px;padding:12px 24px;}
+ .rail{display:flex;flex-direction:column;gap:2px;position:fixed;left:20px;top:50%;transform:translateY(-50%);z-index:40;width:130px;border-left:2px solid var(--line);}
+ .rail a{font-family:'Sora',system-ui,sans-serif;font-size:13px;font-weight:600;color:#8a93a3;text-decoration:none;padding:7px 0 7px 14px;margin-left:-2px;border-left:2px solid transparent;transition:color .15s,border-color .15s;}
+ .rail a:hover{color:var(--ink);}
+ .rail a.on{color:var(--skydeep);border-left-color:var(--sky);}}
+@media(min-width:1880px){.lz,.rail{zoom:1.22;} nav .wrap{max-width:1366px;height:88px;} nav img{height:48px;} .navtabs{gap:36px;} .navtabs a,.btn-link{font-size:18px;} nav .btn-sky{font-size:17px;padding:13px 26px;}}
+@media(max-width:820px){.relato h2,.demo h2,.clientes h2,.integra h2,.funcs h2,.servicios h2,.faq h2,.principios h2,.vision h2{font-size:30px;}.relato,.demo,.clientes,.integra,.vision,.faq,.servicios,.principios{padding-top:60px;padding-bottom:60px;}footer .wrap{flex-direction:column;align-items:flex-start;}footer .c{text-align:left;}}
 @media(max-width:380px){.hero h1,.ases-top h2{font-size:30px;} nav .wrap{gap:8px;} .navsel>button{font-size:13px;gap:6px;} .btn-link{font-size:13px;}}`;
 
 const marqueeChips = [
@@ -326,44 +391,192 @@ const logosClientes = [
   { nm: 'Comercio', src: LOGO_CO },
   { nm: 'MigaGO', src: LOGO_MG },
   { nm: 'Llévalo Listo', src: LOGO_LL },
+  { nm: 'Renato', src: LOGO_RE },
 ];
+
+// «Ya lo usan» (Diego 07/12/2026): a los fijos se suman los negocios con logo aprobados en
+// Panel super › Logos de la home (en testing, todos). Un fijo sale si su negocio quedó pausado u
+// oculto. Mientras llega la lista (o si falla) se ven los fijos.
+function BandaClientes() {
+  const [extra, setExtra] = useState({ logos: [], ocultos: [] });
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${BASE}/public/landing/logos`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo && d?.ok) setExtra({ logos: d.logos || [], ocultos: d.ocultos || [] }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const ocultos = new Set(extra.ocultos);
+  const fijos = new Set(Object.values(IDS_LOGOS_FIJOS).flat());
+  const lista = [
+    ...logosClientes.filter((l) => {
+      const ids = IDS_LOGOS_FIJOS[l.nm] || [];
+      return !ids.length || !ids.every((id) => ocultos.has(id));
+    }),
+    ...extra.logos.filter((l) => !fijos.has(l.id)).map((l) => ({ nm: l.nombre, src: l.logo })),
+  ];
+  return (
+    <section className="marca">
+      <div className="t">Ya lo usan</div>
+      <div className="track" style={{ animationDuration: `${Math.max(28, lista.length * 5)}s` }}>
+        {[...lista, ...lista, ...lista].map((l, i) => (
+          <div className="lgm" key={i}><img src={l.src} alt={l.nm} loading="lazy" /><span>{l.nm}</span></div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 // «Mirá cómo funciona» (Diego 15/11/2026): las guías de Anthony de la app, contadas como beneficio,
 // sobre capturas reales con números y nombres cambiados (no son datos de ningún cliente).
 // x / y = dónde va cada punto, en % de la imagen.
+// «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
+// Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
+// «Las noticias de tu negocio» (Diego 07–08/12/2026): Compras primero (lo que más le importa a un
+// dueño), con foto; y las novedades de Lazarillo como en la app. De a 4, con flechas, como en el Inicio.
+const CL = 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_480,h_280,c_fill,q_auto,f_auto/';
+const NOTICIAS = [
+  { area: 'Compras', tag: 'Subió', color: '#2492C8', foto: 'https://images.unsplash.com/photo-1582284540020-8acbe03f4924?w=480&h=280&fit=crop&auto=format&q=70',
+    t: 'Tomate subió 38 %', l1: '$ 2.310 → $ 3.190 el kilo', l2: 'Lo usan 12 recetas, entre ellas Festival de milanesas (#1 en ventas).', acc: 'Ver sus compras' },
+  { area: 'Compras', tag: 'Subió', color: '#2492C8', foto: CL + 'v1796313770/lazarillo/recetas/3546/receta_1176_1796313770432_0.jpg',
+    t: 'Ojo de bife subió 14 %', l1: '$ 14.900 → $ 16.990 el kilo', l2: 'Está en 3 de tus 20 platos que más venden. El costo del Ojo de bife al plato pasó del 31 % al 35 %.', acc: 'Ver sus compras' },
+  { area: 'Compras', tag: 'Bajó', color: '#12805a', foto: CL + 'v1796313821/lazarillo/recetas/3125/receta_2838_1796313821668_0.jpg',
+    t: 'Papa bajó 22 %', l1: '$ 1.150 → $ 900 el kilo', l2: 'Lo usan 9 recetas. Buen momento para sostener el precio de las papas y ganar margen.', acc: 'Ver sus compras' },
+  { area: 'Compras', tag: 'Para revisar', color: '#d9a400', foto: CL + 'v1796313644/lazarillo/recetas/858/receta_5174_1796313644174_0.jpg',
+    t: '¿El cheddar está bien cargado?', l1: 'Dos compras de $ 86.400: una de 12 kg y otra de 24 kg.', l2: 'Misma plata, el doble de cantidad. Si una está mal, el costo de tus recetas también.', acc: 'Ver las compras' },
+  { area: 'Ventas', tag: '#2 en ventas', color: '#12805a', foto: CL + 'v1796313623/lazarillo/recetas/73/receta_4818_1796313622987_0.jpg',
+    t: 'Bastones de muzza vendió 380 % más', l1: '24 unidades esta semana, contra 5 la anterior.', l2: 'Es uno de tus 20 artículos que más facturan.', acc: 'Ver el artículo' },
+  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: CL + 'v1796313760/lazarillo/recetas/1345/receta_6009_1796313760667_0.jpg',
+    t: '¿Al Combo kids le falta algo?', l1: 'Cuesta el 11 % del precio; las otras 10 promociones, el 24 %.', l2: 'Puede faltarle un ingrediente o tener una cantidad baja.', acc: 'Abrir la receta' },
+  { area: 'Recetas', tag: 'Para revisar', color: '#d9a400', foto: CL + 'v1796313548/lazarillo/recetas/369/receta_1828_1796313548019_0.jpg',
+    t: '¿A la H. veggie le falta algo?', l1: 'Cuesta el 7 % del precio; las otras 10 hamburguesas, el 15 %.', l2: '10 de 11 llevan medallón; esta no. Si va, cargalo.', acc: 'Abrir la receta' },
+  { area: 'Lazarillo', tag: 'Novedad', color: '#5BC2EA', lz: true,
+    t: 'Lazarillo en tu celular, como una app', l1: 'Agregalo a la pantalla de inicio en 4 toques.', l2: 'Lo abrís directo, sin bajar nada.', acc: 'Ver cómo' },
+  { area: 'Lazarillo', tag: 'Novedad', color: '#5BC2EA', lz: true,
+    t: 'Cada factura te dice cuánto ganás', l1: 'La guía de compras, paso a paso.', l2: 'Qué cambia en tus recetas y en tu estado de resultados cuando cargás tus compras.', acc: 'Ver la guía' },
+];
+const POR_PAGINA = 4;
+
+function Noticias() {
+  const [area, setArea] = useState('Todas');
+  const [desde, setDesde] = useState(0);
+  const areas = ['Todas', ...new Set(NOTICIAS.map((n) => n.area))];
+  const lista = area === 'Todas' ? NOTICIAS : NOTICIAS.filter((n) => n.area === area);
+  const pagina = lista.slice(desde, desde + POR_PAGINA);
+  const elegir = (a) => { setArea(a); setDesde(0); };
+  return (
+    <div className="ncaja">
+      <div className="ntit">
+        <b>Las noticias de tu negocio</b><span>esta semana</span>
+        {lista.length > POR_PAGINA && (
+          <div className="npag">
+            <span>{desde + 1}–{Math.min(desde + POR_PAGINA, lista.length)} de {lista.length}</span>
+            <button type="button" aria-label="Anteriores" disabled={desde === 0} onClick={() => setDesde(Math.max(0, desde - POR_PAGINA))}>‹</button>
+            <button type="button" aria-label="Siguientes" disabled={desde + POR_PAGINA >= lista.length} onClick={() => setDesde(desde + POR_PAGINA)}>›</button>
+          </div>
+        )}
+      </div>
+      <div className="nchips">
+        {areas.map((a) => (
+          <button key={a} type="button" className={a === area ? 'on' : ''} onClick={() => elegir(a)}>
+            {a} <em>{a === 'Todas' ? NOTICIAS.length : NOTICIAS.filter((n) => n.area === a).length}</em>
+          </button>
+        ))}
+      </div>
+      <div className="ngrid">
+        {pagina.map((n) => (
+          <article className="ncard" key={n.t} style={{ borderTopColor: n.color }}>
+            {n.lz ? <div className="nlz"><img src={DOG} alt="" /></div> : <img src={n.foto} alt="" loading="lazy" />}
+            <div className="nbody">
+              <div className="ntag" style={{ color: n.lz ? '#2492C8' : n.color }}>{n.area} · {n.tag}</div>
+              <h4>{n.t}</h4>
+              <p className="l1">{n.l1}</p>
+              <p>{n.l2}</p>
+              <span className="nacc">{n.acc}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const demos = [
+  { id: 'noticias', tab: 'Noticias', noticias: true, nota: 'Salen solas de tus compras, ventas y recetas: nada se carga a mano.',
+    pasos: [
+      { t: 'Lo que cambió esta semana', d: 'Cada vez que entrás, Lazarillo mira tus compras, tus ventas y tus recetas y te avisa lo que se movió.' },
+      { t: 'Solo con datos reales', d: 'Una suba sale de la mediana de tus compras, no de una sola factura. Sin historia suficiente, no avisa.' },
+      { t: 'Por sector, con una acción', d: 'Compras, ventas, recetas: cada noticia te lleva directo a lo que tenés que mirar.' },
+    ] },
   { id: 'costos', tab: 'Costos y precios', img: DEMO_COSTOS, alt: 'Tabla de artículos con costo, precio y costo % contra el objetivo',
     pasos: [
       { x: 48.5, y: 8, t: 'Cuánto te cuesta cada plato', d: 'Sale de su receta y se actualiza con cada compra. Debajo, el precio que necesitás para llegar a tu objetivo.' },
-      { x: 70.0, y: 7, t: 'Qué parte del precio se va en costo', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
-      { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Si el sugerido supera tu precio, lo tomás con un clic. También podés subir un % a todo un rubro.' },
+      { x: 70.0, y: 7, t: 'Qué parte del precio se va en mercadería', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
+      { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Sugerencias de actualización de precios que podés tomar con un clic. También podés subir un % a todo un rubro, agrupación o menú.' },
     ] },
-  { id: 'movil', tab: 'En el celular', img: DEMO_MOVIL, movil: true, alt: 'Tablero de resultados del dueño en el celular',
-    nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.',
+  { id: 'receta', tab: 'Recetas', img: DEMO_RECETA, foto: DEMO_RECETA_FOTO, alt: 'Modal de receta con foto, ingredientes, costo, % de costo y precio sugerido',
     pasos: [
-      { x: 4, y: 22.5, t: 'Cómo vas a cerrar el mes', d: 'Ventas y gastos proyectados al cierre, con lo real hasta hoy.' },
-      { x: 4, y: 42, t: 'Food cost, personal y mix', d: 'Contra el mes anterior, y cuánta plata es la diferencia.' },
-      { x: 4, y: 80.5, t: 'Cada gasto, por rubro', d: 'Cuánto se lleva cada rubro de lo que vendés.' },
+      { x: 2, y: 37, t: 'Cada ingrediente con su costo', d: 'Se actualiza solo con la última compra de cada insumo, también los elaborados.' },
+      { x: 2, y: 88, t: 'Cuánto te cuesta el plato', d: 'El costo total y qué parte del precio se va en mercadería, contra tu objetivo.' },
+      { x: 41, y: 88, t: 'El precio que necesitás', d: 'El sugerido para llegar a tu objetivo, y lo que te queda por comensal.' },
+      { x: 77, y: 19.5, t: 'Producto, promoción o servicio', d: 'Cada artículo con su receta, su ficha y su foto, en un solo lugar.' },
     ] },
-  { id: 'clientes', tab: 'Clientes', img: DEMO_CLIENTES, alt: 'Clientes que pagaron por Mercado Pago, con segmentos y días sin venir',
+  { id: 'resultados', tab: 'Resultados', img: DEMO_RESULTADOS, alt: 'Estado de resultados con mix, canasta, proyección y gastos por rubro',
     pasos: [
-      { x: 40.5, y: 12.8, t: 'Quién vuelve y quién no', d: 'Los que te pagan por Mercado Pago: cuántos repiten y su ticket promedio.' },
-      { x: 20.5, y: 28.7, t: 'Clientes en riesgo', d: 'Frecuentes, nuevos, dormidos: sabés a quién llamar antes de perderlo.' },
-      { x: 62.0, y: 35, t: 'Hace cuánto no vienen', d: 'Los días sin venir de cada uno. Exportás la lista para tus campañas.' },
+      { x: 1.5, y: 9, t: 'Cómo cerraste el mes', d: 'Food cost, personal y el mix de los dos, contra el mes anterior.' },
+      { x: 22, y: 9, t: 'Tu canasta, tu inflación', d: 'Cuánto subieron tus costos de verdad, no los del INDEC.' },
+      { x: 38.5, y: 9, t: 'Cómo vas a cerrar', d: 'La proyección de ventas del mes, con lo real hasta hoy.' },
+      { x: 1.5, y: 52, t: 'Cada gasto, contra lo de siempre', d: 'El estado de resultados por rubro y por mes: lo que se dispara se ve en color.' },
     ] },
-  { id: 'cobros', tab: 'Cobros', img: DEMO_COBROS, alt: 'Movimientos de Mercado Pago con comisiones, impuestos y neto',
-    pasos: [
-      { x: 16.5, y: 24.4, t: 'Lo que te cuesta cobrar', d: 'Las comisiones de Mercado Pago, por medio de cobro.' },
-      { x: 31.5, y: 24.4, t: 'Impuestos y retenciones', d: 'Todo lo que te descuentan, sumado y en % de lo cobrado.' },
-      { x: 74.3, y: 52.5, t: 'Cada cobro, chequeado', d: 'Importe, comisión, impuestos y neto de cada operación. Se trae solo todos los días.' },
-    ] },
-  { id: 'conciliacion', tab: 'Conciliación', img: DEMO_CONCILIACION, alt: 'Conciliación de las ventas del POS con los cobros del banco',
-    pasos: [
-      { x: 2.5, y: 37.8, t: 'Tus ventas y tus cobros, lado a lado', d: 'Lo que vendiste en el POS de un lado y lo que entró al banco del otro.' },
-      { x: 11, y: 43.3, t: 'Se concilian solos', d: 'Por cupón, por importe o por hora: Lazarillo cruza cada venta con su cobro.' },
-      { x: 2.5, y: 22.9, t: 'Cuánto ya está chequeado', d: 'Los conciliados del período, con la diferencia de cada uno.' },
-      { x: 81, y: 22.9, t: 'Lo que falta, a la vista', d: 'Lo pendiente de cada lado y la diferencia, para resolverlo a mano.' },
-    ] },
+  { id: 'movil', tab: 'En el celular', movil: true, nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.', vistas: [
+      { sub: 'Inicio', img: DEMO_MOVIL, movil: true, alt: 'Tablero de resultados del dueño en el celular',
+        nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.',
+        pasos: [
+          { x: 4, y: 22.5, t: 'Cómo vas a cerrar el mes', d: 'Ventas y gastos proyectados al cierre, con lo real hasta hoy.' },
+          { x: 4, y: 42, t: 'Food cost, personal y mix', d: 'Contra el mes anterior, y cuánta plata es la diferencia.' },
+          { x: 4, y: 80.5, t: 'Cada gasto, por rubro', d: 'Cuánto se lleva cada rubro de lo que vendés.' },
+        ] },
+    { sub: 'Mes a mes', img: DEMO_MOVIL_MES, alt: 'Ventas de los últimos 6 meses en el celular, con el mes en curso proyectado',
+      pasos: [
+        { x: 4, y: 23, t: 'Tus ventas, mes a mes', d: 'En pesos, tickets o cubiertos; de 3 a 12 meses.' },
+        { x: 88, y: 57, t: 'El mes en curso, proyectado', d: 'Lo rayado es lo que falta vender para el cierre, según cómo venís.' },
+        { x: 4, y: 81, t: 'Contra tu promedio', d: 'La línea punteada es el promedio de los meses cerrados.' },
+      ] },
+    { sub: 'Noviembre año a año', img: DEMO_MOVIL_NOV, alt: 'Ventas de cada noviembre de los últimos 6 años en pesos de hoy',
+      pasos: [
+        { x: 4, y: 40, t: 'Elegís el mes', d: 'Por ejemplo noviembre: ves todos los noviembres de tu negocio.' },
+        { x: 52, y: 57, t: 'Cada noviembre, año contra año', d: 'En pesos de hoy, ajustados por inflación: comparás de verdad.' },
+        { x: 94, y: 69, t: 'Este año contra los anteriores', d: 'Y contra el promedio de los años cerrados.' },
+      ] },
+    { sub: 'Año contra año', img: DEMO_MOVIL_ANUAL, alt: 'Ventas acumuladas del año contra el mismo período de años anteriores',
+      pasos: [
+        { x: 4, y: 41, t: 'Lo que va del año', d: 'Del 1 de enero a hoy, contra el mismo período de cada año.' },
+        { x: 94, y: 66, t: 'Cómo viene este año', d: 'Todo en pesos de hoy, para que la inflación no te engañe.' },
+        { x: 4, y: 80, t: 'Contra el promedio', d: 'La línea punteada es el promedio de los años cerrados.' },
+      ] },
+  ] },
+  { id: 'mp', tab: 'Mercado Pago', nota: 'Todo lo que pasa por Mercado Pago: quién te compra, cuánto te cuesta cobrar y si cada venta entró.', vistas: [
+      { sub: 'Clientes', img: DEMO_CLIENTES, alt: 'Clientes que pagaron por Mercado Pago, con segmentos y días sin venir',
+        pasos: [
+          { x: 40.5, y: 12.8, t: 'Quién vuelve y quién no', d: 'Los que te pagan por Mercado Pago: cuántos repiten y su ticket promedio.' },
+          { x: 20.5, y: 28.7, t: 'Clientes en riesgo', d: 'Frecuentes, nuevos, dormidos: sabés a quién llamar antes de perderlo.' },
+          { x: 62.0, y: 35, t: 'Hace cuánto no vienen', d: 'Los días sin venir de cada uno. Exportás la lista para tus campañas.' },
+        ] },
+      { sub: 'Cobros', img: DEMO_COBROS, alt: 'Movimientos de Mercado Pago con comisiones, impuestos y neto',
+        pasos: [
+          { x: 16.5, y: 24.4, t: 'Lo que te cuesta cobrar', d: 'Las comisiones de Mercado Pago, por medio de cobro.' },
+          { x: 31.5, y: 24.4, t: 'Impuestos y retenciones', d: 'Todo lo que te descuentan, sumado y en % de lo cobrado.' },
+          { x: 74.3, y: 52.5, t: 'Cada cobro, chequeado', d: 'Importe, comisión, impuestos y neto de cada operación. Se trae solo todos los días.' },
+        ] },
+      { sub: 'Conciliación', img: DEMO_CONCILIACION, alt: 'Conciliación de las ventas del POS con los cobros del banco',
+        pasos: [
+          { x: 2.5, y: 37.8, t: 'Tus ventas y tus cobros, lado a lado', d: 'Lo que vendiste en el POS de un lado y lo que entró al banco del otro.' },
+          { x: 11, y: 43.3, t: 'Se concilian solos', d: 'Por cupón, por importe o por hora: Lazarillo cruza cada venta con su cobro.' },
+          { x: 2.5, y: 22.9, t: 'Cuánto ya está chequeado', d: 'Los conciliados del período, con la diferencia de cada uno.' },
+          { x: 81, y: 22.9, t: 'Lo que falta, a la vista', d: 'Lo pendiente de cada lado y la diferencia, para resolverlo a mano.' },
+        ] },
+  ] },
   { id: 'cocina', tab: 'Cocina', img: DEMO_COCINA, alt: 'Tablero de cocina en modo armar, con los platos y sus ingredientes por color',
     pasos: [
       { x: 83.0, y: 6.5, t: 'Elegís los platos', d: 'Con «+ Productos» armás la plaza: ensaladas, parrilla, postres.' },
@@ -442,7 +655,6 @@ const asesores = [
   { ini: 'MV', nm: 'Mairene Villasmil', rol: 'Gastronómica operativa', exp: 'Programadora', esp: 'Implementaciones' },
 ];
 
-const visionChips = ["Compras", "Recursos Humanos", "Stock", "Política de precios", "Resultados"];
 const WA = "https://wa.me/5491163989934";
 
 // «Preguntale a la IA qué es Lazarillo» (idea tomada de Yurest, 15/11/2026).
@@ -466,7 +678,9 @@ const PRIORIDADES = ['Costos y precios', 'Rentabilidad', 'Operación y equipo', 
 function ComoFunciona() {
   const [tab, setTab] = useState(0);
   const [paso, setPaso] = useState(0);
-  const d = demos[tab];
+  const [sub, setSub] = useState(0);
+  const g = demos[tab];
+  const d = g.vistas ? { ...g, ...g.vistas[sub] } : g;
   return (
     <section className="demo" id="como-funciona">
       <div className="wrap">
@@ -474,16 +688,26 @@ function ComoFunciona() {
         <h2>Lo que ves todos los días con Lazarillo.</h2>
         <div className="dtabs" role="tablist">
           {demos.map((x, i) => (
-            <button key={x.id} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onClick={() => { setTab(i); setPaso(0); }}>{x.tab}</button>
+            <button key={x.id} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onClick={() => { setTab(i); setPaso(0); setSub(0); }}>{x.tab}</button>
           ))}
         </div>
+        {g.vistas && (
+          <div className="dsubs" role="tablist">
+            {g.vistas.map((v, i) => (
+              <button key={v.sub} role="tab" aria-selected={i === sub} className={i === sub ? 'on' : ''} onClick={() => { setSub(i); setPaso(0); }}>{v.sub}</button>
+            ))}
+          </div>
+        )}
         <div className="dbody">
+          {d.noticias ? <Noticias /> : (
           <div className={'dshot' + (d.movil ? ' movil' : '')}>
             <img src={d.img} alt={d.alt} loading="lazy" />
+            {d.foto && <img className="dfoto" src={d.foto.src} alt="" loading="lazy" style={{ left: d.foto.left + '%', top: d.foto.top + '%', width: d.foto.width + '%', height: d.foto.height + '%' }} />}
             {d.pasos.map((p, i) => (
               <button key={i} className={'dpin' + (i === paso ? ' on' : '')} style={{ left: p.x + '%', top: p.y + '%' }} onClick={() => setPaso(i)} aria-label={p.t}>{i + 1}</button>
             ))}
           </div>
+          )}
           <ol className="dpasos">
             {d.pasos.map((p, i) => (
               <li key={i} className={i === paso ? 'on' : ''} onMouseEnter={() => setPaso(i)} onClick={() => setPaso(i)}>
@@ -613,6 +837,32 @@ function ContactModal({ onClose }) {
   );
 }
 
+// Índice lateral (Diego 07/12/2026): en pantallas anchas, a la izquierda, con la sección donde estás.
+const RAIL = {
+  sistema: [['que-hace', 'Qué cambia'], ['como-funciona', 'Cómo funciona'], ['clientes', 'Clientes'], ['integraciones', 'Integraciones'], ['contacto', 'Empezá']],
+  asesoria: [['asesores', 'Cómo trabajamos'], ['servicios', 'Qué hacemos'], ['principios', 'Principios'], ['equipo', 'Equipo'], ['faq', 'Preguntas'], ['contacto', 'Empezá']],
+};
+function IndiceLateral({ items }) {
+  const [activo, setActivo] = useState(items[0][0]);
+  React.useEffect(() => {
+    const medir = () => {
+      let a = items[0][0];
+      for (const [id] of items) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < window.innerHeight * 0.4) a = id; }
+      setActivo(a);
+    };
+    medir(); window.addEventListener('scroll', medir, { passive: true });
+    return () => window.removeEventListener('scroll', medir);
+  }, [items]);
+  return (
+    <div className="rail" role="navigation" aria-label="Secciones">
+      {items.map(([id, t]) => (
+        <a key={id} href={'#' + id} className={id === activo ? 'on' : ''}
+          onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t}</a>
+      ))}
+    </div>
+  );
+}
+
 export default function LazarilloLanding() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -630,6 +880,7 @@ export default function LazarilloLanding() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
+      {!enFuncs && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
 
       {showModal && <ContactModal onClose={() => setShowModal(false)} />}
 
@@ -655,6 +906,7 @@ export default function LazarilloLanding() {
           </div>
         </div>
       </nav>
+      <div className="lz">
 
       {enSistema && (
         <>
@@ -772,15 +1024,9 @@ export default function LazarilloLanding() {
 
       <ComoFunciona />
 
+
       {/* MARCAS: clientes en banda oscura que se mueve */}
-      <section className="marca">
-        <div className="t">Ya lo usan</div>
-        <div className="track">
-          {[...logosClientes, ...logosClientes, ...logosClientes].map((l, i) => (
-            <div className="lgm" key={i}><img src={l.src} alt={l.nm} loading="lazy" /><span>{l.nm}</span></div>
-          ))}
-        </div>
-      </section>
+      <BandaClientes />
 
       {/* CLIENTES */}
       <section className="clientes" id="clientes">
@@ -799,6 +1045,21 @@ export default function LazarilloLanding() {
                 {c.by && <div className="by">{c.by}</div>}
               </div>
             ))}
+          </div>
+          {/* ANTES / AHORA: el relato de un dueño, en primera persona (Diego 07/12/2026) */}
+          <div className="antes">
+            <div className="kick">Desde adentro</div>
+            <div className="agrid2">
+            <div className="acol a0">
+              <div className="alab">Antes</div>
+              <p>Para saber cuánto venía facturando o cómo iba a cerrar el mes tenía que bajar mil informes, cruzar planillas, chequear fórmulas y perder horas. A veces no llegaba a ningún lado, o los datos no me coincidían.</p>
+            </div>
+            <div className="acol a1">
+              <div className="alab">Ahora, con Lazarillo</div>
+              <p>Abro la app y en un segundo veo cómo vengo y cómo voy a cerrar el mes, cuánto les debo a los proveedores y si a este ritmo voy a ganar o perder plata. <b>Estoy fascinado.</b></p>
+            </div>
+          </div>
+            <div className="afirma">— Diego Sebastián Albo, gastronómico y fundador de Lazarillo</div>
           </div>
         </div>
       </section>
@@ -854,7 +1115,7 @@ export default function LazarilloLanding() {
           <h2>Empezás por el menú. Después, todo el negocio.</h2>
           <p>Desde el corazón del restaurante, Lazarillo se extiende a cada área que hoy no ves.</p>
           <div className="chips">
-            {visionChips.map((c) => <span className="chip" key={c}>{c}</span>)}
+            <Link className="btn btn-sky" to="/funcionalidades">Ver todas las funcionalidades →</Link>
           </div>
         </div>
       </section>
@@ -881,7 +1142,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* SERVICIOS */}
-      <section className="servicios">
+      <section className="servicios" id="servicios">
         <div className="wrap">
           <div className="kick">Qué hacemos</div>
           <h2>Vamos a donde más se mueve tu resultado.</h2>
@@ -894,7 +1155,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* CÓMO PENSAMOS */}
-      <section className="principios">
+      <section className="principios" id="principios">
         <div className="wrap">
           <div className="kick">Nuestros principios</div>
           <h2>Así tomamos decisiones.</h2>
@@ -908,7 +1169,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* EQUIPO */}
-      <section className="asesores equipo">
+      <section className="asesores equipo" id="equipo">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Quiénes te acompañan</div>
           <h2 style={{ fontSize: 34 }}>El equipo</h2>
@@ -927,7 +1188,7 @@ export default function LazarilloLanding() {
       </section>
 
       {/* PREGUNTAS FRECUENTES */}
-      <section className="faq">
+      <section className="faq" id="faq">
         <div className="wrap">
           <div className="kick">Preguntas frecuentes</div>
           <h2>Lo que nos preguntan antes de empezar.</h2>
@@ -971,6 +1232,9 @@ export default function LazarilloLanding() {
       <footer>
         <div className="wrap">
           <img src={LOGO} alt="Lazarillo" />
+          <div className="flinks">
+            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
+          </div>
           <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a><br />© Lazarillo · Conectamos con lo que no ves</div>
         </div>
       </footer>
@@ -981,6 +1245,7 @@ export default function LazarilloLanding() {
           <path d="M16 .4C7.4.4.4 7.4.4 16c0 2.8.7 5.5 2.1 7.9L.3 31.7l8-2.1c2.3 1.3 4.9 1.9 7.6 1.9h.1c8.6 0 15.6-7 15.6-15.6 0-4.2-1.6-8.1-4.6-11C24.1 2 20.2.4 16 .4zm0 28.5h-.1c-2.4 0-4.7-.6-6.7-1.9l-.5-.3-5 1.3 1.3-4.9-.3-.5C3.3 21 2.7 18.5 2.7 16 2.7 8.7 8.7 2.8 16 2.8c3.5 0 6.8 1.4 9.3 3.9 2.5 2.5 3.9 5.8 3.9 9.3 0 7.3-6 13.2-13.2 13.2zm7.2-9.9c-.4-.2-2.3-1.1-2.7-1.3-.4-.1-.6-.2-.9.2-.3.4-1 1.3-1.2 1.5-.2.2-.4.3-.8.1-.4-.2-1.7-.6-3.2-2-1.2-1.1-2-2.4-2.2-2.8-.2-.4 0-.6.2-.8.2-.2.4-.4.5-.7.2-.2.2-.4.4-.6.1-.3.1-.5 0-.7-.1-.2-.9-2.2-1.3-3-.3-.8-.7-.7-.9-.7h-.8c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.2s1.4 3.7 1.5 3.9c.2.3 2.7 4.2 6.6 5.9.9.4 1.6.6 2.2.8.9.3 1.8.2 2.4.2.7-.1 2.3-.9 2.6-1.9.3-.9.3-1.7.2-1.9-.1-.1-.3-.2-.7-.4z" />
         </svg>
       </a>
+      </div>
     </>
   );
 }

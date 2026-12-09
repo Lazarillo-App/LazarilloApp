@@ -36,3 +36,11 @@ export const esInsumoElaborado = (insumo, resolveRubroInfo) => {
   const nombreRubro = info?.nombre || String(insumo?.rubro_nombre || insumo?.rubroNombre || '');
   return esElaboradorPorFlag || norm(nombreRubro).includes('elaborado');
 };
+
+// «Nuevos» (Diego 07/12/2026): los últimos 10 insumos dados de alta, sin la carga inicial (un día con 50
+// altas o más es la primera sincronización o una importación). Vista virtual, igual que en Artículos: la
+// lista la arma el servidor (GET /businesses/:id/nuevos) e InsumosMain se queda con los que se ven.
+export const NUEVOS_INS_ID = -97;
+export const NUEVOS_INS_CANTIDAD = 10;
+export const grupoNuevosInsumos = Object.freeze({ id: NUEVOS_INS_ID, nombre: 'Nuevos', items: [], _virtual: true });
+export const esNuevosInsumos = (gOId) => Number(typeof gOId === 'object' && gOId !== null ? gOId.id : gOId) === NUEVOS_INS_ID;

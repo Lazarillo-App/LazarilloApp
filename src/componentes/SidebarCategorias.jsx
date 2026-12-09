@@ -3,10 +3,11 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useMemo, useCallback, useState } from 'react';
 import { nombreAgrupacionVisible, estiloAgrupacion } from '@/utils/agrupacionNombre';
-import { grupoVendenPoco, esVendenPocoGroup, VENDEN_POCO_ID, grupoARevisar, esARevisarGroup, A_REVISAR_ID } from '@/utils/articuloGruposEspeciales';
+import { grupoVendenPoco, esVendenPocoGroup, VENDEN_POCO_ID, grupoARevisar, esARevisarGroup, A_REVISAR_ID, grupoNuevos, esNuevosGroup, NUEVOS_ID } from '@/utils/articuloGruposEspeciales';
 import Top20Panel from './Top20Panel';
 import VendenPocoPanel from './VendenPocoPanel';
 import ARevisarPanel from './ARevisarPanel';
+import NuevosPanel from './NuevosPanel';
 import {
   FormControl,
   InputLabel,
@@ -65,7 +66,7 @@ const esTop20Group = (g) => {
   return n === 'top 20';
 };
 // Top 20 y «Venden poco»: vistas automáticas por ventas, sin gestión manual.
-const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g);
+const esVistaVentas = (g) => esTop20Group(g) || esVendenPocoGroup(g) || esARevisarGroup(g) || esNuevosGroup(g);
 
 const labelAgrup = (g) => groupLabel(g);
 // Lo que se ve en la lista (no el nombre guardado): ver utils/agrupacionNombre.js
@@ -121,6 +122,7 @@ function SidebarCategorias({
   resumenTop20 = null,
   resumenVendenPoco = null,
   resumenARevisar = null,
+  resumenNuevos = null,
   categorias = [],
   setCategoriaSeleccionada,
   agrupaciones = [],
@@ -252,6 +254,8 @@ function SidebarCategorias({
     if (top20) ordered.push(grupoVendenPoco);
     // «A revisar» (Diego 30/11, #167): recetas/costos sospechosos, también virtual.
     ordered.push(grupoARevisar);
+    // «Nuevos» (Diego 07/12/2026): los últimos 10 dados de alta, también virtual.
+    ordered.push(grupoNuevos);
     if (isMainDivision && todo) ordered.push(todo);
     if (isMainDivision && promo) ordered.push(promo);
     ordered.push(...middle);
@@ -501,6 +505,7 @@ function SidebarCategorias({
     const idSel = Number(val);
     const seleccionada = idSel === VENDEN_POCO_ID ? grupoVendenPoco
       : idSel === A_REVISAR_ID ? grupoARevisar
+      : idSel === NUEVOS_ID ? grupoNuevos
       : ((agrupaciones || []).find((g) => Number(g?.id) === idSel) || null);
     setAgrupacionSeleccionada?.(seleccionada);
     setFiltroBusqueda?.('');
@@ -894,6 +899,9 @@ function SidebarCategorias({
         )}
         {sidebarMode === 'agrupaciones' && esARevisarGroup(agrupacionSeleccionada) && (
           <ARevisarPanel datos={resumenARevisar} />
+        )}
+        {sidebarMode === 'agrupaciones' && esNuevosGroup(agrupacionSeleccionada) && (
+          <NuevosPanel datos={resumenNuevos} />
         )}
 
         {/* ── Toggle Rubro/SubRubro (solo en modo agrupaciones) ── */}

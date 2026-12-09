@@ -116,7 +116,8 @@ export function useGlobalSearchOptions(bizId, insumosBizId = null) {
       seen.add(key);
 
       const nombre = String(a.nombre || '').trim() || `ART-${id}`;
-      const codigo = String(a.codigo_maxi || a.codigo || a.sku || id).trim();
+      // Creado en Lazarillo (id negativo) sin código propio: se muestra y se busca como «L-1284».
+      const codigo = String(a.codigo_maxi || a.codigo || a.sku || (id < 0 ? `L-${-id}` : id)).trim();
 
       out.push({
         id,

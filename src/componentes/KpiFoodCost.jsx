@@ -815,7 +815,16 @@ function Columna({ ctx, lado, titulo, niveles, placeholder }) {
 }
 
 function ColumnaFaltante({ ctx, lado, titulo, val }) {
-  const { datos, desplFalta, setDesplFalta, asignarFaltantes } = ctx;
+  const { datos, desplFalta, setDesplFalta, asignarFaltantes, kpi } = ctx;
+  // Sumar pide confirmación (Diego 07/12/2026: «me temo tocar por error y no poder volver atrás»):
+  // se guarda al instante y Cancelar no lo deshace.
+  const sumar = async (items, que) => {
+    const ok = await showConfirm(
+      `¿Sumar ${que} al KPI "${kpi?.nombre ?? ""}"? Se guarda al instante; para sacarlo, destildalo arriba en la lista.`,
+      { confirmText: "Sumar" }
+    );
+    if (ok) asignarFaltantes(lado, items);
+  };
   // Sin faltantes se mantiene la columna para que el otro lado conserve su
   // mitad, pero sin el título "Sin asignar": solo el estado.
   if (!val.faltantes.length)
@@ -848,7 +857,7 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
         }}
       >
         {titulo}
-        <span className="kfc-asig" onClick={(e) => { e.stopPropagation(); asignarFaltantes(lado, val.faltantes); }}>
+        <span className="kfc-asig" onClick={(e) => { e.stopPropagation(); sumar(val.faltantes, `los ${val.faltantes.length} sin asignar (${fmt(val.diferencia)})`); }}>
           Asignar todos
         </span>
       </div>
@@ -862,6 +871,10 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
         return (
           <React.Fragment key={g.clave}>
             <div className="kfc-fg" onClick={() => setDesplFalta((d) => ({ ...d, [llave]: !d[llave] }))}>
+              {/* Tildar el rubro suma solo lo que falta de ese rubro; tildar un ítem, solo ese (Diego 07/12/2026:
+                  «no me deja tildar el producto para agregarlo de forma individual, solo asignar todos»). */}
+              <span className="kfc-bx kfc-fbx" title={`Sumar los ${g.items.length} de este rubro al KPI`}
+                onClick={(e) => { e.stopPropagation(); sumar(g.items, `los ${g.items.length} de «${g.clave}» (${fmt(g.importe)})`); }}>✓</span>
               <span className={`kfc-chev${open ? " ab" : ""}`}>›</span>
               <span className="kfc-fn">
                 {g.clave}
@@ -871,7 +884,8 @@ function ColumnaFaltante({ ctx, lado, titulo, val }) {
             </div>
             {open &&
               [...g.items].sort((a, b) => b.importe - a.importe).map((i) => (
-                <div key={i.id} className="kfc-fi">
+                <div key={i.id} className="kfc-fi kfc-fiact" title="Sumar al KPI" onClick={() => sumar([i], `«${i.nombre}» (${fmt(i.importe)})`)}>
+                  <span className="kfc-bx kfc-fbx">✓</span>
                   <span className="kfc-fn">{i.nombre}</span>
                   <span className="kfc-fv">{fmt(i.importe)}</span>
                 </div>
@@ -981,7 +995,7 @@ export default function KpiFoodCost({
     'fc-calc': <>Las <b>ventas</b> y las <b>compras</b> del mes y el resultado: el %, cuánto subió o bajó contra el mes anterior y contra el <b>promedio del año</b>. Con ‹ › pasás de mes.</>,
     'fc-teo': <>El <b>teórico</b>: lo que tendría que haber costado según tus recetas (unidades vendidas y salidas de stock × costo de la receta). La <b>diferencia</b> con el food cost por compras muestra posibles mermas, desperdicio, faltantes o recetas desactualizadas (es aproximada hasta que cargues inventario inicial y final).</>,
     'fc-vista': <><b>▦</b> muestra los números y <b>∿</b> el gráfico mes a mes, para ver la tendencia.</>,
-    'fc-config': <><b>⚙ Configurar</b>: elegís qué ventas (por agrupación, rubro o artículo) y qué compras (por rubro o insumo) entran. Queda como regla: lo nuevo de un rubro elegido entra solo. Si armaste áreas, <b>✓ cuadra</b> te avisa que sumen el general.</>,
+    'fc-config': <><b>⚙ Configurar</b>: elegís qué ventas (por agrupación, rubro o artículo) y qué compras (por rubro o insumo) entran. Queda como regla: lo nuevo de un rubro elegido entra solo. Si armaste áreas, <b>✓ cuadra</b> te avisa que sumen el general, y lo que no entró en ninguna queda en <b>Sin asignar</b>, abajo de la configuración de cada área: tocá un artículo o un rubro y lo sumás a esa área.</>,
   };
   const [clavesFc, setClavesFc] = useState([]);
   useEffect(() => {
@@ -1004,7 +1018,8 @@ export default function KpiFoodCost({
     // al re-renderizar la lista el nodo clickeado deja de existir en el DOM
     const down = (e) => (dentro.current = !!raiz.current?.contains(e.target));
     // Tocar la guía de Anthony (Siguiente, Omitir) no cierra el panel (Diego 15/11/2026).
-    const up = (e) => { if (!dentro.current && !e?.target?.closest?.('[data-guia]')) setAbierto(false); };
+    // Tampoco un aviso de confirmación (Sumar al KPI, Eliminar): vive fuera del panel (Diego 07/12/2026).
+    const up = (e) => { if (!dentro.current && !e?.target?.closest?.('[data-guia], .MuiDialog-root, .MuiModal-root')) setAbierto(false); };
     document.addEventListener("mousedown", down, true);
     document.addEventListener("click", up);
     return () => {
@@ -2062,6 +2077,10 @@ const CSS = `
 .kfc-fg{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #F0DCC4;background:#FDF9F2;
   border-radius:6px;margin-bottom:4px;cursor:pointer;}
 .kfc-fi{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 32px;font-size:11px;color:#5A6A72;}
+.kfc-fiact{cursor:pointer;border-radius:5px;}
+.kfc-fiact:hover{background:#EEF4F8;}
+.kfc-fbx{color:transparent;background:#fff;cursor:pointer;}
+.kfc-fbx:hover,.kfc-fiact:hover .kfc-fbx{border-color:#2E8B57;color:#2E8B57;}
 .kfc-fn{flex:1;font-weight:600;color:#8A5209;}
 .kfc-fi .kfc-fn{font-weight:400;color:#5A6A72;}
 .kfc-fv{font-weight:700;color:#B85B06;}

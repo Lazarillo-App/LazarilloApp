@@ -34,7 +34,11 @@ export default function MarcarRevisionDialog({ open, onClose, businessId, items 
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           Se va a marcar {items.length} {items.length === 1 ? 'elemento' : 'elementos'} para revisión. Quien tenga que revisarlo va a ver una alerta.
         </Typography>
-        <SelectorRevisor businessId={businessId} value={asignadoA} onChange={setAsignadoA} minWidth={0} />
+        {/* «Para quién» a todo el ancho y separado de la nota: con minWidth 0 quedaba de 40 px y su
+            título se perdía (visto al sumarlo al ⋮ de la tabla de Artículos, 07/12/2026). */}
+        <div style={{ paddingTop: 6, marginBottom: 16 }}>
+          <SelectorRevisor businessId={businessId} value={asignadoA} onChange={setAsignadoA} minWidth="100%" />
+        </div>
         <TextField autoFocus fullWidth multiline minRows={3} size="small" label="Nota"
           placeholder="Qué hay que revisar…" value={nota} onChange={(e) => setNota(e.target.value)} />
       </DialogContent>

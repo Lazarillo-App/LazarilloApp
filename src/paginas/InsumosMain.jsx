@@ -33,7 +33,7 @@ import {
   ensureElaboradosInsumos,
   ensureTop20Insumos,
 } from '../servicios/apiInsumosTodo';
-import { esTodoGroup, esDiscontinuadosGroup, esElaboradosGroup, esTop20Group, esInsumoElaborado } from '@/utils/insumoGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup, esElaboradosGroup, esTop20Group, esInsumoElaborado, esNuevosInsumos, NUEVOS_INS_ID, NUEVOS_INS_CANTIDAD } from '@/utils/insumoGruposEspeciales';
 import {
   notifyGroupRenamed,
   notifyGroupDeleted,
@@ -84,7 +84,7 @@ const normalize = (s) =>
   String(s || '')
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9\s]/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -161,6 +161,10 @@ export default function InsumosMain() {
       return v == null ? true : v === 'true';
     } catch { return true; }
   });
+
+  // Insumo pedido desde el buscador, un link (/i/…) o una notificación: se ve aunque el ojito lo
+  // oculte por no tener compras en el período (Diego 07/12/2026, CHAQUETA COCINERO no aparecía).
+  const [verAunqueSinCompras, setVerAunqueSinCompras] = useState(null);
 
   const toggleSoloConCompras = useCallback(() => {
     setSoloConCompras(prev => {
@@ -1047,6 +1051,47 @@ export default function InsumosMain() {
     () => new Map([...idsTop20Insumos].map((id, k) => [id, k + 1])),
     [idsTop20Insumos]);
 
+  // «Nuevos» (Diego 07/12/2026): los últimos dados de alta, sin la carga inicial. La lista la arma el
+  // servidor (40, del más nuevo al más viejo); acá se queda con los primeros 10 activos de este negocio.
+  const [nuevosInsRaw, setNuevosInsRaw] = useState([]);
+  const [nuevosInsTick, setNuevosInsTick] = useState(0);
+  useEffect(() => {
+    const h = () => setNuevosInsTick((t) => t + 1);
+    window.addEventListener('insumos:updated', h);
+    return () => window.removeEventListener('insumos:updated', h);
+  }, []);
+  useEffect(() => {
+    if (!resolvedBizId) { setNuevosInsRaw([]); return; }
+    let cancel = false;
+    fetch(`${BASE}/businesses/${resolvedBizId}/nuevos`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, 'X-Business-Id': String(resolvedBizId) },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancel) setNuevosInsRaw(Array.isArray(d?.insumos) ? d.insumos : []); })
+      .catch(() => { });
+    return () => { cancel = true; };
+  }, [resolvedBizId, nuevosInsTick, baseAll.length]);
+  // id → { alta, sinCompras }, en orden (del más nuevo al más viejo). «Sin compras»: nunca se compró
+  // (los elaborados no se compran: no se marcan).
+  const altasNuevosIns = useMemo(() => {
+    const porId = new Map(baseActivos.map((i) => [Number(i.id), i]));
+    const m = new Map();
+    for (const r of nuevosInsRaw) {
+      const id = Number(r?.id);
+      const ins = porId.get(id);
+      if (!ins) continue;
+      const sinCompras = !idsElaboradosActivos.has(id) && ins.precio_ultima_compra == null;
+      m.set(id, { alta: r.alta, sinCompras });
+      if (m.size >= NUEVOS_INS_CANTIDAD) break;
+    }
+    return m;
+  }, [nuevosInsRaw, baseActivos, idsElaboradosActivos]);
+  const idsNuevosIns = useMemo(() => new Set(altasNuevosIns.keys()), [altasNuevosIns]);
+  const nuevosInsResumen = useMemo(() => ({
+    n: altasNuevosIns.size,
+    sinCompras: [...altasNuevosIns.values()].filter((x) => x.sinCompras).length,
+  }), [altasNuevosIns]);
+
   const idsSinAgrupActivos = useMemo(() => {
     const res = new Set();
     activeIdSet.forEach((id) => { if (!excludedIds.has(id) && !idsEnOtras.has(id) && !idsElaboradosActivos.has(id)) res.add(id); });
@@ -1083,6 +1128,7 @@ export default function InsumosMain() {
 
   const visibleIds = useMemo(() => {
     if (!selectedGroupId) return null;
+    if (esNuevosInsumos(selectedGroupId)) return idsNuevosIns;
     const gId = Number(selectedGroupId);
     const g = groupsScoped.find((x) => Number(x.id) === gId);
     if (!g) return null;
@@ -1108,7 +1154,7 @@ export default function InsumosMain() {
     return s;
   }, [selectedGroupId, groupsScoped, todoGroupId, isDiscView, activeIdSet, inactiveIdSet,
       idsSinAgrupActivos, idsSinAgrupInactivos, idsElaboradosActivos, idsElaboradosInactivos,
-      idsTop20Insumos, discontinuadosIds]);
+      idsTop20Insumos, discontinuadosIds, idsNuevosIns]);
 
   const filteredBase = useMemo(() => {
     const hasActiveList = activeInsumoListId && activeInsumoListItems instanceof Set && activeInsumoListItems.size > 0;
@@ -1141,16 +1187,18 @@ export default function InsumosMain() {
   // aunque todavía no tenga compras — si no, el que se acaba de agregar desaparecía.
   const DIAS_INSUMO_NUEVO = 30;
   const pasaOjito = useCallback((insumo) => {
+    if (verAunqueSinCompras != null && Number(insumo?.id) === verAunqueSinCompras) return true;
     const c = comprasMap.get(Number(insumo?.id));
     if (c && (Number(c.neto ?? 0) + Number(c.iva ?? 0)) > 0) return true;
     const alta = new Date(insumo?.created_at || insumo?.createdAt || 0).getTime();
     return Number.isFinite(alta) && alta > 0 && (Date.now() - alta) <= DIAS_INSUMO_NUEVO * 86400000;
-  }, [comprasMap]);
+  }, [comprasMap, verAunqueSinCompras]);
 
   const rubrosTreeBase = useMemo(() => {
-    if (!(soloConCompras && !isElaboradosView)) return filteredBase;
+    // «Nuevos»: el ojito no aplica (justamente muestra lo que todavía no se compró).
+    if (!(soloConCompras && !isElaboradosView) || esNuevosInsumos(selectedGroupId)) return filteredBase;
     return filteredBase.filter(pasaOjito);
-  }, [filteredBase, soloConCompras, isElaboradosView, pasaOjito]);
+  }, [filteredBase, soloConCompras, isElaboradosView, pasaOjito, selectedGroupId]);
 
   const rubrosTree = useMemo(() => {
     if (!rubrosTreeBase.length) return [];
@@ -1198,9 +1246,9 @@ export default function InsumosMain() {
 
   const tableRowsFiltrados = useMemo(() => {
     if (filtroTemp) return (baseAll || []).filter((i) => filtroTemp.ids.has(Number(i?.id)));
-    if (!soloConCompras) return tableRows;
+    if (!soloConCompras || esNuevosInsumos(selectedGroupId)) return tableRows;
     return tableRows.filter(pasaOjito);
-  }, [tableRows, soloConCompras, pasaOjito, filtroTemp, baseAll]);
+  }, [tableRows, soloConCompras, pasaOjito, filtroTemp, baseAll, selectedGroupId]);
 
   const navRecetaInsumo = useMemo(() => {
     const idx = tableRowsFiltrados.findIndex((r) => Number(r.id) === Number(recetaInsumoModal?.id));
@@ -1271,6 +1319,8 @@ export default function InsumosMain() {
     const currentGroups = groupsScopedRef.current || [];
     if (!currentGroups.length) return;
     const currentSelId = selectedGroupIdRef.current;
+    // «Nuevos» es una vista virtual (no está en groupsScoped): elegida, se respeta.
+    if (esNuevosInsumos(currentSelId)) return;
     const currentSel = selectedGroupRef.current;
 
     // Primera vez que están las agrupaciones: abrir la última elegida.
@@ -1400,6 +1450,7 @@ export default function InsumosMain() {
     }
     const shouldChangeGroup = !opts.stay && targetGroupId && (!selectedGroupId || Number(selectedGroupId) !== Number(targetGroupId));
     if (shouldChangeGroup) { markManualPick(); setSelectedGroupId(targetGroupId); setRubroSeleccionado(null); } else { setRubroSeleccionado(null); }
+    setVerAunqueSinCompras(id);
     setSelectedInsumoId(id); setJumpToInsumoId(id);
     setTimeout(() => setJumpToInsumoId(null), 1400);
   }, [baseAll, groupsScoped, insumosGroupIndex, todoGroupId, elaboradosGroupId, selectedGroupId, resolveRubroInfo]);
@@ -1441,7 +1492,7 @@ export default function InsumosMain() {
   const handleSelectGroupId = useCallback((rawId) => {
     const n = Number(rawId);
     markManualPick();
-    setSelectedGroupId(Number.isFinite(n) && n > 0 ? n : null);
+    setSelectedGroupId(Number.isFinite(n) && (n > 0 || n === NUEVOS_INS_ID) ? n : null);
     setRubroSeleccionado(null);
   }, []);
 
@@ -1743,7 +1794,7 @@ export default function InsumosMain() {
   const sectorIns = useSectorGuia('tabla_insumos');
   const pasosIns = pasosDelSector([
     { k: 'tabla', s: 'tabla', ref: tourTablaRef, t: <>Estos son tus <b>insumos</b>: lo que comprás para cocinar. De cada uno ves la unidad, el <b>precio</b> (se actualiza solo con tus compras), en cuántas recetas se usa y cuánto compraste en el período.</> },
-    { k: 'sidebar', s: 'lateral', ref: tourSidebarRef, t: <>Acá los ves por grupo: <b>Elaborados</b> son los que preparás vos con su propia receta (una salsa, una masa), <b>Top 20</b> los que más comprás, y también las agrupaciones que armes. Para que uno sea elaborado, simplemente <b>cargale su receta</b>.</> },
+    { k: 'sidebar', s: 'lateral', ref: tourSidebarRef, t: <>Acá los ves por grupo: <b>Elaborados</b> son los que preparás vos con su propia receta (una salsa, una masa), <b>Top 20</b> los que más comprás, <b>Nuevos</b> los últimos 10 dados de alta, y también las agrupaciones que armes. Para que uno sea elaborado, simplemente <b>cargale su receta</b>.</> },
     { k: 'marcar', s: 'tabla', ref: tourMarcarRef, t: <>Con esta casilla <b>marcás</b> insumos para trabajarlos juntos: guardarlos en una <b>lista</b> o mandarlos <b>a revisión</b>. Tildándola acá arriba marcás todos los que ves.</> },
     { k: 'listas', s: 'lateral', ref: tourListasRef, t: <>En <b>Listas</b> quedan los grupos de insumos que guardaste (por ejemplo, lo que le pedís a un proveedor), para volver a encontrarlos con un clic.</> },
     { k: 'pendientes', s: 'lateral', ref: tourPendientesRef, t: <>En <b>Pendientes</b> ves los cambios que propone tu equipo y esperan tu OK, y lo que se mandó a revisión.</> },
@@ -1784,6 +1835,7 @@ export default function InsumosMain() {
             todoGroupId={todoGroupId}
             elaboradosGroupId={elaboradosGroupId}
             top20GroupId={top20GroupId}
+            nuevosResumen={nuevosInsResumen}
             idsSinAgrupCount={idsSinAgrupActivos.size}
             onMutateGroups={onMutateGroups}
             onRefetch={loadGroups}
@@ -1883,6 +1935,7 @@ export default function InsumosMain() {
             celular={celular}
             arribaCelular={celular ? renderSidebar(true) : null}
             puestosTop20={puestosTop20Insumos}
+            altasNuevos={altasNuevosIns}
             branches={veMontos && activeBranchFilter?.mode === 'all' ? (rawBranches || []) : []}
             comprasMapByBranch={comprasMapByBranch}
             rows={tableRowsFiltrados}

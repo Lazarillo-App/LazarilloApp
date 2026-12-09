@@ -27,6 +27,8 @@ export const GUIAS = [
   { id: 'movimientos_bancarios', grupo: 'Administración', titulo: 'Movimientos bancarios', detalle: 'Cobros, salidas, comisiones, impuestos, exportar y gastos personales', ruta: '/movimientos-bancarios', soloGestion: true, claves: 'banco mercado pago cobros salidas devoluciones comisiones impuestos retenciones neto exportar excel gasto personal columnas descuentos destinatario cbu cvu' },
   { id: 'rrhh_nomina', grupo: 'RRHH', titulo: 'Nómina', detalle: 'Tu equipo: altas, bajas y quién va en cronogramas', ruta: '/rrhh/nomina', sectores: ['barra', 'tabla', 'header'], soloGestion: true, claves: 'empleados equipo alta baja personal dni no aplica' },
   { id: 'rrhh_cronogramas', grupo: 'RRHH', titulo: 'Cronogramas', detalle: 'Armar la semana, feriados, puestos y mandarla por WhatsApp', ruta: '/rrhh/cronogramas', sectores: ['cronograma', 'header'], claves: 'turnos horarios semana francos feriados puestos whatsapp' },
+  // No es un recorrido en pantalla: «Ver» abre la guía /guias/app (Diego 07/12/2026).
+  { id: 'app_celular', grupo: 'Equipo y ajustes', titulo: 'Lazarillo en tu celular', detalle: 'Agregalo al inicio y abrilo como una app', ruta: '/guias/app', claves: 'celular app instalar inicio iphone android pantalla icono acceso directo' },
   { id: 'perfil_equipo', grupo: 'Equipo y ajustes', titulo: 'Tu equipo', detalle: 'Invitar gente y el QR para el staff', ruta: '/equipo', claves: 'invitar usuarios qr staff permisos roles' },
   { id: 'configuracion', grupo: 'Equipo y ajustes', titulo: 'Configuración', detalle: 'Datos del negocio, conexiones y ajustes', ruta: '/configuracion', sectores: ['pestanas', 'header'], claves: 'ajustes conexiones punto de venta pos importar negocio sucursal datos' },
 ];

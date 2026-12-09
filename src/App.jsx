@@ -35,8 +35,11 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { BusinessesAPI } from './servicios/apiBusinesses';
 import { obtenerAgrupaciones as apiObtenerAgrupaciones } from './servicios/apiAgrupaciones';
 import AsistenteOnboarding from './componentes/asistente/AsistenteOnboarding';
+import SugerirApp from './componentes/SugerirApp';
 import Login from './paginas/Login';
-import LazarilloLanding from './paginas/LazarilloLanding';
+// La landing (con sus capturas en base64) se baja aparte: quien entra a la app no la descarga (08/12/2026).
+const LazarilloLandingLazy = lazy(() => import('./paginas/LazarilloLanding'));
+const LazarilloLanding = () => <Suspense fallback={<div style={{ minHeight: '100vh', background: '#12121F' }} />}><LazarilloLandingLazy /></Suspense>;
 import Register from './paginas/Register';
 import Perfil, { MiEquipo } from './paginas/Perfil';
 import Manual, { AbrirGuia } from './paginas/Manual';
@@ -66,6 +69,7 @@ import AdminApp from './admin/AdminApp';
 import AceptarInvitacion from './paginas/AceptarInvitacion';
 import AltaPorQR from './paginas/AltaPorQR';
 import SelectorNegocio from './paginas/SelectorNegocio';
+import IrAlArticulo from './paginas/IrAlArticulo';
 import SuperPanel from './paginas/SuperPanel';
 import { FuncionVisible } from './funciones';
 import AvisoAjuste from './componentes/soporte/AvisoAjuste';
@@ -282,6 +286,8 @@ export default function App() {
       {isLogged && role !== 'app_admin' && !enAppMovil && !enPaginaPublica && <AnthonyWidget />}
       {/* Chat "Que lo haga Lazarillo": también en el alta (ahí el widget no se muestra). */}
       {isLogged && role !== 'app_admin' && !enPaginaPublica && <AnthonyChat />}
+      {/* «Tené Lazarillo en tu inicio» (Diego 07/12/2026): celular desde el navegador y, al terminar el alta, también en la compu. */}
+      {isLogged && role !== 'app_admin' && !enPaginaPublica && <SugerirApp />}
       {/* Ajuste a medida "aviso_cliente": mensaje del equipo para este cliente/negocio (13/11). */}
       {isLogged && role !== 'app_admin' && !enAppMovil && <AvisoAjuste />}
 
@@ -319,6 +325,9 @@ export default function App() {
                    (el selector justamente sirve para elegir negocio cuando
                     hay varios y aún no se seleccionó uno) ── */}
               <Route path="/seleccionar-negocio" element={<SelectorNegocio />} />
+              {/* Link único de un artículo o insumo (Diego 07/12/2026): /a/147-1565, /i/147-812 */}
+              <Route path="/a/:clave" element={<IrAlArticulo />} />
+              <Route path="/i/:clave" element={<IrAlArticulo tipo="insumo" />} />
               {/* Panel de super usuarios (13/11): no depende de tener negocio; lo valida la página y el back. */}
               <Route path="/super" element={<SuperPanel />} />
 

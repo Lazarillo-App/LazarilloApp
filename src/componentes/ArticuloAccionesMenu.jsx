@@ -28,6 +28,9 @@ import { obtenerAgrupaciones, moveItemsBetweenGroups } from '../servicios/apiAgr
 import ExcluirListasModal from './ExcluirListasModal';
 import { SX_BOTON_2L, LineaDestino } from './ChipNegocio';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
+import MarcarRevisionDialog from './MarcarRevisionDialog';
+import { useAccess } from '@/context/AccessContext';
 import MoverRubroDialog from './MoverRubroDialog';
 
 const getNum = (v) => Number(v ?? 0);
@@ -820,10 +823,15 @@ function ArticuloAccionesMenu({
 
   // Recorrido de Anthony la primera vez que se abre el menú (10/11): una frase por opción, solo de
   // las opciones que se ven para este artículo.
-  const refsMenu = { editar: useRef(null), rubro: useRef(null), promo: useRef(null), discontinuar: useRef(null),
+  // Marcar para revisión desde la tabla (Diego 07/12/2026: «sumá en los ⋮ la función de marcar para
+  // revisión como está dentro de la receta»). Marca el artículo entero, con nota y a quién le toca.
+  const { isStaff } = useAccess() || {};
+  const [marcarOpen, setMarcarOpen] = useState(false);
+  const refsMenu = { marcar: useRef(null), editar: useRef(null), rubro: useRef(null), promo: useRef(null), discontinuar: useRef(null),
     quitar: useRef(null), mover: useRef(null), crearAgr: useRef(null), excluir: useRef(null), eliminar: useRef(null) };
   const pasosMenu = [
     { k: 'editar', t: <>Cambiás el <b>nombre</b>, el <b>precio</b>, el rubro o el código del artículo.</> },
+    ...(!isStaff ? [{ k: 'marcar', t: <><b>Marcar para revisión</b>: le dejás una nota a quien tiene que revisar la receta y le llega el aviso.</> }] : []),
     { k: 'rubro', t: <>Lo pasás a otro <b>rubro o subrubro</b>, que es la categoría de la carta.</> },
     ...(!esPromo && !ocultas.has('crearPromo') ? [{ k: 'promo', t: <>Armás una <b>promo</b> a partir de este artículo (un 2x1, un combo) con su propio costo.</> }] : []),
     { k: 'discontinuar', t: <>Si ya no lo vendés, lo <b>sacás de la vista</b> sin borrarlo. Lo podés reactivar cuando quieras.</> },
@@ -875,6 +883,12 @@ function ArticuloAccionesMenu({
           <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>
           <ListItemText>Editar artículo</ListItemText>
         </MenuItem>
+        {!isStaff && (
+          <MenuItem ref={refsMenu.marcar} onClick={() => { handleClose(); setTimeout(() => setMarcarOpen(true), 0); }}>
+            <ListItemIcon><OutlinedFlagIcon fontSize="small" /></ListItemIcon>
+            <ListItemText>Marcar para revisión…</ListItemText>
+          </MenuItem>
+        )}
         <MenuItem ref={refsMenu.rubro} onClick={openMoverRubro}>
           <ListItemIcon><DriveFileMoveIcon fontSize="small" /></ListItemIcon>
           <ListItemText>Mover a otro rubro…</ListItemText>
@@ -936,6 +950,11 @@ function ArticuloAccionesMenu({
       {recMenu.visible && pasoMenu && (
         <SpotlightTour key={pasoMenu.k} targetRef={refsMenu[pasoMenu.k]} pose={recMenu.paso === 1 ? 'presenta' : 'senala'} placement="bottom"
           text={pasoMenu.t} {...recMenu.props(recMenu.paso)} />
+      )}
+
+      {marcarOpen && (
+        <MarcarRevisionDialog open onClose={() => setMarcarOpen(false)} businessId={effectiveBusinessId}
+          items={[{ tipo: 'articulo', id: articuloIdNum }]} titulo={`Marcar para revisión: ${articuloDisplayName}`} />
       )}
 
       {/* ── Modal unificado "Mover a…" ── */}

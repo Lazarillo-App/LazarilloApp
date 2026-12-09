@@ -86,6 +86,8 @@ import { showAlert } from '@/servicios/appAlert';
 import SelectorRevisor from '../SelectorRevisor';
 import { downwardMenuProps } from '@/utils/menuProps';
 import EditarItemModal from '@/componentes/EditarItemModal';
+import AvisoPosArticulo from './AvisoPosArticulo';
+import CopiarLinkArticulo from '@/componentes/CopiarLinkArticulo';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
 import AgregarIngredienteCelular from './AgregarIngredienteCelular';
@@ -2624,6 +2626,8 @@ export default function RecetaModal({
                         </IconButton>
                       </Tooltip>
                     )}
+                    {/* 📋 Link único del artículo o insumo (Diego 07/12/2026): copia código + nombre + link. */}
+                    {articulo?.id && <CopiarLinkArticulo id={articulo.id} nombre={artNombre} tipo={modoInsumo ? 'insumo' : 'articulo'} size={14} dataTour="rec-copiar" />}
                   </Stack>
                   {/* El nombre se edita acá (ya no hay campo «Nombre» en el cuerpo). Las flechas ‹ › van pegadas
                       al nombre (Diego 12/11): antes la › quedaba al final del encabezado y la ‹ corría la descripción. */}
@@ -2907,6 +2911,11 @@ export default function RecetaModal({
           {consultaCel && agregarCelOpen && (
             <AgregarIngredienteCelular open onClose={() => setAgregarCelOpen(false)} onAgregar={agregarIngredienteCel}
               insumos={insumos} articulos={allArticulos} conArticulos={promoMode || modoPromoNueva} excluirArticuloId={articulo?.id} />
+          )}
+          {/* Artículo creado en Lazarillo: sin código del POS, o sin elegir qué nombre queda al vincular
+              (Diego 07/12/2026). En la Ficha lo resuelve el campo «Cód. del POS». */}
+          {conPestanasArt && !verFicha && !consultaCel && Number(articulo?.id) < 0 && (
+            <AvisoPosArticulo articuloId={articulo.id} onIrFicha={() => setTabArt('ficha')} />
           )}
           {/* ── BODY ── */}
           {/* minHeight 0: el cuerpo es lo que cede si no entra todo, así el pie y los botones
