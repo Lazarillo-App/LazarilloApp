@@ -77,7 +77,9 @@ const accesoReferencia = (m, n) => (m.negocios || []).filter((x) => x.assignment
   .sort((a, b) => Number(b.scopeType === n.scopeType && b.scopeId === n.scopeId) - Number(a.scopeType === n.scopeType && a.scopeId === n.scopeId))[0] || null;
 
 function FilaNegocio({ n, persona, equipo = [], esYo, puedeInvitarAdmin, busy, onQuitar, onGuardado }) {
-  const { isOwner, businesses = [] } = useAccess() || {};
+  const { isOwner, isAdmin, permisos, businesses = [] } = useAccess() || {};
+  // Dueño o Administración completa del negocio (sin rol a medida) pueden asignar/cambiar cualquier rol (salvo Dueño).
+  const puedeRolesAdmin = isOwner || (isAdmin && (!permisos || permisos.esAdministracion || permisos.porDefecto));
   const editando = true; // siempre a la vista (sin lápiz)
   const [rol, setRol] = useState(valorRol(n));
   const [rolesMedida, setRolesMedida] = useState([]);
@@ -100,9 +102,9 @@ function FilaNegocio({ n, persona, equipo = [], esYo, puedeInvitarAdmin, busy, o
   const cargarSubroles = () => RolesAPI.listStaff(bizDeFila).then((st) => { setSubroles(st?.subroles || []); return st?.subroles || []; }).catch(() => []);
   useEffect(() => {
     if (!editando || !bizDeFila) return;
-    if (isOwner) RolesAPI.list(bizDeFila).then(setRolesMedida).catch(() => setRolesMedida([]));
+    if (puedeRolesAdmin) RolesAPI.list(bizDeFila).then(setRolesMedida).catch(() => setRolesMedida([]));
     cargarSubroles();
-  }, [editando, isOwner, n.scopeType, n.scopeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editando, puedeRolesAdmin, n.scopeType, n.scopeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const crearSubrol = async () => {
     const nombre = String(creando || '').trim();
@@ -145,9 +147,9 @@ function FilaNegocio({ n, persona, equipo = [], esYo, puedeInvitarAdmin, busy, o
   const referencias = useMemo(() => equipo
     .filter((m) => m.email !== persona?.email)
     .map((m) => ({ m, ref: accesoReferencia(m, n) }))
-    .filter(({ ref }) => ref && (isOwner || (ref.role !== 'owner' && (puedeInvitarAdmin || ref.role === 'staff'))))
+    .filter(({ ref }) => ref && (isOwner || (ref.role !== 'owner' && (puedeRolesAdmin || ref.role === 'staff'))))
     .sort((a, b) => String(a.m.alias || a.m.email).localeCompare(String(b.m.alias || b.m.email))),
-  [equipo, persona?.email, n, isOwner, puedeInvitarAdmin]);
+  [equipo, persona?.email, n, isOwner, puedeRolesAdmin]);
 
   const elegirIgualA = (email) => {
     setIgualA(email);
@@ -182,8 +184,8 @@ function FilaNegocio({ n, persona, equipo = [], esYo, puedeInvitarAdmin, busy, o
         ...(ajustesCopia && role !== 'owner' ? { ajustes: ajustesCopia } : {}),
         ...(role === 'staff' ? { customRoleId: rol.startsWith('staff:') ? Number(rol.slice(6)) : null } : {}),
         sectorIds: role === 'staff' ? Array.from(sectorIds) : [],
-        // Solo el dueño toca el rol a medida (null = Administración completa).
-        ...(isOwner && role === 'admin' ? { customRoleId: esMedida ? Number(rol.slice(4)) : null } : {}),
+        // Dueño o Administración completa pueden asignar rol a medida (null = Administración completa).
+        ...(puedeRolesAdmin && role === 'admin' ? { customRoleId: esMedida ? Number(rol.slice(4)) : null } : {}),
       });
       try { window.dispatchEvent(new CustomEvent('team:changed')); } catch {}
       setIgualA(''); setAjustesCopia(null);
@@ -197,8 +199,8 @@ function FilaNegocio({ n, persona, equipo = [], esYo, puedeInvitarAdmin, busy, o
 
   // Co-dueño (Diego 14/11/2026): un Dueño puede cambiar a otro Dueño; el titular solo pasando la titularidad.
   const puedeEditar = !!n.assignmentId && !n.esTitular && (n.role !== 'owner' || isOwner);
-  // Ajustes solo para esta persona: el Dueño a cualquiera; el resto solo al Staff.
-  const puedeAjustar = !!n.assignmentId && n.role !== 'owner' && (isOwner || n.role === 'staff');
+  // Ajustes solo para esta persona: Dueño o Administración completa a cualquiera (no dueño); rol a medida solo al Staff.
+  const puedeAjustar = !!n.assignmentId && n.role !== 'owner' && (puedeRolesAdmin || n.role === 'staff');
   const nAjustes = cantidadAjustes(n.ajustes);
   const bizTitularidad = n.scopeType === 'business' ? n.scopeId : bizDeFila;
 
@@ -405,8 +407,9 @@ function PasarTitularidadDialog({ onClose, equipo, yoEmail, businessId, onHecho 
 export default function EditarAccesoModal({ open, onClose, persona, equipo = [], esYo = false, onChanged }) {
   const celDlg = useCelular(); // en el celular, a pantalla completa
   const { items: allBusinesses, activeId } = useBusiness() || {};
-  const { canDo, isOwner } = useAccess() || {};
+  const { canDo, isOwner, isAdmin, permisos } = useAccess() || {};
   const puedeInvitarAdmin = canDo?.('invite_admin');
+  const puedeRolesAdmin = isOwner || (isAdmin && (!permisos || permisos.esAdministracion || permisos.porDefecto));
 
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -429,13 +432,13 @@ export default function EditarAccesoModal({ open, onClose, persona, equipo = [],
   // organización); al elegir negocio se recargan con los de ése (Diego 10/11/2026: «no veo el de gerente»).
   const bizParaRoles = nuevoBizId || activeId || allBusinesses?.[0]?.id || null;
   useEffect(() => {
-    if (!isOwner || !bizParaRoles) { setRolesMedidaNuevo([]); return; }
+    if (!puedeRolesAdmin || !bizParaRoles) { setRolesMedidaNuevo([]); return; }
     let alive = true;
     RolesAPI.list(bizParaRoles)
       .then((l) => { if (alive) setRolesMedidaNuevo((Array.isArray(l) ? l : []).filter((r) => !r.es_administracion && !r.esAdministracion)); })
       .catch(() => { if (alive) setRolesMedidaNuevo([]); });
     return () => { alive = false; };
-  }, [isOwner, bizParaRoles]);
+  }, [puedeRolesAdmin, bizParaRoles]);
   useEffect(() => {
     if (nuevoRol.startsWith('rol:') && !rolesMedidaNuevo.some((r) => `rol:${r.id}` === nuevoRol)) setNuevoRol('admin');
   }, [rolesMedidaNuevo]); // eslint-disable-line react-hooks/exhaustive-deps
