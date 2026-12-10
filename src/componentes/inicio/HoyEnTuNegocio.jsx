@@ -1,5 +1,5 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -106,9 +106,12 @@ function noticias(data) {
       titulo: `¿A ${lindo(r.nombre)} le falta algo?`,
       linea: <span>Cuesta el <b>{pc(r.pct)}</b> del precio; {r.otras === 1 ? 'la otra' : `las otras ${r.otras}`} de {lindo(r.subrubro)}, el {pc(r.pctSubrubro)}.</span>,
       cuerpo: r.falta
-        ? <>{r.faltaEn} de {r.otras + 1} llevan {lindo(r.falta)} y esta no. Si va, cargalo; si no, todo bien.</>
-        : <>Puede faltarle un ingrediente o tener una cantidad baja. Si está bien, ignorala.</>,
+        ? <>{r.faltaEn} de {r.otras + 1} llevan {lindo(r.falta)} y esta no. Si va, cargalo; si no, tocá «No le falta nada».</>
+        : <>Puede faltarle un ingrediente o tener una cantidad baja. Si está bien, tocá «No le falta nada»: ese costo queda como el correcto.</>,
       accion: 'Abrir la receta', articulo: { id: r.articleId, nombre: r.nombre },
+      // «No le falta nada» (Diego 10/12/2026): su costo % queda como el correcto y no vuelve a salir
+      // mientras la receta no baje más de un 10 % de ahí.
+      ok: { articleId: r.articleId },
     });
   }
   for (const e of data.cumples || []) {
@@ -174,7 +177,7 @@ function ComprasDeInsumo({ insumo, businessId, celular, onClose }) {
 }
 
 // ── Compu: tarjetas de noticia ──────────────────────────────────────────────────────────────────
-function Noticia({ n, onAccion }) {
+function Noticia({ n, onAccion, onOk }) {
   const a = AREA[n.area];
   const tono = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
   return (
@@ -196,13 +199,19 @@ function Noticia({ n, onAccion }) {
             {n.accion}
           </button>
         )}
+        {n.ok && onOk && (
+          <button type="button" onClick={() => onOk(n)}
+            style={{ alignSelf: 'stretch', height: 36, borderRadius: 10, border: `1px solid ${C.line2}`, background: C.white, color: C.tinta, fontFamily: SORA, fontWeight: 600, fontSize: 12.5, cursor: 'pointer' }}>
+            No le falta nada
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
 // ── Celular: lista corta ────────────────────────────────────────────────────────────────────────
-function FilaCelular({ n, primera, onAccion }) {
+function FilaCelular({ n, primera, onAccion, onOk }) {
   const a = AREA[n.area];
   const color = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
   const tocable = !!n.accion;
@@ -215,6 +224,12 @@ function FilaCelular({ n, primera, onAccion }) {
         <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 13.5, color: C.tinta, lineHeight: 1.3 }}>{n.titulo}</div>
         {n.linea && <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{n.linea}</div>}
         <div style={{ fontSize: 12, color: C.txt3, marginTop: 2, lineHeight: 1.4 }}>{n.cuerpo}</div>
+        {n.ok && onOk && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onOk(n); }} onKeyDown={(e) => e.stopPropagation()}
+            style={{ marginTop: 6, height: 44, padding: '0 14px', borderRadius: 10, border: `1px solid ${C.line2}`, background: C.white, color: C.tinta, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+            No le falta nada
+          </button>
+        )}
       </div>
       {tocable && <span aria-hidden style={{ color: C.txt3, fontSize: 18, alignSelf: 'center' }}>›</span>}
     </div>
@@ -296,7 +311,7 @@ function ChipsArea({ lista, area, setArea, celular }) {
 // ── Compu: carrusel con flechas (hook: devuelve las flechas para el título y la pista) (se desliza de a una página; también con trackpad o el dedo) ────
 const ANCHO_MIN = 240;
 const GAP = 12;
-function useCarrusel({ items, onAccion, area }) {
+function useCarrusel({ items, onAccion, onOk, area }) {
   const ref = React.useRef(null);
   const [nodo, setNodo] = React.useState(null);   // la pista aparece recién cuando llegan los datos
   const [ancho, setAncho] = React.useState(0);
@@ -336,7 +351,7 @@ function useCarrusel({ items, onAccion, area }) {
           style={{ display: 'flex', gap: GAP, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', alignItems: 'stretch', minWidth: 0, flex: 1 }}>
           {items.map((n) => (
             <div key={n.key} style={{ flex: `0 0 ${tarjeta}px`, width: tarjeta, scrollSnapAlign: 'start', display: 'flex' }}>
-              <Noticia n={n} onAccion={onAccion} />
+              <Noticia n={n} onAccion={onAccion} onOk={onOk} />
             </div>
           ))}
         </div>
@@ -361,7 +376,16 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const area = areaSel !== 'todas' && listaTodas.some((n) => n.area === areaSel) ? areaSel : 'todas';
   const filtrada = area === 'todas' ? listaTodas : listaTodas.filter((n) => n.area === area);
   const onAccionRef = React.useRef(null);
-  const carrusel = useCarrusel({ items: filtrada, onAccion: (n) => onAccionRef.current?.(n), area });
+  const queryClient = useQueryClient();
+  // «No le falta nada»: sale al instante de la lista (si el servidor falla, vuelve con el próximo refresco).
+  const onOk = (n) => {
+    const id = n.ok.articleId;
+    const clave = ['hoy-en-tu-negocio', businessId];
+    queryClient.setQueryData(clave, (d) => (d ? { ...d, recetas: (d.recetas || []).filter((r) => r.articleId !== id) } : d));
+    http(`/businesses/${businessId}/hoy/recetas/${id}/ok`, { method: 'POST', body: {}, withBusinessId: false })
+      .catch(() => queryClient.invalidateQueries({ queryKey: clave }));
+  };
+  const carrusel = useCarrusel({ items: filtrada, onAccion: (n) => onAccionRef.current?.(n), onOk, area });
   if (!businessId || isError) return null;
   const setArea = (k) => { setAreaSel(k); setTodos(false); try { localStorage.setItem(CLAVE_AREA, k); } catch { /* sin almacenamiento */ } };
 
@@ -425,7 +449,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
 
       {data && !sinDatos && !(celular && min) && lista.length > 0 && (celular ? (
         <div style={{ background: C.white, border: `1px solid ${C.line2}`, borderRadius: 14, overflow: 'hidden' }}>
-          {visibles.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={onAccion} />)}
+          {visibles.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={onAccion} onOk={onOk} />)}
           {!todos && filtrada.length > LIM && (
             <button type="button" onClick={() => setTodos(true)}
               style={{ width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${C.line2}`, background: C.white, color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
