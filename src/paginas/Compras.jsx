@@ -327,6 +327,11 @@ export default function Compras() {
   const listaVista = (
     <div>
       {chips}
+      {qListo && estado.datos?.aproximado && !estado.cargando && (
+        <div style={{ fontSize: 13, color: T.txt2, margin: '0 2px 8px' }}>
+          No hay «{qListo}». Te mostramos lo más parecido.
+        </div>
+      )}
       {estado.error && <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No pudimos traer las compras. Probá de nuevo en un rato.</div>}
       {sinCompras && <SinCompras onCargar={() => navigate('/gestion')} />}
       {!sinCompras && !estado.error && (
