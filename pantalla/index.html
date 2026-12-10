@@ -35,6 +35,9 @@
     #pagina { font-weight: 800; font-size: 1.125rem; color: #fff; background: #5BC2EA; border-radius: 0.75rem; padding: 0.125rem 0.625rem; margin-right: 1rem; }
     #cabeza .marca { font-weight: 800; letter-spacing: .14em; font-size: 0.8125rem; color: #5BC2EA; }
     #tarjetas { padding: 0.75rem 1rem 1rem; display: flex; flex-wrap: wrap; align-items: flex-start; }
+    #tarjetas.cols { flex-wrap: nowrap; }
+    .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+    #tarjetas.cols .tarjeta { width: auto; }
     .tarjeta { width: 13.75rem; margin: 0 0.75rem 1.25rem; }
     .titulo { font-weight: 800; font-size: 1.3125rem; text-align: center; text-transform: uppercase; line-height: 1.05; margin-bottom: 0.5rem; }
     .tarjeta.nuevo { background: #FFF6D6; border-radius: 6px; box-shadow: 0 0 0 0.375rem #FFF6D6, 0 0 0 0.5rem #F2B705; }
@@ -171,11 +174,12 @@
           '<div class="titulo">' + esc(p.nombre) + '</div>' + obsP + filas + '</div>';
       }
       $('tarjetas').innerHTML = html || '<div class="vacio">Esta plaza todavía no tiene productos.</div>';
+      cartas = html ? tarjetasDe() : [];
       mostrar('espera', false); mostrar('plaza', true);
       ajustar();
     }
 
-    // Se agranda para leer de lejos (~5 tarjetas por fila en Full HD) y se achica si no entra: la TV no scrollea.
+    // Usa el tamaño más grande que entra en la pantalla (ver ajustar): la TV no scrollea.
     // Todo está en rem: se escala cambiando el tamaño de letra de la página (sin transform ni zoom, que en
     // los navegadores de TV crean capas de video que gastan memoria).
     // Si ni al 55 % entra (tablero #25: plazas con muchos productos), en vez de cortar se muestra por
@@ -217,22 +221,48 @@
       if (paginas.length > 1) timerPag = setInterval(function () { verPagina((pagina + 1) % paginas.length); }, CADA_PAGINA);
     }
 
+    // Llena la pantalla (Diego 10/12/2026: con 7 productos quedaba media TV vacía y el zoom del navegador no
+    // cambiaba nada, porque la página se reajusta sola). Las tarjetas van en columnas tipo «muro»: cada una
+    // cae en la columna más corta, así una receta corta no deja un hueco debajo. Se busca el tamaño más
+    // grande que entra a lo alto y a lo ancho (de ×2,2 para abajo, de a 7 % y después se afina de a 1 %).
+    // Los lugares libres de la plaza no ocupan lugar acá (como en el celular). Si ni al 55 % entra, vuelve a
+    // filas y pasa por páginas.
+    var cartas = [];
+    function plano(el) { el.innerHTML = ''; el.className = ''; for (var i = 0; i < cartas.length; i++) el.appendChild(cartas[i]); }
+    function columnas(el, z) {
+      var reales = [];
+      for (var i = 0; i < cartas.length; i++) if (cartas[i].children.length) reales.push(cartas[i]);
+      var ancho = el.clientWidth - 32 * z, una = 15.25 * 16 * z; // tarjeta 13,75rem + márgenes 1,5rem
+      var n = Math.max(1, Math.min(reales.length, Math.floor(ancho / una)));
+      el.innerHTML = ''; el.className = 'cols';
+      var cols = [], alto = [];
+      for (var c = 0; c < n; c++) { var d = document.createElement('div'); d.className = 'col'; el.appendChild(d); cols.push(d); alto.push(0); }
+      for (var k = 0; k < reales.length; k++) {
+        var m = 0;
+        for (var q = 1; q < n; q++) if (alto[q] < alto[m] - 1) m = q;
+        cols[m].appendChild(reales[k]); alto[m] = cols[m].offsetHeight;
+      }
+    }
     function ajustar() {
       var html = document.documentElement, el = $('tarjetas');
       paginas = []; if (timerPag) { clearInterval(timerPag); timerPag = null; }
-      var ts0 = tarjetasDe(); for (var i0 = 0; i0 < ts0.length; i0++) ts0[i0].style.display = '';
+      for (var i0 = 0; i0 < cartas.length; i0++) cartas[i0].style.display = '';
       mostrar('pagina', false);
-      var base = Math.max(1, window.innerWidth / 1280), z = base;
-      html.style.fontSize = (16 * z) + 'px';
-      for (var i = 0; i < 14; i++) {
+      if (!cartas.length) return;
+      var base = Math.max(1, window.innerWidth / 1280), MIN = base * 0.55, MAX = base * 2.2, z = MAX;
+      var entra = function () {
+        return el.offsetHeight <= window.innerHeight - $('cabeza').offsetHeight && el.scrollWidth <= el.clientWidth + 1;
+      };
+      var probar = function (v) { html.style.fontSize = (16 * v) + 'px'; columnas(el, v); return entra(); };
+      while (z > MIN && !probar(z)) z = Math.max(MIN, z * 0.93);
+      for (var f = 0; f < 6 && z < MAX && probar(z * 1.01); f++) z = z * 1.01;
+      if (!probar(z)) {
+        // Ni al mínimo entra: filas como antes y páginas que rotan.
+        z = MIN; html.style.fontSize = (16 * z) + 'px'; plano(el);
         var libre = window.innerHeight - $('cabeza').offsetHeight;
-        if (el.offsetHeight <= libre || z <= base * 0.55) break;
-        z = Math.max(base * 0.55, z * Math.sqrt(libre / el.offsetHeight));
-        html.style.fontSize = (16 * z) + 'px';
+        if (el.offsetHeight > libre) armarPaginas(libre);
       }
       el.setAttribute('data-zoom', z.toFixed(2));
-      var libreFinal = window.innerHeight - $('cabeza').offsetHeight;
-      if (el.offsetHeight > libreFinal) armarPaginas(libreFinal);
     }
     window.addEventListener('resize', ajustar);
 
