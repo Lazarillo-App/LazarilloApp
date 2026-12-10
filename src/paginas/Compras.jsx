@@ -19,6 +19,7 @@ import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import AnalizarLista from '@/componentes/compras/AnalizarLista';
+import ProveedoresWeb from '@/componentes/compras/ProveedoresWeb';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -252,6 +253,8 @@ function Ficha({ insumoId, onVolver, celular }) {
               </div>
             );
           })()}
+
+          <ProveedoresWeb insumoId={ins.id} />
 
           {aca?.compras?.length > 0 && (
             <div style={{ marginTop: 18 }}>
