@@ -15,7 +15,7 @@ import { BusinessesAPI, httpBiz, RecetasAPI, PriceConfigAPI } from "../servicios
 import { BASE, api } from "../servicios/apiBase";
 import { applyCreateGroup, applyAppend, applyRemove, applyMove } from '../utils/groupMutations';
 import { obtenerAgrupaciones, actualizarAgrupacion, eliminarAgrupacion } from "../servicios/apiAgrupaciones";
-import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar, esNuevosGroup, NUEVOS_CANTIDAD } from '../utils/articuloGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar, esNuevosGroup, NUEVOS_CANTIDAD, A_REVISAR_ID, grupoARevisar } from '../utils/articuloGruposEspeciales';
 import { ensureTop20 } from '../servicios/apiAgrupacionesTodo';
 import { emitGroupsChanged } from "../utils/groupsBus";
 import { buildAgrupacionesIndex, findGroupsForQuery } from '../servicios/agrupacionesIndex';
@@ -78,6 +78,8 @@ const ultimaAgrupKey = (bizId) => `lazarillo:ultimaAgrup:menu:${bizId || 'defaul
 const leerUltimaAgrup = (bizId) => {
   try { const n = Number(localStorage.getItem(ultimaAgrupKey(bizId))); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; }
 };
+// Vista automática pedida desde otra pantalla (las noticias del Inicio abren «A revisar», Diego 10/12/2026).
+const leerVistaPedida = () => { try { return sessionStorage.getItem('pendingAgrupacionVista'); } catch { return null; } };
 const VIEW_KEY = 'lazarillo:ventasViewMode';
 
 const norm = (s) => String(s || '').trim().toLowerCase();
@@ -2673,7 +2675,7 @@ export default function ArticulosMain(props) {
     const catsReady = Array.isArray(categorias) && categorias.length > 0;
     // Si hay una última agrupación guardada, esperar a restaurarla (si no,
     // se ve un instante Sin agrupación y después salta).
-    if (!ultimaRestauradaRef.current && leerUltimaAgrup(activeBizId)) return;
+    if (!ultimaRestauradaRef.current && (leerUltimaAgrup(activeBizId) || leerVistaPedida())) return;
     if (!agrupacionSeleccionada && todoGroupId && catsReady) {
       setAgrupacionSeleccionada({ id: Number(todoGroupId), nombre: 'TODO', articulos: [] });
       setFiltroBusqueda('');
@@ -3007,6 +3009,13 @@ export default function ArticulosMain(props) {
     // Primera vez que están los datos: abrir la última agrupación elegida.
     if (!ultimaRestauradaRef.current) {
       ultimaRestauradaRef.current = true;
+      if (leerVistaPedida() === String(A_REVISAR_ID)) {
+        try { sessionStorage.removeItem('pendingAgrupacionVista'); } catch { /* sin almacenamiento */ }
+        setAgrupacionSeleccionada(grupoARevisar);
+        setCategoriaSeleccionada(null);
+        setFiltroBusqueda('');
+        return;
+      }
       const ultimaId = leerUltimaAgrup(activeBizId);
       if (ultimaId) {
         const g = (agrupacionesRich || []).find((x) => Number(x?.id) === ultimaId)

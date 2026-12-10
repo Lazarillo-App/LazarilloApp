@@ -11,6 +11,10 @@ import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import ComprasMiniDetalleModal from '@/componentes/ComprasMiniDetalleModal';
 import ComprasInsumoCelular from '@/componentes/RecetaModal/ComprasInsumoCelular';
+// El modal de receta se abre ahí mismo, en el Inicio (Diego 10/12/2026: «tiene que quedar abierto en el
+// inicio»). Se carga recién al abrirlo: pesa y el Inicio no lo necesita para mostrarse.
+import { A_REVISAR_ID } from '@/utils/articuloGruposEspeciales';
+const RecetaModal = React.lazy(() => import('@/componentes/RecetaModal'));
 
 // «Hoy en tu negocio» (Inicio, pendiente #168 — Diego 30/11/2026). Avisos que salen de datos reales
 // y dicen de dónde salen; el cálculo vive en el servidor (services/hoyEnTuNegocio.js del back).
@@ -98,6 +102,25 @@ function noticias(data) {
       cuerpo: <>{nada ? `La semana anterior fueron ${cant(v.antes)}.` : `${cant(v.ahora)} unidades del ${fecha(v.desde)} al ${fecha(v.hasta)}, contra ${cant(v.antes)} la semana anterior.`}</>,
     });
   }
+  // «A revisar» de Artículos en UN aviso (Diego 10/12/2026: «no quiero que aparezcan individualmente sino
+  // como un lote»): cuántos hay y por qué; el botón abre esa lista en Artículos.
+  const ar = data.aRevisar;
+  if (ar?.n) {
+    const partes = [
+      ar.supera ? `${ar.supera} cuestan más de lo que se cobra` : null,
+      ar.alto ? `${ar.alto} con costo % muy alto` : null,
+      ar.sinCosto ? `${ar.sinCosto} venden y no tienen costo` : null,
+    ].filter(Boolean);
+    grupos.recetas.push({
+      key: 'a-revisar', area: 'recetas', etiqueta: 'Para revisar', tour: 'hoy-recetas', revisar: true,
+      titulo: `${ar.n} ${ar.n === 1 ? 'artículo' : 'artículos'} a revisar`,
+      linea: <span>{partes.join(' · ')}.</span>,
+      cuerpo: ar.sinCosto
+        ? <>Los que venden sin costo suman <b style={{ whiteSpace: 'nowrap' }}>{pesos(ar.ventasSinCosto)}</b> en 30 días ({String(ar.pctSinCosto).replace('.', ',')}{NB}% de lo vendido): de eso no sabés cuánto ganás.</>
+        : <>Revisá la receta o el precio: con esos costos el margen no cierra.</>,
+      accion: 'Ver la lista', vista: 'a-revisar',
+    });
+  }
   // Receta para revisar (Diego 04/12/2026): cuesta mucho menos que las demás de su subrubro.
   for (const r of data.recetas || []) {
     const pc = (v) => `${Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 })}${NB}%`;
@@ -108,7 +131,7 @@ function noticias(data) {
       cuerpo: r.falta
         ? <>{r.faltaEn} de {r.otras + 1} llevan {lindo(r.falta)} y esta no. Si va, cargalo; si no, tocá «No le falta nada».</>
         : <>Puede faltarle un ingrediente o tener una cantidad baja. Si está bien, tocá «No le falta nada»: ese costo queda como el correcto.</>,
-      accion: 'Abrir la receta', articulo: { id: r.articleId, nombre: r.nombre },
+      accion: 'Abrir la receta', articulo: { id: r.articleId, nombre: r.nombre, precio: r.precio },
       // «No le falta nada» (Diego 10/12/2026): su costo % queda como el correcto y no vuelve a salir
       // mientras la receta no baje más de un 10 % de ahí.
       ok: { articleId: r.articleId },
@@ -370,6 +393,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const [todos, setTodos] = React.useState(false);
   const [min, setMin] = React.useState(leerMin);
   const [insumo, setInsumo] = React.useState(null);
+  const [receta, setReceta] = React.useState(null);
   const [areaSel, setAreaSel] = React.useState(leerArea);
   const navigate = useNavigate();
   const listaTodas = noticias(data);
@@ -397,13 +421,14 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   for (const n of lista) { if (!vistos.has(n.tour)) { vistos.add(n.tour); n.tourAqui = true; } }
   const onAccion = (n) => {
     if (n.link) { navigate(n.link); return; }
-    if (n.insumo) setInsumo(n.insumo);
-    if (n.articulo) {
-      // Artículos busca el artículo y abre su receta (pendingAbrirReceta, en TablaArticulos).
-      try { sessionStorage.setItem('pendingFocusArticulo', String(n.articulo.id)); sessionStorage.setItem('pendingAbrirReceta', String(n.articulo.id)); } catch { /* */ }
-      window.dispatchEvent(new CustomEvent('focus:pendingArticulo', { detail: { id: n.articulo.id } }));
+    if (n.vista === 'a-revisar') {
+      // Artículos abre directo en «A revisar» (ArticulosMain levanta pendingAgrupacionVista).
+      try { sessionStorage.setItem('pendingAgrupacionVista', String(A_REVISAR_ID)); } catch { /* sin almacenamiento */ }
       navigate('/menu');
+      return;
     }
+    if (n.insumo) setInsumo(n.insumo);
+    if (n.articulo) setReceta(n.articulo);
   };
   onAccionRef.current = onAccion;
   const toggleMin = () => { setMin((m) => { try { localStorage.setItem(CLAVE_MIN, m ? '0' : '1'); } catch { /* sin almacenamiento */ } return !m; }); };
@@ -413,6 +438,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const resumen = [
     data?.cargas?.length ? `${data.cargas.length} para revisar` : null,
     data?.cambios?.length ? `${data.cambios.length} ${data.cambios.length === 1 ? 'cambio' : 'cambios'} de precio` : null,
+    data?.aRevisar?.n ? `${data.aRevisar.n} ${data.aRevisar.n === 1 ? 'artículo' : 'artículos'} a revisar` : null,
     data?.recetas?.length ? `${data.recetas.length} ${data.recetas.length === 1 ? 'receta' : 'recetas'} para revisar` : null,
     data?.ventas?.length ? `${data.ventas.length} de ventas` : null,
     data?.cumples?.length ? `${data.cumples.length === 1 ? '1 cumpleaños' : `${data.cumples.length} cumpleaños`}` : null,
@@ -473,6 +499,13 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
         </div>
       )}
 
+      {receta && (
+        <React.Suspense fallback={null}>
+          <RecetaModal open onClose={() => setReceta(null)} articulo={receta}
+            businessId={businessId} activeBizId={businessId} recetasElaborados={{}}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['hoy-en-tu-negocio', businessId] })} />
+        </React.Suspense>
+      )}
       {insumo && <ComprasDeInsumo insumo={insumo} businessId={businessId} celular={celular} onClose={() => setInsumo(null)} />}
     </section>
   );
