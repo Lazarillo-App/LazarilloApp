@@ -2,7 +2,6 @@
 // RRHH › Cronogramas — modales (asignar, fila completa, turno, fecha especial,
 // + Semana, Vaciar, calendario) y la imagen para WhatsApp.
 import React, { useState, useEffect, useMemo } from 'react';
-import * as XLSX from 'xlsx';
 import { RrhhAPI } from '../servicios/apiRrhh';
 import CampoFecha from '../componentes/CampoFecha';
 import {
@@ -1134,7 +1133,7 @@ function ModalNovedades({ mesInicial, onCerrar, onCambio }) {
     const antes = `${b.entrada || 'turno'}${b.salida ? `–${b.salida}` : ''} · ${b.horas ?? n.horas} h`;
     return antes === hoy ? hoy : `${antes} → ${hoy}`;
   };
-  const exportar = () => {
+  const exportar = async () => {
     const filas = (items || []).map((n) => ({
       Empleado: n.empleado, Fecha: n.fecha, Novedad: NOVEDAD[n.novedad?.tipo]?.label || '', Nota: n.novedad?.nota || '',
       Espacio: n.espacio || '', Turno: n.turno || '', Horario: horarioTxt(n),
@@ -1142,6 +1141,7 @@ function ModalNovedades({ mesInicial, onCerrar, onCambio }) {
     const filasVac = vacs.map((v) => ({ Empleado: v.empleado, Desde: v.desde, Hasta: v.hasta, 'Días': v.dias, 'Días en el mes': diasDentro(v, desde, hasta), Nota: v.nota || '' }));
     if (!filas.length && !filasVac.length) return;
     const ancho = (fs) => Object.keys(fs[0]).map((k) => ({ wch: Math.max(10, k.length + 2, ...fs.map((x) => String(x[k] ?? '').length + 1)) }));
+    const XLSX = await import('xlsx'); // se baja recién al exportar (08/12/2026: la app pesaba 900 KB más)
     const libro = XLSX.utils.book_new();
     if (filas.length) { const hoja = XLSX.utils.json_to_sheet(filas); hoja['!cols'] = ancho(filas); XLSX.utils.book_append_sheet(libro, hoja, 'Novedades'); }
     if (filasVac.length) { const hv = XLSX.utils.json_to_sheet(filasVac); hv['!cols'] = ancho(filasVac); XLSX.utils.book_append_sheet(libro, hv, 'Vacaciones'); }

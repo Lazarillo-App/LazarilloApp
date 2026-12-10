@@ -2,7 +2,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton, Tooltip, Stack, CircularProgress, Typography } from '@mui/material';
 import InsertChartOutlinedIcon from '@mui/icons-material/InsertChartOutlined';
-import VentasMiniGraficoModal from './VentasMiniGraficoModal';
+// El gráfico (recharts, ~560 KB) se baja recién al abrirlo (08/12/2026).
+const VentasMiniGraficoModal = React.lazy(() => import('./VentasMiniGraficoModal'));
 import { useVentasSeries } from '../hooks/useVentasSeries';
 
 const toNum = (v) => {
@@ -185,7 +186,7 @@ function VentasCell({
             </IconButton>
           </Tooltip>
 
-          <VentasMiniGraficoModal
+          {openModal && <React.Suspense fallback={null}><VentasMiniGraficoModal
             open={openModal}
             onClose={handleCloseModal}
             articuloNombre={articuloNombre}
@@ -197,7 +198,7 @@ function VentasCell({
               if (!gb || gb === groupBy) return;
               setGroupBy(gb);
             }}
-          />
+          /></React.Suspense>}
         </>
       )}
     </Stack>

@@ -6,7 +6,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBusiness } from '@/context/BusinessContext';
-import AsistenteOnboarding from '@/componentes/asistente/AsistenteOnboarding';
+// El asistente (~340 KB) se baja aparte, solo al entrar acá (08/12/2026).
+const AsistenteOnboarding = React.lazy(() => import('@/componentes/asistente/AsistenteOnboarding'));
 
 export default function AltaRetomar() {
   const { active, activeBusinessId, refetchBusinesses } = useBusiness() || {};
@@ -24,7 +25,7 @@ export default function AltaRetomar() {
     descripcion: p.perfil?.descripcion || '',
   };
   return (
-    <AsistenteOnboarding
+    <React.Suspense fallback={null}><AsistenteOnboarding
       key={activeBusinessId}
       businessId={activeBusinessId}
       negocioInicial={negocio}
@@ -35,6 +36,6 @@ export default function AltaRetomar() {
         window.dispatchEvent(new CustomEvent('business:created')); // refresca permisos y guard
         navigate('/menu');
       }}
-    />
+    /></React.Suspense>
   );
 }

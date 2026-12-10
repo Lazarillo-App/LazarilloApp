@@ -34,7 +34,6 @@ import { ensureActiveBusiness } from './utils/ensureActiveBusiness';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { BusinessesAPI } from './servicios/apiBusinesses';
 import { obtenerAgrupaciones as apiObtenerAgrupaciones } from './servicios/apiAgrupaciones';
-import AsistenteOnboarding from './componentes/asistente/AsistenteOnboarding';
 import SugerirApp from './componentes/SugerirApp';
 import Login from './paginas/Login';
 // La landing (con sus capturas en base64) se baja aparte: quien entra a la app no la descarga (08/12/2026).
