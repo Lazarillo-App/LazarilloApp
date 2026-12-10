@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import RecurrentesModal from './RecurrentesModal';
 import { Box, Tooltip } from '@mui/material';
 import { fmtMillones, DIA_SEMANA_CORTO } from '@/gestion/proyeccion';
+import { textoAjuste } from '@/gestion/proyeccionGastos';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 const pct1 = (x) => `${(x * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`;
@@ -167,13 +168,20 @@ export function ProyeccionEgresos({ e, anio, corte, ventasProy, children }) {
       <Fila izq="Variable estimado" der={fmtMillones(e.variable)} />
       <Sep />
       <Tenue sx={{ mb: 0.5, display: 'flex', justifyContent: 'space-between' }}><span>Por rubro</span><span>% s/ ventas proy.</span></Tenue>
-      {top.map((r) => <Fila key={r.rubro} izq={capital(r.rubro)} der={fmtMillones(r.total) + sv(r.total)} />)}
+      {top.map((r) => (
+        <Box key={r.rubro}>
+          <Fila izq={capital(r.rubro)} der={fmtMillones(r.total) + sv(r.total)} />
+          {textoAjuste(r) && <Tenue sx={{ fontSize: 11, mt: -0.25, mb: 0.5 }}>{textoAjuste(r)}</Tenue>}
+        </Box>
+      ))}
       {otros > 0.5 && <Fila izq="Otros" der={fmtMillones(otros) + sv(otros)} />}
       <Box sx={{ mt: 0.5, opacity: 0.8 }}><Fila izq="Total" der={fmtMillones(e.total) + sv(e.total)} /></Box>
       <Sep />
       <Tenue>
         Mercaderías: food cost de los meses cerrados{e.foodCost != null ? ` (${Math.round(e.foodCost * 100)}%)` : ''} × ventas proyectadas.
-        El resto de los rubros, su promedio. Nunca menos que lo cargado + lo que falta cargar.
+        El resto, lo normal de los 3 meses anteriores (sin aguinaldo) × la suba de temporada si se repitió
+        los 2 años anteriores; en junio y diciembre, como mínimo, medio sueldo más sus cargas. Nunca menos
+        que lo cargado + lo que falta cargar.
       </Tenue>
       <RevisarArca />
     </Box>
