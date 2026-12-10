@@ -1,0 +1,376 @@
+// src/paginas/Compras.jsx — Rentabilidad › Compras › «¿Cuánto pago?» (Diego 10/12/2026)
+//
+// «Estoy en el celu y quiero saber cuánto pago los huevos por maple, en este negocio y en el resto.»
+// Buscador de insumos (los mismos de Recetas) → ficha con la última compra, el precio de cada mes y lo
+// que pagan los otros negocios de la organización que el usuario puede abrir.
+//
+// Pensada primero para el celular: lista de tarjetas y la ficha a pantalla completa. En escritorio,
+// lista a la izquierda y ficha a la derecha. Datos: GET /insumos/precios-compra y
+// /insumos/:id/precios-compra (back services/comprasPrecios.js). Nada atado a un POS: sale de las
+// compras ya cargadas en Lazarillo. Solo lectura.
+// El objetivo grande de Compras (armar los pedidos) viene después: esta pantalla es su base.
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useBusiness } from '@/context/BusinessContext';
+import { api } from '@/servicios/apiBase';
+import { useCelular, EncabezadoPagina } from '@/componentes/base';
+import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasosHeader';
+import { useSectorGuia } from '@/componentes/asistente/guias';
+import { useRecorrido } from '@/hooks/useRecorrido';
+import SpotlightTour from '@/componentes/SpotlightTour';
+
+const T = {
+  txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
+  celeste: '#5BC2EA', celesteDeep: '#2492C8', celesteBg: '#EAF6FC', suba: '#c2410c', subaBg: '#FDF0E8',
+  baja: '#1a9c6e', bajaBg: '#E7F6EF', fondo: '#F6F8FB',
+};
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+const precio = (v) => (v == null ? '—'
+  : `$ ${Number(v).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const entero = (v) => `$ ${Math.round(Number(v) || 0).toLocaleString('es-AR')}`;
+const cant = (v) => Number(v).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+const pctTxt = (x) => `${Math.abs(x * 100).toFixed(Math.abs(x) < 0.1 ? 1 : 0).replace('.', ',')}%`;
+const fechaCorta = (f) => {
+  if (!f) return '';
+  const s = String(f).slice(0, 10).split('-');
+  return `${s[2]}/${s[1]}${s[0] !== String(new Date().getFullYear()) ? `/${s[0].slice(2)}` : ''}`;
+};
+const porQue = (ins) => (ins?.envase ? `por ${ins.envase.nombre} (${cant(ins.envase.factor)} ${ins.unidad || 'u'})` : `por ${ins?.unidad || 'unidad'}`);
+
+function Variacion({ v, chico }) {
+  if (v == null || !Number.isFinite(v) || Math.abs(v) < 0.005) {
+    return v == null ? null : <span style={{ fontSize: chico ? 12 : 13, color: T.txt3 }}>= igual</span>;
+  }
+  const sube = v > 0;
+  return (
+    <span style={{
+      fontSize: chico ? 12 : 13, fontWeight: 600, color: sube ? T.suba : T.baja, background: sube ? T.subaBg : T.bajaBg,
+      borderRadius: 6, padding: '2px 6px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+    }}>{sube ? '▲' : '▼'} {pctTxt(v)}</span>
+  );
+}
+
+// Precio de cada mes (12 barras). El último mes se ve pleno; los anteriores, atenuados.
+function BarrasMeses({ meses }) {
+  const vals = meses.map((m) => Number(m.precio) || 0);
+  const max = Math.max(...vals, 1);
+  if (!meses.length) return null;
+  return (
+    <div data-tour="com-meses" style={{ marginTop: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 64 }}>
+        {meses.map((m, i) => (
+          <div key={m.mes} title={`${MES[Number(m.mes.slice(5)) - 1]} ${m.mes.slice(2, 4)}: ${precio(m.precio)}`}
+            style={{
+              flex: 1, minWidth: 0, height: `${Math.max(6, (vals[i] / max) * 100)}%`, borderRadius: 3,
+              background: T.celeste, opacity: i === meses.length - 1 ? 1 : 0.4,
+            }} />
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+        {meses.map((m, i) => (
+          <div key={m.mes} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 10.5, color: T.txt3 }}>
+            {meses.length <= 6 || i % 2 === (meses.length - 1) % 2 ? MES[Number(m.mes.slice(5)) - 1] : ''}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FilaInsumo({ ins, elegido, onClick }) {
+  const sinAca = ins.precio == null;
+  return (
+    <button type="button" onClick={onClick} style={{
+      display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 60, padding: '10px 14px',
+      border: 'none', borderBottom: `1px solid ${T.line2}`, background: elegido ? T.celesteBg : '#fff',
+      textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: T.txt,
+    }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ins.nombre}</div>
+        <div style={{ fontSize: 12, color: T.txt3, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {sinAca ? 'No lo comprás en este negocio' : `${porQue(ins)} · ${fechaCorta(ins.fecha)}`}
+        </div>
+      </div>
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+        <div style={{ fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: sinAca ? T.txt3 : T.txt }}>
+          {sinAca ? precio(ins.otros?.precio) : precio(ins.precio)}
+        </div>
+        <div style={{ marginTop: 3, minHeight: 18 }}>
+          {sinAca ? <span style={{ fontSize: 12, color: T.txt3 }}>otro negocio</span> : <Variacion v={ins.variacion} chico />}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function Ficha({ insumoId, onVolver, celular }) {
+  const [estado, setEstado] = useState({ cargando: true });
+  const [porUnidad, setPorUnidad] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    setEstado({ cargando: true });
+    api(`/insumos/${insumoId}/precios-compra`)
+      .then((d) => { if (vivo) setEstado({ datos: d }); })
+      .catch(() => { if (vivo) setEstado({ error: true }); });
+    return () => { vivo = false; };
+  }, [insumoId]);
+
+  const d = estado.datos;
+  const ins = d?.insumo;
+  const f = porUnidad && ins?.envase ? 1 / ins.envase.factor : 1;
+  const aca = d?.negocios?.find((n) => n.actual);
+  const otros = d?.negocios?.filter((n) => !n.actual) || [];
+  const unidadTxt = porUnidad || !ins?.envase ? (ins?.unidad || 'unidad') : ins.envase.nombre;
+
+  return (
+    <div data-tour="com-ficha" style={{
+      background: '#fff', border: celular ? 'none' : `1px solid ${T.line}`, borderRadius: celular ? 0 : 12,
+      padding: celular ? '4px 2px 24px' : '18px 20px', minWidth: 0,
+    }}>
+      {celular && (
+        <button type="button" onClick={onVolver} style={{
+          height: 44, border: 'none', background: 'none', color: T.celesteDeep, fontSize: 15, fontWeight: 600,
+          padding: 0, cursor: 'pointer', fontFamily: 'inherit',
+        }}>‹ Compras</button>
+      )}
+      {estado.cargando && <div style={{ padding: '24px 0', color: T.txt3, fontSize: 14 }}>Cargando…</div>}
+      {estado.error && <div style={{ padding: '24px 0', color: T.txt2, fontSize: 14 }}>No pudimos traer las compras de este insumo. Probá de nuevo en un rato.</div>}
+      {ins && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontFamily: "'Sora', sans-serif", fontSize: 19, fontWeight: 600, color: T.txt, lineHeight: 1.25 }}>{ins.nombre}</div>
+              <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>Precio por {unidadTxt}{d.conImpuestos ? ', con impuestos' : ', sin impuestos'}</div>
+            </div>
+            {ins.envase && (
+              <div style={{ display: 'flex', border: `1px solid ${T.line}`, borderRadius: 8, overflow: 'hidden', flexShrink: 0 }}>
+                {[[false, ins.envase.nombre], [true, ins.unidad || 'u']].map(([v, t]) => (
+                  <button key={t} type="button" onClick={() => setPorUnidad(v)} style={{
+                    height: celular ? 44 : 36, minWidth: 48, padding: '0 10px', border: 'none', fontFamily: 'inherit', fontSize: 13, cursor: 'pointer',
+                    background: porUnidad === v ? T.celeste : '#fff', color: porUnidad === v ? '#fff' : T.txt2, fontWeight: 600,
+                  }}>{t}</button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {aca?.ultima ? (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ fontSize: 12.5, color: T.txt2, fontWeight: 600 }}>{aca.nombre}</div>
+              <div style={{ fontSize: 30, fontWeight: 700, color: T.txt, fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
+                {precio(aca.ultima.precio * f)}
+              </div>
+              <div style={{ fontSize: 13, color: T.txt2, marginTop: 2 }}>
+                Última compra {fechaCorta(aca.ultima.fecha)} · {cant(aca.ultima.cantidad / f)} {unidadTxt} · {entero(aca.ultima.importe)}
+                {aca.ultima.proveedor ? ` · ${aca.ultima.proveedor}` : ''}
+              </div>
+              <BarrasMeses meses={aca.meses.map((m) => ({ ...m, precio: m.precio * f }))} />
+            </div>
+          ) : (
+            <div style={{ marginTop: 14, padding: 12, background: T.fondo, borderRadius: 10, fontSize: 13.5, color: T.txt2 }}>
+              <b style={{ color: T.txt }}>{aca?.nombre || 'Este negocio'}</b> no lo compró en el último año.
+            </div>
+          )}
+
+          {otros.length > 0 && (
+            <div data-tour="com-otros" style={{ marginTop: 18 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>En tus otros negocios</div>
+              {otros.map((n) => {
+                const dif = n.ultima && aca?.ultima ? n.ultima.precio / aca.ultima.precio - 1 : null;
+                return (
+                  <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, borderTop: `1px solid ${T.line2}` }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 14, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.nombre}</div>
+                      {n.ultima && <div style={{ fontSize: 12, color: T.txt3 }}>{fechaCorta(n.ultima.fecha)}{n.ultima.proveedor ? ` · ${n.ultima.proveedor}` : ''}</div>}
+                    </div>
+                    {n.ultima ? (
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{precio(n.ultima.precio * f)}</div>
+                        {dif != null && <div style={{ fontSize: 11.5, color: T.txt3 }}>{Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif > 0 ? 'más caro' : 'más barato'}`}</div>}
+                      </div>
+                    ) : <span style={{ fontSize: 13, color: T.txt3 }}>No lo compra</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {aca?.compras?.length > 0 && (
+            <div style={{ marginTop: 18 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>Últimas compras</div>
+              {aca.compras.slice(0, 10).map((c, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
+                  <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
+                  <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {cant(c.cantidad / f)} {unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
+                  </span>
+                  <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{precio(c.precio * f)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Pantalla vacía: ejemplo atenuado (vive solo acá, nunca se guarda) y el primer paso.
+const EJEMPLO = [
+  { id: 'e1', nombre: 'Huevos', unidad: 'U', envase: { nombre: 'Maple', factor: 30 }, fecha: '2026-12-09', precio: 5833.33, variacion: 0.08 },
+  { id: 'e2', nombre: 'Queso cremoso', unidad: 'kg', envase: null, fecha: '2026-12-07', precio: 9850, variacion: -0.03 },
+  { id: 'e3', nombre: 'Aceite girasol', unidad: 'l', envase: { nombre: 'Bidón', factor: 5 }, fecha: '2026-12-02', precio: 14200, variacion: 0 },
+];
+function SinCompras({ onCargar }) {
+  return (
+    <div>
+      <div style={{ border: `1.5px solid ${T.celeste}`, borderRadius: 12, padding: 16, background: T.celesteBg, marginBottom: 14 }}>
+        <div style={{ fontWeight: 700, color: T.txt, fontSize: 15 }}>Todavía no hay compras en este negocio</div>
+        <div style={{ color: T.txt2, fontSize: 13.5, marginTop: 4, lineHeight: 1.45 }}>
+          Acá vas a ver cuánto pagás cada insumo. Se llena solo cuando tu POS manda las facturas, o cuando las cargás vos.
+        </div>
+        <button type="button" onClick={onCargar} style={{
+          marginTop: 12, height: 44, padding: '0 18px', borderRadius: 9, border: 'none', background: T.celeste,
+          color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit',
+        }}>Cargar una factura</button>
+      </div>
+      <div style={{ fontSize: 12, color: T.txt3, marginBottom: 6 }}>Ejemplo de cómo se va a ver</div>
+      <div aria-hidden style={{ opacity: 0.45, pointerEvents: 'none', border: `1px solid ${T.line}`, borderRadius: 12, overflow: 'hidden' }}>
+        {EJEMPLO.map((e) => <FilaInsumo key={e.id} ins={e} />)}
+      </div>
+    </div>
+  );
+}
+
+const PASOS_GUIA = [
+  { k: 'com-titulo', t: <>En <b>Compras</b> buscás cualquier insumo y ves cuánto lo pagaste, en este negocio y en los otros. Sale de las compras que ya están en Lazarillo: las de tu POS y las facturas que cargás.</> },
+  { k: 'com-buscar', t: <>Escribí parte del nombre, por ejemplo <b>huevo</b>. El precio va por la unidad en la que comprás: si viene en maple, caja o bidón, por envase.</> },
+  { k: 'com-orden', t: <><b>Recientes</b> muestra lo último que compraste; <b>Más subieron</b> pone arriba lo que más aumentó contra la compra de hace un mes.</> },
+  { k: 'com-lista', t: <>Tocá un insumo para ver su <b>ficha</b>: la última compra, el precio de cada mes y cuánto lo pagan tus otros negocios.</> },
+];
+function GuiaPasoCompras({ activo, sinDatos }) {
+  const pasosHeader = usePasosHeader();
+  const sector = useSectorGuia('compras');
+  const presentes = usePasosPresentes(PASOS_GUIA, 'compras', true);
+  const todos = presentes.concat(pasosHeader).filter((p) => !sector || p.s === sector);
+  const rec = useRecorrido('compras', todos.length, activo && presentes.length > 0, { sinDatos });
+  const paso = todos[rec.paso - 1];
+  if (!rec.visible || !paso) return null;
+  return <SpotlightTour key={paso.k} targetRef={paso.ref} pose={rec.paso === 1 ? 'presenta' : 'senala'}
+    placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
+}
+
+export default function Compras() {
+  const celular = useCelular();
+  const navigate = useNavigate();
+  const { activeBusinessId } = useBusiness() || {};
+  const bizId = Number(activeBusinessId) || null;
+  const [q, setQ] = useState('');
+  const [qListo, setQListo] = useState('');
+  const [orden, setOrden] = useState('recientes');
+  const [estado, setEstado] = useState({ cargando: true });
+  const [elegido, setElegido] = useState(null);
+  const cache = useRef(new Map());
+
+  // Escribir no dispara un pedido por letra: espera 250 ms.
+  useEffect(() => { const t = setTimeout(() => setQListo(q.trim()), 250); return () => clearTimeout(t); }, [q]);
+  // Al cambiar de negocio se vuelve a la lista (la ficha es de otro negocio).
+  useEffect(() => { cache.current.clear(); setElegido(null); }, [bizId]);
+
+  useEffect(() => {
+    if (!bizId) return undefined;
+    const clave = `${bizId}|${qListo}|${orden}`;
+    const guardado = cache.current.get(clave);
+    if (guardado) { setEstado({ datos: guardado }); return undefined; }
+    let vivo = true;
+    // La lista anterior queda en pantalla mientras llega la nueva (no se vacía).
+    setEstado((e) => ({ ...e, cargando: true, error: false }));
+    api(`/insumos/precios-compra?q=${encodeURIComponent(qListo)}&orden=${orden}`)
+      .then((d) => { if (!vivo) return; cache.current.set(clave, d); setEstado({ datos: d }); })
+      .catch(() => { if (vivo) setEstado({ error: true }); });
+    return () => { vivo = false; };
+  }, [bizId, qListo, orden]);
+
+  const lista = estado.datos?.insumos || [];
+  const sinCompras = !qListo && !estado.cargando && !estado.error && estado.datos && lista.length === 0;
+  const elegidoId = elegido ?? (!celular ? lista[0]?.id : null);
+
+  const buscador = (
+    <div data-tour="com-buscar" style={{
+      display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px', borderRadius: 9,
+      border: `1.5px solid ${T.line}`, background: '#fff', flex: 1, minWidth: 0, width: celular ? '100%' : 320,
+    }}>
+      <span aria-hidden style={{ color: T.txt3, fontSize: 16 }}>⌕</span>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar un insumo: huevo, queso…"
+        aria-label="Buscar un insumo" style={{
+          border: 'none', outline: 'none', flex: 1, minWidth: 0, fontSize: 16, fontFamily: 'inherit', color: T.txt, background: 'transparent',
+        }} />
+      {q && <button type="button" aria-label="Borrar búsqueda" onClick={() => setQ('')} style={{
+        border: 'none', background: 'none', color: T.txt3, fontSize: 18, cursor: 'pointer', width: 44, height: 44, marginRight: -10,
+      }}>×</button>}
+    </div>
+  );
+
+  const chips = !qListo && !sinCompras && (
+    <div data-tour="com-orden" style={{ display: 'flex', gap: 8, margin: '0 0 10px' }}>
+      {[['recientes', 'Recientes'], ['subas', 'Más subieron']].map(([v, t]) => (
+        <button key={v} type="button" onClick={() => setOrden(v)} style={{
+          height: celular ? 44 : 36, padding: '0 16px', borderRadius: 22, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+          border: `1.5px solid ${orden === v ? T.celeste : T.line}`, background: orden === v ? T.celesteBg : '#fff',
+          color: orden === v ? T.celesteDeep : T.txt2,
+        }}>{t}</button>
+      ))}
+    </div>
+  );
+
+  const listaVista = (
+    <div>
+      {chips}
+      {estado.error && <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No pudimos traer las compras. Probá de nuevo en un rato.</div>}
+      {sinCompras && <SinCompras onCargar={() => navigate('/gestion')} />}
+      {!sinCompras && !estado.error && (
+        <div data-tour="com-lista" style={{ border: `1px solid ${T.line}`, borderRadius: 12, overflow: 'hidden', background: '#fff', opacity: estado.cargando && lista.length ? 0.6 : 1 }}>
+          {estado.cargando && !lista.length && <div style={{ padding: 16, color: T.txt3, fontSize: 14 }}>Cargando…</div>}
+          {!estado.cargando && qListo && !lista.length && (
+            <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No encontramos «{qListo}» entre los insumos con compras del último año.</div>
+          )}
+          {lista.map((ins) => (
+            <FilaInsumo key={ins.id} ins={ins} elegido={!celular && ins.id === elegidoId} onClick={() => setElegido(ins.id)} />
+          ))}
+        </div>
+      )}
+      {!sinCompras && !qListo && lista.length > 0 && (
+        <div style={{ fontSize: 12, color: T.txt3, marginTop: 8 }}>Lo comprado en los últimos 90 días. Para ver otro insumo, buscalo.</div>
+      )}
+    </div>
+  );
+
+  if (!bizId) return <div style={{ padding: 24, color: T.txt2 }}>Elegí un negocio para ver sus compras.</div>;
+
+  // Celular con un insumo elegido: la ficha ocupa la pantalla.
+  if (celular && elegido) {
+    return (
+      <div style={{ padding: '0 14px', color: T.txt }}>
+        <Ficha insumoId={elegido} celular onVolver={() => setElegido(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: celular ? '14px 14px 32px' : '22px 28px 40px', color: T.txt, maxWidth: 1180, margin: '0 auto' }}>
+      <EncabezadoPagina
+        titulo={<span data-tour="com-titulo">Compras</span>}
+        bajada="¿Cuánto pagás cada insumo? En este negocio y en los otros."
+        acciones={buscador}
+      />
+      {celular ? listaVista : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 420px) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
+          {listaVista}
+          {elegidoId ? <Ficha insumoId={elegidoId} /> : <div />}
+        </div>
+      )}
+      <GuiaPasoCompras activo={!estado.cargando} sinDatos={sinCompras} />
+    </div>
+  );
+}

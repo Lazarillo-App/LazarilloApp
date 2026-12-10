@@ -15,6 +15,7 @@ export const GUIAS = [
   { id: 'menu_accion', grupo: 'Recetas', titulo: 'Acciones de un artículo', detalle: 'Editar, mover, armar una promo o discontinuar', ruta: '/menu', claves: 'editar mover promo promoción combo discontinuar menú tres puntos' },
   { id: 'crear_articulo', grupo: 'Recetas', titulo: 'Crear un artículo', detalle: 'Dar de alta un artículo a mano', ruta: '/menu', claves: 'alta artículo nuevo producto a mano' },
   { id: 'receta', grupo: 'Recetas', titulo: 'Receta de un artículo', detalle: 'Ingredientes, rendimiento, promo, vincular, foto y paso a paso', ruta: '/menu', sectores: ['datos', 'ingredientes', 'encabezado', 'pie'], claves: 'ingredientes rendimiento merma promo vincular foto paso a paso cocina costo receta elaborado' },
+  { id: 'compras', grupo: 'Recetas', titulo: 'Compras: ¿cuánto pago?', detalle: 'El precio de cada insumo, acá y en tus otros negocios', ruta: '/compras', claves: 'compras precio cuanto pago insumo proveedor maple caja última compra subió aumento otros negocios celular' },
   { id: 'presupuestador', grupo: 'Recetas', titulo: 'Presupuestador', detalle: 'Proyectar los precios 6 meses para cotizar eventos', ruta: '/presupuestador', claves: 'presupuesto cotizar evento aumento precio futuro meses inflación canasta ipc índice proyección cliente' },
   { id: 'hoy_negocio', grupo: 'Recetas', titulo: 'Hoy en tu negocio', detalle: 'Noticias por área: cambios de precio, cargas para revisar, ventas y cumpleaños', ruta: '/inicio', claves: 'inicio avisos noticias suba aumento precio insumo compras revisar carga unidad top 20' },
   { id: 'tableros', grupo: 'Operación', titulo: 'Tableros de la cocina', detalle: 'Plazas, la lámina de cada producto y la TV', ruta: '/tableros', sectores: ['tablero', 'header'], claves: 'plaza despacho cocina barra lámina tv pantalla armado' },
@@ -47,7 +48,7 @@ export function linkGuia(g, sector = null) {
   return `${window.location.origin}/guia/${g.id}${sector ? `/${sector}` : ''}`;
 }
 
-const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 /** Busca guías por título, detalle, módulo, sectores y palabras clave. Todas las palabras
  *  tienen que aparecer (en cualquier orden). */
 export function buscarGuias(q, lista = GUIAS) {

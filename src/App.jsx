@@ -52,6 +52,7 @@ const Conciliacion = lazy(() => import('./paginas/Conciliacion'));
 const MovimientosBancarios = lazy(() => import('./paginas/MovimientosBancarios'));
 const Clientes = lazy(() => import('./paginas/Clientes'));
 const Presupuestador = lazy(() => import('./paginas/Presupuestador'));
+const Compras = lazy(() => import('./paginas/Compras'));
 const GuiaCompras = lazy(() => import('./paginas/GuiaCompras'));
 const GuiaApp = lazy(() => import('./paginas/GuiaApp'));
 import MercadoPagoVuelta from './paginas/MercadoPagoVuelta';
@@ -386,6 +387,8 @@ export default function App() {
                 {/* Rentabilidad › Presupuestador (pendiente #187). Sube oculto: solo lo ven los super
                     usuarios hasta que lo habiliten en Panel super › Funciones por negocio. */}
                 <Route path="/presupuestador" element={<FuncionVisible id="presupuestador"><RequireAdminOrOwner><RequireSeccion seccion="recetas"><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Presupuestador /></Suspense></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
+                {/* Rentabilidad › Compras: ¿cuánto pago cada insumo? (Diego 10/12/2026). */}
+                <Route path="/compras" element={<FuncionVisible id="compras"><RequireAdminOrOwner><RequireSeccion seccion="recetas"><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><Compras /></Suspense></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/gestion" element={<FuncionVisible id="resultados"><RequireAdminOrOwner><RequireSeccion seccion={['resultados', 'carga']}><PanelOCelular /></RequireSeccion></RequireAdminOrOwner></FuncionVisible>} />
                 <Route path="/gestion/conceptos" element={<RequireAdminOrOwner><RequireSeccion seccion="conceptos"><GestionConceptos /></RequireSeccion></RequireAdminOrOwner>} />
                 <Route path="/gestion/medios-pago" element={<RequireAdminOrOwner><RequireSeccion seccion="medios"><GestionMediosPago /></RequireSeccion></RequireAdminOrOwner>} />
