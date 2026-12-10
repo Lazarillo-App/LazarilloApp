@@ -332,7 +332,7 @@ export default function PlazaPage() {
   if (!data) return <Stack alignItems="center" sx={{ py: 8 }}><CircularProgress size={26} /></Stack>;
 
   return (
-    <Box sx={{ bgcolor: '#fff', minHeight: '100%', px: 3, py: 2 }}>
+    <Box sx={{ bgcolor: '#fff', minHeight: '100%', px: { xs: 2, sm: 3 }, py: 2 }}>
       <GuiaTableros activo={!receta && !insumoEq && !sumando && !tv} sinDatos={false} clave={`${data.plaza.id}:${data.productos.length}`} pasos={[
         { k: 'tab-plaza', s: 'tablero', t: <>Esta es la plaza <b>{data.plaza.nombre}</b>: un puesto de despacho. Su tablero es la lámina de armado de cada producto, para que se arme siempre igual.</> },
         { k: 'tab-tarjeta', tour: 'tab-vista', ref: primeraTarjeta, s: 'tablero', t: <>Cada tarjeta es un producto con sus ingredientes y cantidades, tal como su <b>receta</b>. Tocá el nombre y abrís la receta: lo que cambies ahí se ve acá.</> },
@@ -341,21 +341,23 @@ export default function PlazaPage() {
         { k: 'tab-productos', s: 'tablero', t: <>Con <b>+ Productos</b> sumás o sacás productos de esta plaza.</> },
         { k: 'tab-tv', s: 'tablero', t: <>Con <b>TV</b> vinculás la pantalla de la cocina: muestra esta plaza sola, todos los días.</> },
       ]} />
-      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2.5 }}>
-        <Box data-tour="tab-plaza" sx={{ flex: 1, minWidth: 0 }}>
+      {/* Celular (Diego 10/12/2026, «Mejorar!»): nombre y zoom arriba; MOSTRAR y las acciones (TV · + Productos ·
+          Armar) en su propia fila a todo el ancho, de 44 px. En escritorio queda todo en una fila como antes. */}
+      <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', sm: 'nowrap' }, alignItems: 'center', columnGap: { xs: 1, sm: 2 }, rowGap: 1.25, mb: 2.5 }}>
+        <Box data-tour="tab-plaza" sx={{ flex: '1 1 0', minWidth: 0 }}>
           <Typography sx={{ fontFamily: "'Sora', sans-serif", fontWeight: 800, fontSize: '1.15rem', lineHeight: 1.2 }}>{data.plaza.nombre}</Typography>
           <Typography variant="caption" color="text.secondary">
             {data.plaza.sectorNombre} · {data.productos.length} producto{data.productos.length !== 1 ? 's' : ''}
             {armando ? ' · ⋮⋮ arrastrá a cualquier lugar · tocá un color para cambiarlo · ✕ quita' : ''}
           </Typography>
         </Box>
-        {error && <Alert severity="error" onClose={() => setError(null)} sx={{ py: 0 }}>{error}</Alert>}
+        {error && <Alert severity="error" onClose={() => setError(null)} sx={{ py: 0, order: { xs: 2, sm: 0 }, flexBasis: { xs: '100%', sm: 'auto' } }}>{error}</Alert>}
         {/* Qué muestran los ingredientes de esta plaza; cada uno puede tener el suyo desde su panel. */}
         {data.puedeArmar && armando && (
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0, order: { xs: 3, sm: 0 }, flexBasis: { xs: '100%', sm: 'auto' } }}>
             <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'text.secondary', letterSpacing: '.04em' }}>MOSTRAR</Typography>
             <ToggleButtonGroup exclusive size="small" value={data.plaza.mostrar || 'peso'} onChange={(_, v) => { if (v && v !== data.plaza.mostrar) mostrarDePlaza(v); }}
-              sx={{ height: 34, '& .MuiToggleButton-root': { px: 1.5, textTransform: 'none', fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap' } }}>
+              sx={{ height: { xs: 44, sm: 34 }, flex: { xs: 1, sm: 'none' }, '& .MuiToggleButton-root': { flex: { xs: 1, sm: 'none' }, px: 1.5, textTransform: 'none', fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap' } }}>
               <ToggleButton value="peso">Peso</ToggleButton>
               <ToggleButton value="obs">Observación</ToggleButton>
               <ToggleButton value="ambos">Ambos</ToggleButton>
@@ -364,38 +366,36 @@ export default function PlazaPage() {
         )}
         {/* Zoom de las tarjetas: A− 100 % A+ (lo ve cualquiera que mire la plaza). */}
         {!!data.productos.length && (
-          <Stack direction="row" alignItems="center" sx={{ flexShrink: 0, height: 34, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+          <Stack direction="row" alignItems="center" sx={{ flexShrink: 0, order: { xs: 1, sm: 0 }, height: { xs: 44, sm: 34 }, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
             <Tooltip title="Achicar"><span><Button onClick={() => cambiarZoom(-1)} disabled={zoom === ZOOMS[0]} aria-label="Achicar tarjetas"
-              sx={{ minWidth: 34, height: 34, borderRadius: 0, fontWeight: 700, fontSize: '0.78rem' }}>A−</Button></span></Tooltip>
+              sx={{ minWidth: { xs: 40, sm: 34 }, height: { xs: 44, sm: 34 }, borderRadius: 0, fontWeight: 700, fontSize: '0.78rem' }}>A−</Button></span></Tooltip>
             <Box component="button" type="button" onClick={() => { setZoom(1); try { localStorage.setItem('tableros.zoom', '1'); } catch { /* sin storage */ } }} title="Volver al 100 %"
-              sx={{ border: 0, borderLeft: '1px solid', borderRight: '1px solid', borderColor: 'divider', bgcolor: 'transparent', height: 34, width: 60, px: 0, whiteSpace: 'nowrap', font: 'inherit', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', color: 'text.secondary', cursor: 'pointer' }}>
+              sx={{ border: 0, borderLeft: '1px solid', borderRight: '1px solid', borderColor: 'divider', bgcolor: 'transparent', height: { xs: 44, sm: 34 }, width: { xs: 48, sm: 60 }, px: 0, whiteSpace: 'nowrap', font: 'inherit', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', color: 'text.secondary', cursor: 'pointer' }}>
               {Math.round(zoom * 100)}%
             </Box>
             <Tooltip title="Agrandar"><span><Button onClick={() => cambiarZoom(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="Agrandar tarjetas"
-              sx={{ minWidth: 34, height: 34, borderRadius: 0, fontWeight: 700, fontSize: '0.95rem' }}>A+</Button></span></Tooltip>
+              sx={{ minWidth: { xs: 40, sm: 34 }, height: { xs: 44, sm: 34 }, borderRadius: 0, fontWeight: 700, fontSize: '0.95rem' }}>A+</Button></span></Tooltip>
           </Stack>
         )}
-        {/* «TV» (Diego 14/11/2026): la TV de la cocina muestra esta plaza sola, todos los días. */}
         {data.puedeArmar && (
-          <Button data-tour="tab-tv" size="small" variant="outlined" disableElevation startIcon={<TvOutlinedIcon />} onClick={() => setTv(true)}
-            sx={{ height: 34, whiteSpace: 'nowrap' }}>
-            TV
-          </Button>
+          <Stack direction="row" spacing={{ xs: 1, sm: 2 }} sx={{ order: { xs: 4, sm: 0 }, flexBasis: { xs: '100%', sm: 'auto' }, flexShrink: 0,
+            '& .MuiButton-root': { height: { xs: 44, sm: 34 }, whiteSpace: 'nowrap', flex: { xs: 1, sm: 'none' } } }}>
+            {/* «TV» (Diego 14/11/2026): la TV de la cocina muestra esta plaza sola, todos los días. */}
+            <Button data-tour="tab-tv" size="small" variant="outlined" disableElevation startIcon={<TvOutlinedIcon />} onClick={() => setTv(true)}
+              sx={{ flex: { xs: '0 0 auto !important', sm: 'none' }, minWidth: { xs: 72, sm: 64 } }}>
+              TV
+            </Button>
+            {/* «+ Productos» (Diego 12/11/2026): sumar o sacar productos sin ir a Configuración. */}
+            <Button data-tour="tab-productos" size="small" variant="outlined" disableElevation onClick={() => setSumando(true)}>
+              + Productos
+            </Button>
+            <Button data-tour="tab-armar" size="small" variant={armando ? 'contained' : 'outlined'} disableElevation
+              startIcon={armando ? <CheckIcon /> : <EditOutlinedIcon />} onClick={() => setArmando((v) => !v)}>
+              {armando ? 'Listo' : 'Armar'}
+            </Button>
+          </Stack>
         )}
-        {/* «+ Productos» (Diego 12/11/2026): sumar o sacar productos sin ir a Configuración. */}
-        {data.puedeArmar && (
-          <Button data-tour="tab-productos" size="small" variant="outlined" disableElevation onClick={() => setSumando(true)} sx={{ height: 34, whiteSpace: 'nowrap' }}>
-            + Productos
-          </Button>
-        )}
-        {data.puedeArmar && (
-          <Button data-tour="tab-armar" size="small" variant={armando ? 'contained' : 'outlined'} disableElevation
-            startIcon={armando ? <CheckIcon /> : <EditOutlinedIcon />} onClick={() => setArmando((v) => !v)}
-            sx={{ height: 34, whiteSpace: 'nowrap' }}>
-            {armando ? 'Listo' : 'Armar'}
-          </Button>
-        )}
-      </Stack>
+      </Box>
       {!data.productos.length ? (
         <Typography data-tour="tab-vacia" color="text.secondary" sx={{ py: 6, textAlign: 'center' }}>Esta plaza todavía no tiene productos. Sumalos con «+ Productos».</Typography>
       ) : (
