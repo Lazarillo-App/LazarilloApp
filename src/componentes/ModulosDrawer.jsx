@@ -10,7 +10,7 @@ import { useFuncionesOcultas, estaOculta } from '@/funciones';
 const SECCION_DE_MODULO = {
   resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh',
   'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
-  recetas: 'recetas', presupuestador: 'recetas', tableros: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
+  recetas: 'recetas', presupuestador: 'recetas', compras: 'recetas', tableros: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
 };
 
 /**
@@ -55,7 +55,9 @@ const GROUPS = [
       // (Panel super › Funciones por negocio).
       { id: 'presupuestador', label: 'Presupuestador', emoji: '🧮', to: '/presupuestador', claves: 'aumentos precios meses clientes eventos presupuesto lista inflacion' },
       { id: 'stock', label: 'Stock', emoji: '📦', to: null, claves: 'inventario existencias' },
-      { id: 'compras', label: 'Compras', emoji: '🛒', to: null, claves: 'pedidos proveedores' },
+      // Compras › ¿Cuánto pago? (Diego 10/12/2026): precio de cada insumo, acá y en los otros negocios.
+      // Los pedidos (objetivo grande del módulo) vienen después.
+      { id: 'compras', label: 'Compras', emoji: '🛒', to: '/compras', claves: 'pedidos proveedores precio cuanto pago insumo huevo maple compra' },
     ],
   },
   {
