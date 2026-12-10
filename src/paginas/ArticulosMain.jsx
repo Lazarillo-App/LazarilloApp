@@ -237,6 +237,7 @@ export default function ArticulosMain(props) {
   });
 
   const [priceListsConfigOpen, setPriceListsConfigOpen] = useState(false);
+
   const {
     lists: priceLists,
     byList: priceListsByList,
@@ -717,6 +718,7 @@ export default function ArticulosMain(props) {
     barraGestion.setAlertaVentas?.(alertaVentasRes || null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeBizId, costsConfigData]);
+
   // `reloadKey` es la señal genérica de "algo cambió afuera, refrescar todo" (sync de
   // MaxiRest terminada, botón Actualizar, etc.) — antes forzaba el refetch porque estaba
   // en el array de deps de los efectos de fetch; ahora que esos fetches están cacheados,
@@ -1195,6 +1197,7 @@ export default function ArticulosMain(props) {
       setFavoriteGroupId(null);
       return;
     }
+
     // ✅ Resetear inmediatamente al cambiar de negocio para evitar selección cruzada
     setFavoriteGroupId(null);
 
