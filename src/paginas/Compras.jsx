@@ -18,6 +18,7 @@ import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasos
 import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
+import AnalizarLista from '@/componentes/compras/AnalizarLista';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -266,6 +267,7 @@ function SinCompras({ onCargar }) {
 const PASOS_GUIA = [
   { k: 'com-titulo', t: <>En <b>Compras</b> buscás cualquier insumo y ves cuánto lo pagaste, en este negocio y en los otros. Sale de las compras que ya están en Lazarillo: las de tu POS y las facturas que cargás.</> },
   { k: 'com-buscar', t: <>Escribí parte del nombre, por ejemplo <b>huevo</b>. El precio va por la unidad en la que comprás: si viene en maple, caja o bidón, por envase.</> },
+  { k: 'com-analizar', t: <>¿Te pasaron una lista de precios? Subila (foto, PDF, Excel o el texto de WhatsApp) y te digo qué te conviene comparado con lo que pagás hoy, y cuánto ahorrarías por mes.</> },
   { k: 'com-orden', t: <><b>Recientes</b> muestra lo último que compraste; <b>Más subieron</b> pone arriba lo que más aumentó contra la compra de hace un mes.</> },
   { k: 'com-lista', t: <>Tocá un insumo para ver su <b>ficha</b>: la última compra, el precio de cada mes y cuánto lo pagan tus otros negocios.</> },
 ];
@@ -291,6 +293,8 @@ export default function Compras() {
   const [orden, setOrden] = useState('recientes');
   const [estado, setEstado] = useState({ cargando: true });
   const [elegido, setElegido] = useState(null);
+  // «Analizar una lista» (pendiente #200): vive al lado de la lista, como la ficha.
+  const [analizando, setAnalizando] = useState(false);
   const cache = useRef(new Map());
 
   // Escribir no dispara un pedido por letra: espera 250 ms.
@@ -344,8 +348,24 @@ export default function Compras() {
     </div>
   );
 
+  const botonLista = !sinCompras && (
+    <button type="button" data-tour="com-analizar" onClick={() => { setAnalizando(true); if (!celular) setElegido(null); }} style={{
+      display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 52, padding: '8px 14px', marginBottom: 12,
+      border: `1.5px solid ${analizando && !celular ? T.celeste : T.line}`, borderRadius: 12, background: analizando && !celular ? T.celesteBg : '#fff',
+      cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+    }}>
+      <span aria-hidden style={{ fontSize: 20 }}>📋</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700, color: T.txt }}>Analizar una lista de precios</span>
+        <span style={{ display: 'block', fontSize: 12, color: T.txt3 }}>Subila y te digo qué te conviene</span>
+      </span>
+      <span aria-hidden style={{ color: T.txt3, fontSize: 18 }}>›</span>
+    </button>
+  );
+
   const listaVista = (
     <div>
+      {botonLista}
       {chips}
       {qListo && estado.datos?.aproximado && !estado.cargando && (
         <div style={{ fontSize: 13, color: T.txt2, margin: '0 2px 8px' }}>
@@ -361,7 +381,7 @@ export default function Compras() {
             <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No encontramos «{qListo}» entre los insumos con compras del último año.</div>
           )}
           {lista.map((ins) => (
-            <FilaInsumo key={ins.id} ins={ins} elegido={!celular && ins.id === elegidoId} onClick={() => setElegido(ins.id)} />
+            <FilaInsumo key={ins.id} ins={ins} elegido={!celular && !analizando && ins.id === elegidoId} onClick={() => { setElegido(ins.id); if (!celular) setAnalizando(false); }} />
           ))}
         </div>
       )}
@@ -373,11 +393,17 @@ export default function Compras() {
 
   if (!bizId) return <div style={{ padding: 24, color: T.txt2 }}>Elegí un negocio para ver sus compras.</div>;
 
-  // Celular con un insumo elegido: la ficha ocupa la pantalla.
-  if (celular && elegido) {
+  // Celular con un insumo elegido: la ficha ocupa la pantalla. El análisis de la lista sigue montado
+  // (oculto) para que al volver de la ficha estén los mismos resultados.
+  if (celular && (elegido || analizando)) {
     return (
       <div style={{ padding: '0 14px', color: T.txt }}>
-        <Ficha insumoId={elegido} celular onVolver={() => setElegido(null)} />
+        {elegido && <Ficha insumoId={elegido} celular onVolver={() => setElegido(null)} />}
+        {analizando && (
+          <div style={{ display: elegido ? 'none' : 'block' }}>
+            <AnalizarLista celular onVolver={() => setAnalizando(false)} onVerInsumo={(id) => setElegido(id)} />
+          </div>
+        )}
       </div>
     );
   }
@@ -392,7 +418,9 @@ export default function Compras() {
       {celular ? listaVista : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 420px) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
           {listaVista}
-          {elegidoId ? <Ficha insumoId={elegidoId} /> : <div />}
+          {analizando
+            ? <AnalizarLista onVolver={() => setAnalizando(false)} onVerInsumo={(id) => { setAnalizando(false); setElegido(id); }} />
+            : elegidoId ? <Ficha insumoId={elegidoId} /> : <div />}
         </div>
       )}
       <GuiaPasoCompras activo={!estado.cargando} sinDatos={sinCompras} />
