@@ -203,11 +203,17 @@ export default function PlazaPage() {
   // tablero, no el header (el zoom del navegador rompía la navegación). Se recuerda en este navegador.
   const ZOOMS = [0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
   const [zoom, setZoom] = useState(() => { try { const z = Number(localStorage.getItem('tableros.zoom')); return ZOOMS.includes(z) ? z : 1; } catch { return 1; } });
-  const cambiarZoom = (paso) => setZoom((z) => {
-    const i = Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(z) + paso));
-    try { localStorage.setItem('tableros.zoom', String(ZOOMS[i])); } catch { /* sin storage */ }
-    return ZOOMS[i];
-  });
+  // Diego 10/12/2026: «el zoom lo cambié desde el celu y no aplica en la pantalla». Quien puede armar la plaza
+  // guarda el tamaño EN la plaza (lo toma la TV en menos de un minuto); los demás, solo en su navegador.
+  const ponerZoom = (z) => {
+    setZoom(z);
+    try { localStorage.setItem('tableros.zoom', String(z)); } catch { /* sin storage */ }
+    if (data?.puedeArmar) {
+      setData((d) => (d ? { ...d, plaza: { ...d.plaza, zoom: z } } : d));
+      PlazasAPI.zoom(id, z).catch((e) => setError(e.message));
+    }
+  };
+  const cambiarZoom = (paso) => ponerZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + paso))]);
   const [receta, setReceta] = useState(null); // { id, nombre } del producto abierto
   const [insumoEq, setInsumoEq] = useState(null); // { id, nombre, articleId }: «+ Crear equivalencia»
   const [aviso, setAviso] = useState('');
@@ -229,6 +235,9 @@ export default function PlazaPage() {
   if (negocioInicial.current == null && activeId != null) negocioInicial.current = activeId;
   const cambioNegocio = negocioInicial.current != null && activeId != null && String(activeId) !== String(negocioInicial.current);
   useEffect(() => { if (cambioNegocio) return; setData(null); setArmando(false); cargar(); }, [cargar, activeId, cambioNegocio]);
+  // El tamaño guardado en la plaza manda (es el mismo que usa la TV).
+  const zoomPlaza = Number(data?.plaza?.zoom);
+  useEffect(() => { if (ZOOMS.includes(zoomPlaza)) setZoom(zoomPlaza); }, [data?.plaza?.id, zoomPlaza]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Se actualiza al toque en pantalla y se guarda atrás (sin recargar la plaza).
   const cambiar = async (articleId, renglones) => {
@@ -339,7 +348,7 @@ export default function PlazaPage() {
         { k: 'tab-vacia', s: 'tablero', t: <>Esta plaza todavía no tiene productos: sumalos con <b>+ Productos</b>.</> },
         { k: 'tab-armar', s: 'tablero', t: <>Con <b>Armar</b> ordenás los renglones arrastrando, cambiás colores, ocultás lo que no va, agregás notas y elegís si se ve el <b>peso</b>, la <b>observación</b> o ambos.</> },
         { k: 'tab-productos', s: 'tablero', t: <>Con <b>+ Productos</b> sumás o sacás productos de esta plaza.</> },
-        { k: 'tab-tv', s: 'tablero', t: <>Con <b>TV</b> vinculás la pantalla de la cocina: muestra esta plaza sola, todos los días.</> },
+        { k: 'tab-tv', s: 'tablero', t: <>Con <b>TV</b> vinculás la pantalla de la cocina: muestra esta plaza sola, todos los días, al tamaño que elijas con <b>A− A+</b>.</> },
       ]} />
       {/* Celular (Diego 10/12/2026, «Mejorar!»): nombre y zoom arriba; MOSTRAR y las acciones (TV · + Productos ·
           Armar) en su propia fila a todo el ancho, de 44 px. En escritorio queda todo en una fila como antes. */}
@@ -367,13 +376,13 @@ export default function PlazaPage() {
         {/* Zoom de las tarjetas: A− 100 % A+ (lo ve cualquiera que mire la plaza). */}
         {!!data.productos.length && (
           <Stack direction="row" alignItems="center" sx={{ flexShrink: 0, order: { xs: 1, sm: 0 }, height: { xs: 44, sm: 34 }, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
-            <Tooltip title="Achicar"><span><Button onClick={() => cambiarZoom(-1)} disabled={zoom === ZOOMS[0]} aria-label="Achicar tarjetas"
+            <Tooltip title={data.puedeArmar ? 'Achicar (también en la TV)' : 'Achicar'}><span><Button onClick={() => cambiarZoom(-1)} disabled={zoom === ZOOMS[0]} aria-label="Achicar tarjetas"
               sx={{ minWidth: { xs: 40, sm: 34 }, height: { xs: 44, sm: 34 }, borderRadius: 0, fontWeight: 700, fontSize: '0.78rem' }}>A−</Button></span></Tooltip>
-            <Box component="button" type="button" onClick={() => { setZoom(1); try { localStorage.setItem('tableros.zoom', '1'); } catch { /* sin storage */ } }} title="Volver al 100 %"
+            <Box component="button" type="button" onClick={() => ponerZoom(1)} title={data.puedeArmar ? 'Volver al 100 % (también en la TV)' : 'Volver al 100 %'}
               sx={{ border: 0, borderLeft: '1px solid', borderRight: '1px solid', borderColor: 'divider', bgcolor: 'transparent', height: { xs: 44, sm: 34 }, width: { xs: 48, sm: 60 }, px: 0, whiteSpace: 'nowrap', font: 'inherit', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', color: 'text.secondary', cursor: 'pointer' }}>
               {Math.round(zoom * 100)}%
             </Box>
-            <Tooltip title="Agrandar"><span><Button onClick={() => cambiarZoom(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="Agrandar tarjetas"
+            <Tooltip title={data.puedeArmar ? 'Agrandar (también en la TV)' : 'Agrandar'}><span><Button onClick={() => cambiarZoom(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="Agrandar tarjetas"
               sx={{ minWidth: { xs: 40, sm: 34 }, height: { xs: 44, sm: 34 }, borderRadius: 0, fontWeight: 700, fontSize: '0.95rem' }}>A+</Button></span></Tooltip>
           </Stack>
         )}
