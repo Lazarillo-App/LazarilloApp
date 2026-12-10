@@ -14,7 +14,7 @@ import { agrupar, separar, saldo } from "@/gestion/impagasClasificar";
 import { leerQrArca } from "@/gestion/movil/qr-arca";
 import { leerQrDeArchivo } from "./leer-qr";
 import { frescura, hoyArgentina } from "@/gestion/frescura";
-import { proyectarGastos } from "@/gestion/proyeccionGastos";
+import { proyectarGastos, textoAjuste } from "@/gestion/proyeccionGastos";
 import { cargadasDe, esPersonal, lineasRubro } from "@/gestion/movil/rubro-detalle";
 import { difPp, indicadores, promedioMensual } from "@/gestion/indicadores";
 import { serieIndicador, sentido, INFO_INDICADOR } from "@/gestion/evolucion";
@@ -322,6 +322,21 @@ function BotonGrande({ cls, icono, titulo, sub, onClick, deshabilitado }) {
       <span><b className="block text-[16px]">{titulo}</b><span className="text-[13px] opacity-80">{sub}</span></span>
     </button>);
 }
+// Objetivos por rubro de varios PDV (/m/gastos-estacional): se suman lo normal, el objetivo y el aguinaldo;
+// el índice se recalcula sobre lo sumado (cada PDV aporta lo suyo). null de un PDV = sin historia.
+function sumarEstacional(listas) {
+    const m = new Map();
+    for (const l of listas) for (const o of l ?? []) {
+        const k = o.rubro.trim().toLowerCase();
+        const a = m.get(k) ?? { rubro: o.rubro, objetivo: 0, base: 0, indice: 1, ref: null, sac: null, manda: "historia" };
+        a.objetivo += o.objetivo; a.base += o.base;
+        if (o.ref && !a.ref) a.ref = o.ref;
+        if (o.sac) { a.sac = { monto: (a.sac?.monto ?? 0) + o.sac.monto, cargas: (a.sac?.cargas ?? 0) + o.sac.cargas }; if (o.manda === "piso") a.manda = "piso"; }
+        m.set(k, a);
+    }
+    for (const a of m.values()) a.indice = a.base > 0 && a.manda !== "piso" ? a.objetivo / a.base : 1;
+    return listas.every((l) => !l) ? undefined : [...m.values()];
+}
 const $m = (n) => `$ ${(n / 1e6).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
 const pc = (x) => (x == null ? "—" : `${(x * 100).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 // Datos de un mes para Inicio y para la evolución de Gastos (Diego 28/11/2026): un solo cálculo del
@@ -349,14 +364,17 @@ function useMesGastos(sel, ym) {
     const h3l = useMulti(sel, (s) => ["m-resumen", s.localId, s.pdvId, previos[2].anio, previos[2].mes], (s) => (proy ? url(s, previos[2].anio, previos[2].mes) : null)).list;
     const h1 = { data: h1l ? sumarResumen(h1l) : undefined };
     const historia = [h1l, h2l, h3l].map((l) => (l ? sumarResumen(l) : undefined)).filter((x) => !!x && x.ventas > 0);
+    // Lo normal de cada rubro con las subas de temporada (aguinaldo…), del servidor; varios PDV se suman.
+    const estl = useMulti(sel, (s) => ["m-gastos-estacional", s.localId, s.pdvId, ym.anio, ym.mes], (s) => (proy ? `/api/m/gastos-estacional?localId=${s.localId}&pdvId=${s.pdvId}&anio=${ym.anio}&mes=${ym.mes}` : null), 10 * 60_000).list;
+    const objetivos = estl ? sumarEstacional(estl.map((x) => x.rubros)) : undefined;
     // Modo del mes: proyección (en curso), real + sin cargar (pasado con faltantes) o real.
     const sinCargarMes = scMes ? totales(scMes.items, true) : null;
     const vista = (() => {
         if (!data)
             return null;
         if (proy && scMes) {
-            const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia, ventasProy: proy.proyeccion, mercaderiaProy: mercaderiaProy(res.list) });
-            return { modo: "proy", ventas: proy.proyeccion, rubros: g.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: r.variable })), gastosReal: data.gastos, faltan: sinCargarMes?.n ?? 0 };
+            const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia, ventasProy: proy.proyeccion, mercaderiaProy: mercaderiaProy(res.list), objetivos });
+            return { modo: "proy", ventas: proy.proyeccion, rubros: g.rubros.map((r) => ({ rubro: r.rubro, total: r.total, variable: r.variable, ajuste: textoAjuste(r) })), gastosReal: data.gastos, faltan: sinCargarMes?.n ?? 0 };
         }
         if (sinCargarMes && sinCargarMes.total > 0.5) {
             const g = proyectarGastos({ cargado: data.rubros, sinCargar: scMes.items, historia: [], ventasProy: data.ventas });
@@ -377,7 +395,7 @@ function GastosRubroMes({ sel, ym, conMes = false }) {
     return (<div className="mt-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-700 p-4">
         <div className="flex items-baseline justify-between gap-3"><b>{conMes ? `Gastos de ${MESES[ym.mes - 1].toLowerCase()} por rubro` : "Gastos del mes por rubro"}{vista?.modo === "proy" ? " · proyectado" : vista?.modo === "falta" ? " · con lo sin cargar" : ""}</b><span className="shrink-0 whitespace-nowrap text-[11.5px] text-zinc-500">% ing</span></div>
         {!vista && <p className="pt-2 text-[13px] text-zinc-500">Cargando…</p>}
-        {[...(vista?.rubros ?? [])].sort((a, b) => b.total - a.total).map((r) => (<RubroMes key={r.rubro} rubro={r.rubro} total={r.total} estimado={r.variable} proyectado={!!proyectado} pctIng={pctIng} abierto={abierto === r.rubro} onToggle={() => setAbiertoEn(abierto === r.rubro ? null : { clave, rubro: r.rubro })} detalle={{ sel, anio: ym.anio, mes: ym.mes }} sinCargar={vista?.modo !== "real" ? (scMes?.items ?? []) : []} mesSc={clave}/>))}
+        {[...(vista?.rubros ?? [])].sort((a, b) => b.total - a.total).map((r) => (<RubroMes key={r.rubro} rubro={r.rubro} total={r.total} estimado={r.variable} ajuste={r.ajuste} proyectado={!!proyectado} pctIng={pctIng} abierto={abierto === r.rubro} onToggle={() => setAbiertoEn(abierto === r.rubro ? null : { clave, rubro: r.rubro })} detalle={{ sel, anio: ym.anio, mes: ym.mes }} sinCargar={vista?.modo !== "real" ? (scMes?.items ?? []) : []} mesSc={clave}/>))}
         {vista && !vista.rubros.length && <p className="pt-2 text-[13px] text-zinc-500">Sin gastos en el mes.</p>}
       </div>);
 }
@@ -772,7 +790,7 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
 // Un rubro de "Gastos del mes por rubro": tocándolo se despliega su detalle de mayor a menor
 // (Diego 29/10/2026). Personal por empleado (vista Proveedor del Panel); el resto por insumo
 // o concepto (vista Insumos). Se piden al abrir: un pivot del mes por agrupación, compartido.
-function RubroMes({ rubro, total, estimado, proyectado, pctIng, abierto, onToggle, detalle, sinCargar, mesSc }) {
+function RubroMes({ rubro, total, estimado, ajuste, proyectado, pctIng, abierto, onToggle, detalle, sinCargar, mesSc }) {
     const queryClient = useQueryClient();
     const agrupacion = esPersonal(rubro) ? "proveedor" : "insumo";
     const { sel, anio, mes } = detalle;
@@ -793,6 +811,7 @@ function RubroMes({ rubro, total, estimado, proyectado, pctIng, abierto, onToggl
         <span className="w-12 shrink-0 text-right text-[12.5px] tabular-nums text-zinc-500">{pctIng(total)}</span>
       </button>
       {abierto && (<div className="mb-2 ml-5 rounded-xl bg-zinc-50 dark:bg-zinc-900 px-3 py-1.5 text-[13px]">
+          {proyectado && ajuste && <p className="py-1.5 text-[12px] leading-snug text-zinc-500">{ajuste}</p>}
           {isLoading && <p className="py-1.5 text-zinc-500">Cargando…</p>}
           {isError && <p className="py-1.5 text-red-600">No se pudo traer el detalle.</p>}
           {!isLoading && !isError && !lineas.length && <p className="py-1.5 text-zinc-500">Sin detalle.</p>}

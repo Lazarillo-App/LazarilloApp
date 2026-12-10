@@ -96,6 +96,8 @@ export const GestionAPI = {
   aumento: (metodo, { fecha, sucursal }) =>
     api(`${base()}/dashboard/canasta/aumentos${qs({ sucursal })}`, { method: metodo, body: { fecha } }),
   anual: ({ anio, sucursal }) => api(`${base()}/m/anual${qs({ anio, sucursal })}`),
+  // Lo normal de cada rubro con las subas de temporada (aguinaldo…) del mes que se proyecta.
+  gastosEstacional: ({ anio, mes, sucursal }) => api(`${base()}/m/gastos-estacional${qs({ anio, mes, sucursal })}`),
   actualizado: ({ sucursal }) => api(`${base()}/dashboard/actualizado${qs({ sucursal })}`),
   rangoAnios: ({ sucursal }) => api(`${base()}/dashboard/rango-anios${qs({ sucursal })}`),
 
