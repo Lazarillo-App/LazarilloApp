@@ -138,7 +138,7 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden }
         )}
         {ins.masBarato && (
           <div style={{ fontSize: 12, color: T.baja, fontWeight: 700, marginTop: 3 }}>
-            {ins.masBarato.negocio} lo paga {precio(ins.masBarato.precio / k)} · {pctTxt(ins.masBarato.diferencia)} menos
+            {ins.masBarato.negocio} lo paga {precio(ins.masBarato.precioNeto / k)} neto · {pctTxt(ins.masBarato.diferencia)} menos (vos {precio(ins.masBarato.miNeto / k)} neto)
           </div>
         )}
         {(orden === 'inciden' || orden === 'barato') && ins.gasto90 != null && orden === 'barato' && (
@@ -168,6 +168,9 @@ const QUE_ES_LETRA = {
   X: 'comprobante X (no fiscal): no hay IVA para descontar',
 };
 const sinIvaDe = (x) => x?.precioNeto != null && Math.abs((x.precioIva ?? x.precioNeto) - x.precioNeto) < 0.005;
+// Comparar siempre sin impuestos (Diego 11/12/2026): con factura A, el neto; con Z, B o C, lo pagado.
+// «Con IVA» = ese neto más la alícuota que paga ESTE negocio por el insumo (10,5 %, 21 %…).
+const conIvaTxt = (neto, alic) => (alic > 0 ? `con IVA ${String(Math.round(alic * 1000) / 10).replace('.', ',')}%: ${precio(neto * (1 + alic))}` : null);
 const netoTxt = (x) => (sinIvaDe(x) ? (x.letra ? `${x.letra} · sin IVA` : 'sin IVA discriminado') : `neto ${precio(x.precioNeto)}`);
 
 // Precio neto y con IVA, por envase y por unidad (Diego 10/12/2026). Si la compra no tiene IVA, una sola
@@ -275,9 +278,9 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
 
           {otros.length > 0 && (
             <div data-tour="com-otros" style={{ marginTop: 18 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>En tus otros negocios</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>En tus otros negocios <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, sin impuestos</span></div>
               {otros.map((n) => {
-                const dif = n.ultima && aca?.ultima ? n.ultima.precio / aca.ultima.precio - 1 : null;
+                const dif = n.ultima && aca?.ultima?.precioNeto ? n.ultima.precioNeto / aca.ultima.precioNeto - 1 : null;
                 return (
                   <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, borderTop: `1px solid ${T.line2}` }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -286,8 +289,8 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
                     </div>
                     {n.ultima ? (
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{precio(n.ultima.precioIva ?? n.ultima.precio)}</div>
-                        <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{netoTxt(n.ultima)}</div>
+                        <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{precio(n.ultima.precioNeto)} <span style={{ fontSize: 11.5, fontWeight: 400, color: T.txt3 }}>neto{n.ultima.letra ? ` · ${n.ultima.letra}` : ''}</span></div>
+                        {conIvaTxt(n.ultima.precioNeto, d.alicuota) && <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{conIvaTxt(n.ultima.precioNeto, d.alicuota)}</div>}
                         {dif != null && <div style={{ fontSize: 11.5, color: T.txt3 }}>{Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif > 0 ? 'más caro' : 'más barato'}`}</div>}
                       </div>
                     ) : <span style={{ fontSize: 13, color: T.txt3 }}>No lo compra</span>}
@@ -299,15 +302,15 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
 
           {d.otrosClientes?.length > 0 && (() => {
             // Otros clientes de Lazarillo (Diego 10/12/2026, pendiente #201): «si otro negocio lo paga más
-            // barato, que me lo diga». Arriba los más baratos; comparado con IVA o neto según Configuración.
-            const mio = aca?.ultima ? (d.conImpuestos ? aca.ultima.precioIva : aca.ultima.precioNeto) : null;
+            // barato, que me lo diga». Arriba los más baratos; comparado SIN IMPUESTOS (neto contra neto).
+            const mio = aca?.ultima ? aca.ultima.precioNeto : null;
             return (
               <div data-tour="com-otros-clientes" style={{ marginTop: 18 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>
-                  Otros negocios de Lazarillo <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, {d.conImpuestos ? 'con IVA' : 'neto'}</span>
+                  Otros negocios de Lazarillo <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, sin impuestos</span>
                 </div>
                 {d.otrosClientes.map((o, i) => {
-                  const suyo = d.conImpuestos ? o.precioIva : o.precioNeto;
+                  const suyo = o.precioNeto;
                   const dif = mio ? suyo / mio - 1 : null;
                   const barato = dif != null && dif < -0.005;
                   return (
@@ -322,7 +325,8 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
                         </div>
                       </div>
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{precio(suyo)}</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{precio(suyo)} <span style={{ fontSize: 11.5, fontWeight: 400, color: T.txt3 }}>neto</span></div>
+                        {conIvaTxt(suyo, d.alicuota) && <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{conIvaTxt(suyo, d.alicuota)}</div>}
                         {dif != null && (
                           <div style={{ fontSize: 12, fontWeight: barato ? 700 : 400, color: barato ? T.baja : T.txt3 }}>
                             {Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif < 0 ? 'más barato' : 'más caro'}`}

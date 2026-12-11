@@ -88,7 +88,7 @@ function Renglon({ it, onVerInsumo }) {
             <span style={{ color: T.txt2, textAlign: 'right' }}>Vos: <b style={{ color: T.txt }}>{precio(it.nuestroPorEnvase)}</b></span>
           </div>
           <div style={{ fontSize: 11.5, color: T.txt3, marginTop: 2 }}>
-            {it.contraIva ? 'Con IVA' : 'Neto'} · tu última compra {fechaCorta(it.nuestraFecha)}{it.nuestroProveedor ? ` · ${it.nuestroProveedor}` : ''}
+            Sin impuestos (neto){it.iva === true ? (it.ivaSupuesto ? ' · a la lista le saqué el 21% de IVA' : ' · a la lista le saqué el IVA') : ''} · tu última compra {fechaCorta(it.nuestraFecha)}{it.nuestroProveedor ? ` · ${it.nuestroProveedor}` : ''}
             {it.como === 'envase' ? ' · comparado envase contra envase' : it.como === 'supuesto' ? ' · se supone la misma unidad' : ''}
           </div>
           {it.ahorroMes > 0 && <div style={{ fontSize: 12.5, color: T.verde, fontWeight: 700, marginTop: 4 }}>Ahorrarías unos {abreviado(it.ahorroMes)} por mes</div>}
