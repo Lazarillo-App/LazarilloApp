@@ -54,6 +54,23 @@ nav .btn-sky{padding:11px 22px;font-size:15px;}
 .insight .q{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:80px;line-height:.6;}
 .insight p{font-size:22px;font-weight:450;}
 .insight p b{font-weight:800;}
+.palanca{background:var(--navy);color:#fff;}
+.palanca .wrap{padding:64px 28px;max-width:880px;}
+.palanca h2{font-family:'Sora',system-ui,sans-serif;font-size:36px;line-height:1.2;font-weight:800;margin:6px 0 10px;color:#fff;}
+.palanca h2 span{color:var(--sky);}
+.palanca .psub{color:rgba(255,255,255,.7);font-size:16px;margin:0 0 18px;}
+.pbarras{display:flex;flex-direction:column;gap:14px;}
+.pfila{display:grid;grid-template-columns:260px 1fr 70px;align-items:center;gap:16px;}
+.pfila .pt{font-size:17px;color:rgba(255,255,255,.8);}
+.pfila .pb{height:14px;border-radius:7px;background:rgba(255,255,255,.08);overflow:hidden;}
+.pfila .pb i{display:block;height:100%;border-radius:7px;background:rgba(255,255,255,.3);}
+.pfila .pv{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:18px;text-align:right;color:rgba(255,255,255,.85);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.pfila.top .pt{color:#fff;font-weight:700;}
+.pfila.top .pb i{background:var(--sky);}
+.pfila.top .pv{color:var(--sky);font-size:22px;}
+.palanca .pcierre{font-size:19px;font-weight:600;margin:26px 0 8px;color:#fff;}
+.palanca .pfuente{font-size:12.5px;color:rgba(255,255,255,.45);margin:0;}
+@media(max-width:700px){.palanca .wrap{padding:44px 16px;}.palanca h2{font-size:26px;}.pfila{grid-template-columns:1fr 60px;gap:6px 12px;}.pfila .pt{grid-column:1 / -1;font-size:15px;}.palanca .pcierre{font-size:17px;}}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px;}
 .card .n{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:32px;color:var(--sky);}
@@ -941,6 +958,27 @@ export default function LazarilloLanding() {
           <span className="q">"</span>
           <p>Lo primero que falla en un equipo es la <b>comunicación</b>. Lazarillo
             convierte el corazón de tu restaurante —su menú y su ingeniería— en información clara para toda tu operación.</p>
+        </div>
+      </section>
+
+      {/* PALANCA: por qué empezamos por el precio (Diego 11/12/2026, «más breve y no tan técnico»).
+          Dato: Marn y Rosiello, Harvard Business Review, 1992 (2.463 empresas). */}
+      <section className="palanca">
+        <div className="wrap">
+          <div className="kick" style={{ color: 'var(--sky)' }}>Por qué empezamos por el precio</div>
+          <h2>Cobrar un 1 % más te deja <span>más que cualquier otra cosa.</span></h2>
+          <p className="psub">Cuánto más te queda a fin de mes si mejorás un 1 %:</p>
+          <div className="pbarras">
+            {[['Tu precio', 11, true], ['Lo que gastás en mercadería', 8], ['Lo que vendés', 3]].map(([t, v, top]) => (
+              <div className={'pfila' + (top ? ' top' : '')} key={t}>
+                <span className="pt">{t}</span>
+                <span className="pb"><i style={{ width: (v / 11) * 100 + '%' }} /></span>
+                <span className="pv">+{v} %</span>
+              </div>
+            ))}
+          </div>
+          <p className="pcierre">Por eso Lazarillo arranca por ahí: cuánto te cuesta cada plato y a cuánto te conviene venderlo.</p>
+          <p className="pfuente">Promedio de 2.463 empresas (Harvard Business Review). En tu restaurante, Lazarillo lo calcula con tus números.</p>
         </div>
       </section>
 
