@@ -20,6 +20,7 @@ import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import AnalizarLista from '@/componentes/compras/AnalizarLista';
 import ProveedoresWeb from '@/componentes/compras/ProveedoresWeb';
+import Equivalencia from '@/componentes/compras/Equivalencia';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -116,7 +117,8 @@ function BarrasMeses({ meses }) {
   );
 }
 
-function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden }) {
+const CHIP = { display: 'inline-flex', alignItems: 'center', height: 30, padding: '0 12px', borderRadius: 15, border: `1px solid ${T.line}`, background: '#fff', color: T.txt2, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' };
+function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, onIgnorar, onEquivalencia }) {
   const k = !porEnvase && original.envase ? original.envase.factor : 1;
   const ins = escalar({ ...original, otros: escalar(original.otros, k) }, k);
   const sinAca = ins.precio == null;
@@ -141,8 +143,32 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden }
             {ins.masBarato.negocio} lo paga {precio(ins.masBarato.precioNeto / k)} neto · {pctTxt(ins.masBarato.diferencia)} menos (vos {precio(ins.masBarato.miNeto / k)} neto)
           </div>
         )}
-        {(orden === 'inciden' || orden === 'barato') && ins.gasto90 != null && orden === 'barato' && (
-          <div style={{ fontSize: 12, color: T.txt3, marginTop: 2 }}>{entero(ins.gasto90)} en 90 días{ins.peso != null ? ` · ${pctTxt(ins.peso)} de tus compras` : ''}</div>
+        {/* Con qué insumo del otro cliente se compara (Diego 11/12/2026: «estás comparando peras con manzanas»). */}
+        {ins.masBarato?.insumoOtro && (
+          <div style={{ fontSize: 12, color: T.txt2, marginTop: 2 }}>
+            Su insumo: <b style={{ color: T.txt }}>{ins.masBarato.insumoOtro}</b>{ins.masBarato.elegido ? ' · elegido por vos' : ''}
+          </div>
+        )}
+        {/* Diego 11/12/2026: lo que importa es cuánto te ahorrás = lo que comprás × la diferencia. */}
+        {orden === 'barato' && ins.ahorroMes != null && (
+          <div style={{ fontSize: 12, color: T.txt2, marginTop: 2 }}>
+            Ahorrarías <b style={{ color: T.txt }}>{entero(ins.ahorroMes)}</b> por mes · comprás {entero(ins.gasto90)} en 90 días
+          </div>
+        )}
+        {/* «Ignorar este caso» (no aplica esta vez; si cambia un precio, vuelve) y «Cambiar equivalencia». */}
+        {ins.masBarato && (onIgnorar || onEquivalencia) && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+            {onIgnorar && (
+              <span role="button" tabIndex={0} style={CHIP}
+                onClick={(e) => { e.stopPropagation(); onIgnorar(original); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onIgnorar(original); } }}>Ignorar este caso</span>
+            )}
+            {onEquivalencia && ins.masBarato.insumoOtroId && ins.masBarato.orgOtro && (
+              <span role="button" tabIndex={0} style={CHIP}
+                onClick={(e) => { e.stopPropagation(); onEquivalencia(original); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onEquivalencia(original); } }}>Cambiar equivalencia</span>
+            )}
+          </div>
         )}
         {!sinAca && ins.variacion != null && orden !== 'barato' && <div style={{ marginTop: 4 }}><Variacion v={ins.variacion} chico /></div>}
       </div>
@@ -175,36 +201,100 @@ const netoTxt = (x) => (sinIvaDe(x) ? (x.letra ? `${x.letra} · sin IVA` : 'sin 
 
 // Precio neto y con IVA, por envase y por unidad (Diego 10/12/2026). Si la compra no tiene IVA, una sola
 // columna «precio final» y la explicación de por qué.
-function GrillaPrecios({ ins, ult, porEnvase }) {
+// Precio de este negocio y, en la misma grilla y con las mismas columnas, los otros negocios que lo pagan
+// distinto (Diego 11/12/2026: «justo debajo de por litro, por pack…, alinear neto e IVA; solo los que lo pagan
+// más barato o más caro, no los que pagan lo mismo»). Todo sin impuestos; «con IVA» = neto + la alícuota de acá.
+function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
   // ult viene por envase. Arriba va la fila del modo elegido (unidad por defecto).
   const filaU = [`por ${nombreUnidad(ins.unidad)}`, ins.envase ? 1 / ins.envase.factor : 1];
   const filas = ins.envase
     ? (porEnvase ? [[`por ${ins.envase.nombre}`, 1], filaU] : [filaU, [`por ${ins.envase.nombre}`, 1]])
     : [filaU];
   const sinIva = sinIvaDe(ult);
-  const cols = sinIva ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr) auto auto';
+  const mio = ult.precioNeto * filas[0][1];
+  const distintos = otros
+    .map((o) => ({ ...o, dif: mio ? o.neto / mio - 1 : null }))
+    .filter((o) => o.dif != null && Math.abs(o.dif) >= 0.005)
+    .sort((x, y) => x.neto - y.neto);
+  const conDif = distintos.length > 0;
+  // Siempre NETO y CON IVA (Diego 11/12/2026). Con factura Z, B o C lo pagado cuenta como neto y el con IVA
+  // es ese neto más la alícuota del insumo; si nunca vino con IVA, no hay alícuota para sumar («—»).
+  const conIva = (neto) => (sinIva ? (alicuota > 0 ? neto * (1 + alicuota) : null) : neto * (1 + alicuota));
+  const alicTxt = `${String(Math.round(alicuota * 1000) / 10).replace('.', ',')}%`;
+  const cols = `minmax(0, 1fr) auto auto${conDif ? ' 64px' : ''}`;
   const celda = { padding: '8px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+  const titulo = { ...celda, padding: '6px 10px', textAlign: 'center' };
   return (
     <div data-tour="com-precios" style={{ marginTop: 6 }}>
       <div style={{ border: `1px solid ${T.line}`, borderRadius: 10, overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: cols, background: T.fondo, fontSize: 11.5, color: T.txt2, fontWeight: 700 }}>
           <span style={{ padding: '6px 10px' }} />
-          {!sinIva && <span style={{ ...celda, padding: '6px 10px', textAlign: 'center' }}>NETO</span>}
-          <span style={{ ...celda, padding: '6px 10px', textAlign: 'center' }}>{sinIva ? 'PRECIO FINAL' : 'CON IVA'}</span>
+          {/* Con Z, B o C (Diego 11/12/2026: «lo que costaría hay que ver cómo lo dejamos claro»): lo pagado es el
+              costo; la otra columna es lo que saldría con factura A al mismo neto, solo para comparar. */}
+          <span style={titulo}>{sinIva ? 'PAGADO' : 'NETO'}</span>
+          <span style={titulo}>{sinIva ? 'SI FUERA A' : 'CON IVA'}</span>
+          {conDif && <span style={titulo}>DIF.</span>}
         </div>
         {filas.map(([t, k], i) => (
           <div key={t} style={{ display: 'grid', gridTemplateColumns: cols, alignItems: 'center', borderTop: `1px solid ${T.line2}` }}>
             <span style={{ padding: '8px 10px', fontSize: 13, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
-            {!sinIva && <span style={{ ...celda, fontSize: i === 0 ? 16 : 14, color: T.txt2 }}>{precio(ult.precioNeto * k)}</span>}
-            <span style={{ ...celda, fontSize: i === 0 ? 18 : 14, fontWeight: 700, color: T.txt }}>{precio((ult.precioIva ?? ult.precio) * k)}</span>
+            <span style={{ ...celda, fontSize: sinIva ? (i === 0 ? 18 : 14) : (i === 0 ? 16 : 14), fontWeight: sinIva ? 700 : 400, color: sinIva ? T.txt : T.txt2 }}>{precio(ult.precioNeto * k)}</span>
+            <span style={{ ...celda, fontSize: sinIva ? 13 : (i === 0 ? 18 : 14), fontWeight: sinIva ? 400 : 700, color: sinIva ? T.txt3 : T.txt, fontStyle: sinIva ? 'italic' : 'normal' }}>
+              {sinIva ? (conIva(ult.precioNeto * k) != null ? precio(conIva(ult.precioNeto * k)) : '—') : precio((ult.precioIva ?? ult.precio) * k)}
+            </span>
+            {conDif && <span />}
           </div>
         ))}
+        {conDif && (
+          <>
+            <div style={{ padding: '6px 10px', background: T.fondo, borderTop: `1px solid ${T.line}`, fontSize: 11.5, color: T.txt2, fontWeight: 700 }}>
+              OTROS NEGOCIOS <span style={{ fontWeight: 400, color: T.txt3 }}>· {filas[0][0]} · la diferencia es sin impuestos</span>
+            </div>
+            {distintos.map((o, i) => {
+              const barato = o.dif < 0;
+              return (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: cols, alignItems: 'center', borderTop: `1px solid ${T.line2}`, background: barato ? T.bajaBg : undefined }}>
+                  <span style={{ padding: '6px 10px', minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.nombre}</span>
+                    <span style={{ display: 'block', fontSize: 11.5, color: T.txt3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.det.filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <span style={{ ...celda, fontSize: 14, color: T.txt2 }}>{precio(o.neto)}</span>
+                  <span style={{ ...celda, fontSize: sinIva ? 13 : 14, fontWeight: sinIva ? 400 : 700, color: sinIva ? T.txt3 : T.txt, fontStyle: sinIva ? 'italic' : 'normal' }}>{conIva(o.neto) != null ? precio(conIva(o.neto)) : '—'}</span>
+                  <span style={{ ...celda, fontSize: 12.5, fontWeight: 700, color: barato ? T.baja : T.suba }}>{barato ? '▼' : '▲'} {pctTxt(o.dif)}</span>
+                </div>
+              );
+            })}
+          </>
+        )}
       </div>
       {sinIva && (
         <div style={{ fontSize: 12, color: T.txt2, marginTop: 4 }}>
-          Sin IVA: la última compra fue con {QUE_ES_LETRA[ult.letra] || 'un comprobante que no discrimina IVA: no hay IVA para descontar'}. Lo que pagaste es el costo final.
+          <b>Pagado</b> es tu costo: la última compra fue con {QUE_ES_LETRA[ult.letra] || 'un comprobante que no discrimina IVA'}.{' '}
+          {alicuota > 0
+            ? <><b>Si fuera A</b> es lo que saldría con factura A al mismo precio, más el {alicTxt} de IVA de este insumo: sirve solo para comparar con quien compra con A.</>
+            : 'Este insumo nunca vino con IVA: no hay alícuota para calcular cuánto saldría con factura A.'}
         </div>
       )}
+    </div>
+  );
+}
+
+// Bloque que se achica y se agranda; recuerda cómo lo dejó el usuario.
+function Plegable({ id, titulo, resumen, children }) {
+  const clave = `lz_compras_plegado_${id}`;
+  const [abierto, setAbierto] = useState(() => { try { return localStorage.getItem(clave) === '1'; } catch { return false; } });
+  const cambiar = () => setAbierto((v) => { try { localStorage.setItem(clave, v ? '0' : '1'); } catch { /* sin storage */ } return !v; });
+  return (
+    <div style={{ borderTop: `1px solid ${T.line2}` }}>
+      <button type="button" onClick={cambiar} aria-expanded={abierto} style={{
+        display: 'flex', alignItems: 'center', width: '100%', minHeight: 44, padding: 0, border: 'none', background: 'none',
+        cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+      }}>
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: T.txt }}>{titulo}</span>
+        {resumen && <span style={{ fontSize: 12, color: T.txt3, marginRight: 8 }}>{resumen}</span>}
+        <span style={{ color: T.txt3, fontSize: 14, transform: abierto ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
+      </button>
+      {abierto && <div style={{ paddingBottom: 12 }}>{children}</div>}
     </div>
   );
 }
@@ -262,13 +352,17 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
           {aca?.ultima ? (
             <div style={{ marginTop: 14 }}>
               <div style={{ fontSize: 12.5, color: T.txt2, fontWeight: 600 }}>{aca.nombre}</div>
-              <GrillaPrecios ins={ins} ult={acaEnvase.ultima} porEnvase={porEnvase} />
+              <GrillaPrecios
+                ins={ins} ult={acaEnvase.ultima} porEnvase={porEnvase} alicuota={d.alicuota || 0}
+                otros={[
+                  ...otros.filter((n) => n.ultima).map((n) => ({ nombre: n.nombre, neto: n.ultima.precioNeto, det: ['tuyo', fechaCorta(n.ultima.fecha), n.ultima.proveedor] })),
+                  ...(d.otrosClientes || []).map((o) => ({ nombre: o.negocio, neto: o.precioNeto, det: [o.insumo && `«${o.insumo}»`, fechaCorta(o.fecha), o.proveedor] })),
+                ]}
+              />
               <div style={{ fontSize: 13, color: T.txt2, marginTop: 8 }}>
                 Última compra {fechaCorta(aca.ultima.fecha)} · {cant(aca.ultima.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt} · {entero(aca.ultima.importe)}
                 {aca.ultima.proveedor ? ` · ${aca.ultima.proveedor}` : ''}
               </div>
-              <div style={{ fontSize: 12, color: T.txt3, marginTop: 14 }}>Precio de cada mes por {unidadTxt}, {d.conImpuestos ? 'con IVA' : 'neto'}</div>
-              <BarrasMeses meses={aca.meses} />
             </div>
           ) : (
             <div style={{ marginTop: 14, padding: 12, background: T.fondo, borderRadius: 10, fontSize: 13.5, color: T.txt2 }}>
@@ -276,89 +370,32 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
             </div>
           )}
 
-          {otros.length > 0 && (
-            <div data-tour="com-otros" style={{ marginTop: 18 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>En tus otros negocios <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, sin impuestos</span></div>
-              {otros.map((n) => {
-                const dif = n.ultima && aca?.ultima?.precioNeto ? n.ultima.precioNeto / aca.ultima.precioNeto - 1 : null;
-                return (
-                  <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, borderTop: `1px solid ${T.line2}` }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.nombre}</div>
-                      {n.ultima && <div style={{ fontSize: 12, color: T.txt3 }}>{fechaCorta(n.ultima.fecha)}{n.ultima.proveedor ? ` · ${n.ultima.proveedor}` : ''}</div>}
-                    </div>
-                    {n.ultima ? (
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{precio(n.ultima.precioNeto)} <span style={{ fontSize: 11.5, fontWeight: 400, color: T.txt3 }}>neto{n.ultima.letra ? ` · ${n.ultima.letra}` : ''}</span></div>
-                        {conIvaTxt(n.ultima.precioNeto, d.alicuota) && <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{conIvaTxt(n.ultima.precioNeto, d.alicuota)}</div>}
-                        {dif != null && <div style={{ fontSize: 11.5, color: T.txt3 }}>{Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif > 0 ? 'más caro' : 'más barato'}`}</div>}
-                      </div>
-                    ) : <span style={{ fontSize: 13, color: T.txt3 }}>No lo compra</span>}
+          <div style={{ marginTop: 16, borderBottom: `1px solid ${T.line2}` }}>
+            {aca?.ultima && (
+              <Plegable id="meses" titulo="Precio de cada mes" resumen={`por ${unidadTxt}, ${d.conImpuestos ? 'con IVA' : 'neto'}`}>
+                <BarrasMeses meses={aca.meses} />
+              </Plegable>
+            )}
+            {aca?.compras?.length > 0 && (
+              <Plegable id="compras" titulo="Últimas compras" resumen={`${Math.min(aca.compras.length, 10)} · lo que pagaste`}>
+                {aca.compras.slice(0, 10).map((c, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
+                    <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
+                    <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
+                    </span>
+                    <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
+                      <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>{netoTxt(c)}</span>
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          )}
-
-          {d.otrosClientes?.length > 0 && (() => {
-            // Otros clientes de Lazarillo (Diego 10/12/2026, pendiente #201): «si otro negocio lo paga más
-            // barato, que me lo diga». Arriba los más baratos; comparado SIN IMPUESTOS (neto contra neto).
-            const mio = aca?.ultima ? aca.ultima.precioNeto : null;
-            return (
-              <div data-tour="com-otros-clientes" style={{ marginTop: 18 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>
-                  Otros negocios de Lazarillo <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, sin impuestos</span>
-                </div>
-                {d.otrosClientes.map((o, i) => {
-                  const suyo = o.precioNeto;
-                  const dif = mio ? suyo / mio - 1 : null;
-                  const barato = dif != null && dif < -0.005;
-                  return (
-                    <div key={i} style={{
-                      display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '6px 8px', borderRadius: 8, marginTop: 4,
-                      background: barato ? T.bajaBg : T.fondo,
-                    }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.negocio}</div>
-                        <div style={{ fontSize: 12, color: T.txt3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {[fechaCorta(o.fecha), o.proveedor, o.insumo].filter(Boolean).join(' · ')}
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{precio(suyo)} <span style={{ fontSize: 11.5, fontWeight: 400, color: T.txt3 }}>neto</span></div>
-                        {conIvaTxt(suyo, d.alicuota) && <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{conIvaTxt(suyo, d.alicuota)}</div>}
-                        {dif != null && (
-                          <div style={{ fontSize: 12, fontWeight: barato ? 700 : 400, color: barato ? T.baja : T.txt3 }}>
-                            {Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif < 0 ? 'más barato' : 'más caro'}`}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-
-          <ProveedoresWeb insumoId={ins.id} />
-
-          {aca?.compras?.length > 0 && (
-            <div style={{ marginTop: 18 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>Últimas compras <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, lo que pagaste</span></div>
-              {aca.compras.slice(0, 10).map((c, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
-                  <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
-                  <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
-                  </span>
-                  <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                    <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
-                    <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>{netoTxt(c)}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </Plegable>
+            )}
+            <Plegable id="web" titulo="Buscar en internet dónde comprarlo" resumen="con IA">
+              <ProveedoresWeb insumoId={ins.id} />
+            </Plegable>
+          </div>
         </>
       )}
     </div>
@@ -396,8 +433,8 @@ const PASOS_GUIA = [
   { k: 'com-titulo', t: <>En <b>Compras</b> buscás cualquier insumo y ves cuánto lo pagaste, en este negocio y en los otros. Sale de las compras que ya están en Lazarillo: las de tu POS y las facturas que cargás.</> },
   { k: 'com-buscar', t: <>Escribí parte del nombre, por ejemplo <b>huevo</b>. El precio va por la unidad en la que comprás: si viene en maple, caja o bidón, por envase.</> },
   { k: 'com-analizar', t: <>¿Te pasaron una lista de precios? Subila (foto, PDF, Excel o el texto de WhatsApp) y te digo qué te conviene comparado con lo que pagás hoy, y cuánto ahorrarías por mes.</> },
-  { k: 'com-orden', t: <><b>Recientes</b> muestra lo último que compraste; <b>Más subieron</b> pone arriba lo que más aumentó contra la compra de hace un mes.</> },
-  { k: 'com-lista', t: <>Tocá un insumo para ver su <b>ficha</b>: la última compra, el precio de cada mes y cuánto lo pagan tus otros negocios.</> },
+  { k: 'com-orden', t: <><b>Recientes</b> muestra lo último que compraste; <b>Más subieron</b>, lo que más aumentó; <b>Más inciden</b>, en qué se te va la plata; y <b>Más barato en otro</b>, lo que otro negocio paga menos, ordenado por lo que te ahorrarías por mes. Si un caso no aplica, tocá <b>Ignorar este caso</b>: vuelve si cambia algún precio.</> },
+  { k: 'com-lista', t: <>Tocá un insumo para ver su <b>ficha</b>: el precio neto y con IVA, y debajo los negocios que lo pagan distinto. El precio de cada mes y las últimas compras se abren al tocarlos.</> },
 ];
 function GuiaPasoCompras({ activo, sinDatos }) {
   const pasosHeader = usePasosHeader();
@@ -450,6 +487,26 @@ export default function Compras() {
   const sinCompras = !qListo && !estado.cargando && !estado.error && estado.datos && lista.length === 0 && orden !== 'barato';
   const elegidoId = elegido ?? (!celular ? lista[0]?.id : null);
 
+  // «Ignorar este caso»: sale de la lista al instante; el servidor lo guarda y la lista se vuelve a pedir
+  // (puede aparecer el siguiente negocio más barato). Se puede deshacer unos segundos.
+  const [ignorado, setIgnorado] = useState(null);
+  const [equivDe, setEquivDe] = useState(null);
+  const refrescarBarato = () => {
+    for (const c of [...cache.current.keys()]) if (c.endsWith('|barato')) cache.current.delete(c);
+    api(`/insumos/precios-compra?q=&orden=barato`).then((d) => { cache.current.set(`${bizId}||barato`, d); if (orden === 'barato' && !qListo) setEstado({ datos: d }); }).catch(() => {});
+  };
+  const cuerpoCaso = (ins) => ({ negocio: ins.masBarato.negocio, unitOtro: ins.masBarato.unitOtro, unitMio: ins.masBarato.unitMio });
+  const ignorar = (ins) => {
+    setEstado((e) => (e.datos ? { ...e, datos: { ...e.datos, insumos: e.datos.insumos.filter((x) => x.id !== ins.id) } } : e));
+    setIgnorado(ins);
+    api(`/insumos/${ins.id}/precios-compra/ignorar`, { method: 'POST', body: cuerpoCaso(ins) }).then(refrescarBarato).catch(refrescarBarato);
+  };
+  const deshacer = () => {
+    const ins = ignorado; setIgnorado(null);
+    if (ins) api(`/insumos/${ins.id}/precios-compra/ignorar`, { method: 'DELETE', body: cuerpoCaso(ins) }).then(refrescarBarato).catch(refrescarBarato);
+  };
+  useEffect(() => { if (!ignorado) return undefined; const t = setTimeout(() => setIgnorado(null), 7000); return () => clearTimeout(t); }, [ignorado]);
+
   const buscador = (
     <div data-tour="com-buscar" style={{
       display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px', borderRadius: 9,
@@ -469,7 +526,7 @@ export default function Compras() {
   const chips = !qListo && !sinCompras && (
     <div data-tour="com-orden" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '0 0 10px' }}>
       {/* «Más inciden» (Diego 11/12/2026): lo que más plata se llevó en compras en 90 días. */}
-      {/* «Más barato en otro» (Diego 11/12/2026): lo que otro negocio paga menos, los que más inciden arriba. */}
+      {/* «Más barato en otro» (Diego 11/12/2026): lo que otro negocio paga menos, ordenado por lo que te ahorrarías por mes. */}
       {[['recientes', 'Recientes'], ['subas', 'Más subieron'], ['inciden', 'Más inciden'], ['barato', 'Más barato en otro']].map(([v, t]) => (
         <button key={v} type="button" onClick={() => setOrden(v)} style={{
           height: celular ? 44 : 36, padding: celular ? '0 11px' : '0 16px', borderRadius: 22, whiteSpace: 'nowrap', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
@@ -517,14 +574,32 @@ export default function Compras() {
             <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No encontramos «{qListo}» entre los insumos con compras del último año.</div>
           )}
           {lista.map((ins) => (
-            <FilaInsumo key={ins.id} ins={ins} porEnvase={porEnvase} orden={qListo ? null : orden} elegido={!celular && !analizando && ins.id === elegidoId} onClick={() => { setElegido(ins.id); if (!celular) setAnalizando(false); }} />
+            <FilaInsumo key={ins.id} ins={ins} porEnvase={porEnvase} orden={qListo ? null : orden} onIgnorar={!qListo && orden === 'barato' ? ignorar : undefined} onEquivalencia={!qListo && orden === 'barato' ? setEquivDe : undefined} elegido={!celular && !analizando && ins.id === elegidoId} onClick={() => { setElegido(ins.id); if (!celular) setAnalizando(false); }} />
           ))}
+        </div>
+      )}
+      {equivDe && (
+        <Equivalencia ins={equivDe} celular={celular} factor={porEnvase && equivDe.envase ? equivDe.envase.factor : 1}
+          unidadTxt={unidadDe(equivDe, porEnvase)} onCerrar={() => setEquivDe(null)}
+          onListo={() => { setEquivDe(null); refrescarBarato(); }} />
+      )}
+      {ignorado && (
+        <div role="status" style={{
+          position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 1300, maxWidth: 'calc(100vw - 32px)',
+          display: 'flex', alignItems: 'center', gap: 14, padding: '0 8px 0 16px', minHeight: 48, borderRadius: 12,
+          background: '#1f2933', color: '#fff', fontSize: 13.5, boxShadow: '0 6px 20px rgba(0,0,0,.25)',
+        }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Ignorado: {ignorado.nombre}</span>
+          <button type="button" onClick={deshacer} style={{
+            height: 44, padding: '0 10px', border: 'none', background: 'none', color: T.celeste, fontWeight: 700,
+            fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0,
+          }}>Deshacer</button>
         </div>
       )}
       {!sinCompras && !qListo && lista.length > 0 && (
         <div style={{ fontSize: 12, color: T.txt3, marginTop: 8 }}>
           {orden === 'barato'
-            ? 'Lo que otro negocio (tuyo o de Lazarillo) pagó menos en su última compra, de lo que más plata se lleva arriba.'
+            ? 'Lo que otro negocio (tuyo o de Lazarillo) pagó menos en su última compra, sin impuestos, ordenado por lo que te ahorrarías por mes.'
             : orden === 'inciden' ? 'Lo que más plata se llevó en compras en los últimos 90 días.'
               : 'Lo comprado en los últimos 90 días. Para ver otro insumo, buscalo.'}
         </div>
