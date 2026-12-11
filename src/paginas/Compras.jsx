@@ -38,7 +38,43 @@ const fechaCorta = (f) => {
   const s = String(f).slice(0, 10).split('-');
   return `${s[2]}/${s[1]}${s[0] !== String(new Date().getFullYear()) ? `/${s[0].slice(2)}` : ''}`;
 };
-const porQue = (ins) => (ins?.envase ? `por ${ins.envase.nombre} (${cant(ins.envase.factor)} ${ins.unidad || 'u'})` : `por ${ins?.unidad || 'unidad'}`);
+// Por unidad de medida (por defecto) o por envase (Diego 11/12/2026: «por default debe mostrar el precio
+// por unidad de medida, poner un switch para pasar a envase»). El servidor manda todo por envase; acá se
+// divide por el factor del envase. La elección se recuerda en este navegador.
+const NOMBRE_UNIDAD = { U: 'unidad', UN: 'unidad', K: 'kg', KG: 'kg', L: 'litro', LT: 'litro', G: 'g', GR: 'g', CC: 'cc', ML: 'ml' };
+const nombreUnidad = (u) => NOMBRE_UNIDAD[String(u || '').toUpperCase()] || (u ? String(u).toLowerCase() : 'unidad');
+const CLAVE_MODO = 'lz_compras_por_envase';
+const leerModo = () => { try { return localStorage.getItem(CLAVE_MODO) === '1'; } catch { return false; } };
+const guardarModo = (v) => { try { localStorage.setItem(CLAVE_MODO, v ? '1' : '0'); } catch { /* sin storage */ } };
+// Divide los precios y multiplica las cantidades por k (k = contenido del envase cuando se ve por unidad).
+const PRECIOS = ['precio', 'precioNeto', 'precioIva'];
+function escalar(x, k) {
+  if (!x || k === 1) return x;
+  const y = { ...x };
+  for (const c of PRECIOS) if (y[c] != null) y[c] = y[c] / k;
+  if (y.cantidad != null) y.cantidad = y.cantidad * k;
+  return y;
+}
+const unidadDe = (ins, porEnvase) => (porEnvase && ins?.envase ? ins.envase.nombre : nombreUnidad(ins?.unidad));
+const porQue = (ins, porEnvase) => (porEnvase && ins?.envase
+  ? `por ${ins.envase.nombre} (${cant(ins.envase.factor)} ${ins.unidad || 'u'})`
+  : `por ${nombreUnidad(ins?.unidad)}${ins?.envase ? ` · ${ins.envase.nombre} de ${cant(ins.envase.factor)}` : ''}`);
+
+function SelectorModo({ porEnvase, onCambiar, alto = 36 }) {
+  return (
+    <div data-tour="com-modo" role="group" aria-label="Precios por" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      <span style={{ fontSize: 12.5, color: T.txt3 }}>Precios por</span>
+      <div style={{ display: 'flex', border: `1.5px solid ${T.line}`, borderRadius: 9, overflow: 'hidden' }}>
+        {[[false, 'Unidad'], [true, 'Envase']].map(([v, t]) => (
+          <button key={t} type="button" aria-pressed={porEnvase === v} onClick={() => onCambiar(v)} style={{
+            height: alto, minWidth: 72, padding: '0 12px', border: 'none', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+            background: porEnvase === v ? T.celeste : '#fff', color: porEnvase === v ? '#fff' : T.txt2,
+          }}>{t}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Variacion({ v, chico }) {
   if (v == null || !Number.isFinite(v) || Math.abs(v) < 0.005) {
@@ -80,7 +116,9 @@ function BarrasMeses({ meses }) {
   );
 }
 
-function FilaInsumo({ ins, elegido, onClick }) {
+function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden }) {
+  const k = !porEnvase && original.envase ? original.envase.factor : 1;
+  const ins = escalar({ ...original, otros: escalar(original.otros, k) }, k);
   const sinAca = ins.precio == null;
   return (
     <button type="button" onClick={onClick} style={{
@@ -91,9 +129,22 @@ function FilaInsumo({ ins, elegido, onClick }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ins.nombre}</div>
         <div style={{ fontSize: 12, color: T.txt3, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {sinAca ? 'No lo comprás en este negocio' : `${porQue(ins)} · ${fechaCorta(ins.fecha)}`}
+          {sinAca ? 'No lo comprás en este negocio' : `${porQue(ins, porEnvase)} · ${fechaCorta(ins.fecha)}`}
         </div>
-        {!sinAca && ins.variacion != null && <div style={{ marginTop: 4 }}><Variacion v={ins.variacion} chico /></div>}
+        {orden === 'inciden' && ins.gasto90 != null && (
+          <div style={{ fontSize: 12, color: T.txt2, marginTop: 3 }}>
+            <b style={{ color: T.txt }}>{entero(ins.gasto90)}</b> en 90 días{ins.peso != null ? ` · ${pctTxt(ins.peso)} de tus compras` : ''}
+          </div>
+        )}
+        {ins.masBarato && (
+          <div style={{ fontSize: 12, color: T.baja, fontWeight: 700, marginTop: 3 }}>
+            {ins.masBarato.negocio} lo paga {precio(ins.masBarato.precio / k)} · {pctTxt(ins.masBarato.diferencia)} menos
+          </div>
+        )}
+        {(orden === 'inciden' || orden === 'barato') && ins.gasto90 != null && orden === 'barato' && (
+          <div style={{ fontSize: 12, color: T.txt3, marginTop: 2 }}>{entero(ins.gasto90)} en 90 días{ins.peso != null ? ` · ${pctTxt(ins.peso)} de tus compras` : ''}</div>
+        )}
+        {!sinAca && ins.variacion != null && orden !== 'barato' && <div style={{ marginTop: 4 }}><Variacion v={ins.variacion} chico /></div>}
       </div>
       <div style={{ textAlign: 'right', flexShrink: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: sinAca ? T.txt3 : T.txt }}>
@@ -121,10 +172,12 @@ const netoTxt = (x) => (sinIvaDe(x) ? (x.letra ? `${x.letra} · sin IVA` : 'sin 
 
 // Precio neto y con IVA, por envase y por unidad (Diego 10/12/2026). Si la compra no tiene IVA, una sola
 // columna «precio final» y la explicación de por qué.
-function GrillaPrecios({ ins, ult }) {
+function GrillaPrecios({ ins, ult, porEnvase }) {
+  // ult viene por envase. Arriba va la fila del modo elegido (unidad por defecto).
+  const filaU = [`por ${nombreUnidad(ins.unidad)}`, ins.envase ? 1 / ins.envase.factor : 1];
   const filas = ins.envase
-    ? [[`por ${ins.envase.nombre}`, 1], [`por ${ins.unidad || 'unidad'}`, 1 / ins.envase.factor]]
-    : [[`por ${ins.unidad || 'unidad'}`, 1]];
+    ? (porEnvase ? [[`por ${ins.envase.nombre}`, 1], filaU] : [filaU, [`por ${ins.envase.nombre}`, 1]])
+    : [filaU];
   const sinIva = sinIvaDe(ult);
   const cols = sinIva ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr) auto auto';
   const celda = { padding: '8px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
@@ -153,7 +206,7 @@ function GrillaPrecios({ ins, ult }) {
   );
 }
 
-function Ficha({ insumoId, onVolver, celular }) {
+function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
   const [estado, setEstado] = useState({ cargando: true });
   useEffect(() => {
     let vivo = true;
@@ -164,11 +217,21 @@ function Ficha({ insumoId, onVolver, celular }) {
     return () => { vivo = false; };
   }, [insumoId]);
 
-  const d = estado.datos;
-  const ins = d?.insumo;
+  const crudo = estado.datos;
+  const ins = crudo?.insumo;
+  // Todo lo que muestra la ficha pasa a la unidad elegida (la grilla usa la última compra por envase).
+  const k = !porEnvase && ins?.envase ? ins.envase.factor : 1;
+  const d = crudo && {
+    ...crudo,
+    negocios: crudo.negocios.map((n) => ({
+      ...n, ultima: escalar(n.ultima, k), meses: n.meses.map((m) => escalar(m, k)), compras: n.compras.map((c) => escalar(c, k)),
+    })),
+    otrosClientes: (crudo.otrosClientes || []).map((o) => escalar(o, k)),
+  };
+  const acaEnvase = crudo?.negocios?.find((n) => n.actual);
   const aca = d?.negocios?.find((n) => n.actual);
   const otros = d?.negocios?.filter((n) => !n.actual) || [];
-  const unidadTxt = ins?.envase ? ins.envase.nombre : (ins?.unidad || 'unidad');
+  const unidadTxt = unidadDe(ins, porEnvase);
 
   return (
     <div data-tour="com-ficha" style={{
@@ -188,16 +251,17 @@ function Ficha({ insumoId, onVolver, celular }) {
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: "'Sora', sans-serif", fontSize: 19, fontWeight: 600, color: T.txt, lineHeight: 1.25 }}>{ins.nombre}</div>
-              <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>{ins.envase ? `Se compra por ${ins.envase.nombre} de ${cant(ins.envase.factor)} ${ins.unidad || 'u'}` : `Se compra por ${ins.unidad || 'unidad'}`}</div>
+              <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>{ins.envase ? `Se compra por ${ins.envase.nombre} de ${cant(ins.envase.factor)} ${ins.unidad || 'u'}` : `Se compra por ${nombreUnidad(ins.unidad)}`}</div>
             </div>
           </div>
+          {ins.envase && <div style={{ marginTop: 10 }}><SelectorModo porEnvase={porEnvase} onCambiar={onModo} alto={celular ? 44 : 34} /></div>}
 
           {aca?.ultima ? (
             <div style={{ marginTop: 14 }}>
               <div style={{ fontSize: 12.5, color: T.txt2, fontWeight: 600 }}>{aca.nombre}</div>
-              <GrillaPrecios ins={ins} ult={aca.ultima} />
+              <GrillaPrecios ins={ins} ult={acaEnvase.ultima} porEnvase={porEnvase} />
               <div style={{ fontSize: 13, color: T.txt2, marginTop: 8 }}>
-                Última compra {fechaCorta(aca.ultima.fecha)} · {cant(aca.ultima.cantidad)} {unidadTxt} · {entero(aca.ultima.importe)}
+                Última compra {fechaCorta(aca.ultima.fecha)} · {cant(aca.ultima.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt} · {entero(aca.ultima.importe)}
                 {aca.ultima.proveedor ? ` · ${aca.ultima.proveedor}` : ''}
               </div>
               <div style={{ fontSize: 12, color: T.txt3, marginTop: 14 }}>Precio de cada mes por {unidadTxt}, {d.conImpuestos ? 'con IVA' : 'neto'}</div>
@@ -281,7 +345,7 @@ function Ficha({ insumoId, onVolver, celular }) {
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
                   <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
                   <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {cant(c.cantidad)} {unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
+                    {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
                   </span>
                   <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                     <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
@@ -355,6 +419,8 @@ export default function Compras() {
   const [elegido, setElegido] = useState(null);
   // «Analizar una lista» (pendiente #200): vive al lado de la lista, como la ficha.
   const [analizando, setAnalizando] = useState(false);
+  const [porEnvase, setPorEnvaseEstado] = useState(leerModo);
+  const setPorEnvase = (v) => { setPorEnvaseEstado(v); guardarModo(v); };
   const cache = useRef(new Map());
 
   // Escribir no dispara un pedido por letra: espera 250 ms.
@@ -377,7 +443,7 @@ export default function Compras() {
   }, [bizId, qListo, orden]);
 
   const lista = estado.datos?.insumos || [];
-  const sinCompras = !qListo && !estado.cargando && !estado.error && estado.datos && lista.length === 0;
+  const sinCompras = !qListo && !estado.cargando && !estado.error && estado.datos && lista.length === 0 && orden !== 'barato';
   const elegidoId = elegido ?? (!celular ? lista[0]?.id : null);
 
   const buscador = (
@@ -397,10 +463,12 @@ export default function Compras() {
   );
 
   const chips = !qListo && !sinCompras && (
-    <div data-tour="com-orden" style={{ display: 'flex', gap: 8, margin: '0 0 10px' }}>
-      {[['recientes', 'Recientes'], ['subas', 'Más subieron']].map(([v, t]) => (
+    <div data-tour="com-orden" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '0 0 10px' }}>
+      {/* «Más inciden» (Diego 11/12/2026): lo que más plata se llevó en compras en 90 días. */}
+      {/* «Más barato en otro» (Diego 11/12/2026): lo que otro negocio paga menos, los que más inciden arriba. */}
+      {[['recientes', 'Recientes'], ['subas', 'Más subieron'], ['inciden', 'Más inciden'], ['barato', 'Más barato en otro']].map(([v, t]) => (
         <button key={v} type="button" onClick={() => setOrden(v)} style={{
-          height: celular ? 44 : 36, padding: '0 16px', borderRadius: 22, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+          height: celular ? 44 : 36, padding: celular ? '0 11px' : '0 16px', borderRadius: 22, whiteSpace: 'nowrap', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
           border: `1.5px solid ${orden === v ? T.celeste : T.line}`, background: orden === v ? T.celesteBg : '#fff',
           color: orden === v ? T.celesteDeep : T.txt2,
         }}>{t}</button>
@@ -427,6 +495,7 @@ export default function Compras() {
     <div>
       {botonLista}
       {chips}
+      {!sinCompras && <div style={{ margin: '0 0 10px' }}><SelectorModo porEnvase={porEnvase} onCambiar={setPorEnvase} alto={celular ? 44 : 34} /></div>}
       {qListo && estado.datos?.aproximado && !estado.cargando && (
         <div style={{ fontSize: 13, color: T.txt2, margin: '0 2px 8px' }}>
           No hay «{qListo}». Te mostramos lo más parecido.
@@ -437,16 +506,24 @@ export default function Compras() {
       {!sinCompras && !estado.error && (
         <div data-tour="com-lista" style={{ border: `1px solid ${T.line}`, borderRadius: 12, overflow: 'hidden', background: '#fff', opacity: estado.cargando && lista.length ? 0.6 : 1 }}>
           {estado.cargando && !lista.length && <div style={{ padding: 16, color: T.txt3, fontSize: 14 }}>Cargando…</div>}
+          {!estado.cargando && !qListo && orden === 'barato' && !lista.length && (
+            <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>Ningún otro negocio pagó menos lo que más comprás. Bien ahí.</div>
+          )}
           {!estado.cargando && qListo && !lista.length && (
             <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No encontramos «{qListo}» entre los insumos con compras del último año.</div>
           )}
           {lista.map((ins) => (
-            <FilaInsumo key={ins.id} ins={ins} elegido={!celular && !analizando && ins.id === elegidoId} onClick={() => { setElegido(ins.id); if (!celular) setAnalizando(false); }} />
+            <FilaInsumo key={ins.id} ins={ins} porEnvase={porEnvase} orden={qListo ? null : orden} elegido={!celular && !analizando && ins.id === elegidoId} onClick={() => { setElegido(ins.id); if (!celular) setAnalizando(false); }} />
           ))}
         </div>
       )}
       {!sinCompras && !qListo && lista.length > 0 && (
-        <div style={{ fontSize: 12, color: T.txt3, marginTop: 8 }}>Lo comprado en los últimos 90 días. Para ver otro insumo, buscalo.</div>
+        <div style={{ fontSize: 12, color: T.txt3, marginTop: 8 }}>
+          {orden === 'barato'
+            ? 'Lo que otro negocio (tuyo o de Lazarillo) pagó menos en su última compra, de lo que más plata se lleva arriba.'
+            : orden === 'inciden' ? 'Lo que más plata se llevó en compras en los últimos 90 días.'
+              : 'Lo comprado en los últimos 90 días. Para ver otro insumo, buscalo.'}
+        </div>
       )}
     </div>
   );
@@ -458,7 +535,7 @@ export default function Compras() {
   if (celular && (elegido || analizando)) {
     return (
       <div style={{ padding: '0 14px', color: T.txt }}>
-        {elegido && <Ficha insumoId={elegido} celular onVolver={() => setElegido(null)} />}
+        {elegido && <Ficha insumoId={elegido} celular onVolver={() => setElegido(null)} porEnvase={porEnvase} onModo={setPorEnvase} />}
         {analizando && (
           <div style={{ display: elegido ? 'none' : 'block' }}>
             <AnalizarLista celular onVolver={() => setAnalizando(false)} onVerInsumo={(id) => setElegido(id)} />
@@ -480,7 +557,7 @@ export default function Compras() {
           {listaVista}
           {analizando
             ? <AnalizarLista onVolver={() => setAnalizando(false)} onVerInsumo={(id) => { setAnalizando(false); setElegido(id); }} />
-            : elegidoId ? <Ficha insumoId={elegidoId} /> : <div />}
+            : elegidoId ? <Ficha insumoId={elegidoId} porEnvase={porEnvase} onModo={setPorEnvase} /> : <div />}
         </div>
       )}
       <GuiaPasoCompras activo={!estado.cargando} sinDatos={sinCompras} />
