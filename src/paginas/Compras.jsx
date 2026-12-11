@@ -141,8 +141,11 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden }
             {ins.masBarato.negocio} lo paga {precio(ins.masBarato.precioNeto / k)} neto · {pctTxt(ins.masBarato.diferencia)} menos (vos {precio(ins.masBarato.miNeto / k)} neto)
           </div>
         )}
-        {(orden === 'inciden' || orden === 'barato') && ins.gasto90 != null && orden === 'barato' && (
-          <div style={{ fontSize: 12, color: T.txt3, marginTop: 2 }}>{entero(ins.gasto90)} en 90 días{ins.peso != null ? ` · ${pctTxt(ins.peso)} de tus compras` : ''}</div>
+        {/* Diego 11/12/2026: lo que importa es cuánto te ahorrás = lo que comprás × la diferencia. */}
+        {orden === 'barato' && ins.ahorroMes != null && (
+          <div style={{ fontSize: 12, color: T.txt2, marginTop: 2 }}>
+            Ahorrarías <b style={{ color: T.txt }}>{entero(ins.ahorroMes)}</b> por mes · comprás {entero(ins.gasto90)} en 90 días
+          </div>
         )}
         {!sinAca && ins.variacion != null && orden !== 'barato' && <div style={{ marginTop: 4 }}><Variacion v={ins.variacion} chico /></div>}
       </div>
@@ -259,78 +262,57 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
           </div>
           {ins.envase && <div style={{ marginTop: 10 }}><SelectorModo porEnvase={porEnvase} onCambiar={onModo} alto={celular ? 44 : 34} /></div>}
 
-          {aca?.ultima ? (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 12.5, color: T.txt2, fontWeight: 600 }}>{aca.nombre}</div>
-              <GrillaPrecios ins={ins} ult={acaEnvase.ultima} porEnvase={porEnvase} />
-              <div style={{ fontSize: 13, color: T.txt2, marginTop: 8 }}>
-                Última compra {fechaCorta(aca.ultima.fecha)} · {cant(aca.ultima.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt} · {entero(aca.ultima.importe)}
-                {aca.ultima.proveedor ? ` · ${aca.ultima.proveedor}` : ''}
+          {aca?.ultima ? (() => {
+            // Propuesta ficha liviana (Diego 11/12/2026: «la parte derecha está muy cargada»).
+            const u = aca.ultima;
+            const sinIva = sinIvaDe(acaEnvase.ultima);
+            return (
+              <div style={{ marginTop: 14, padding: '12px 14px', background: T.fondo, borderRadius: 12 }}>
+                <div style={{ fontSize: 12, color: T.txt2, fontWeight: 600 }}>{aca.nombre} paga</div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                  <span style={{ fontSize: 24, fontWeight: 700, color: T.txt, fontVariantNumeric: 'tabular-nums' }}>{precio(u.precioNeto)}</span>
+                  <span style={{ fontSize: 13, color: T.txt2 }}>por {unidadTxt} · {sinIva ? 'sin IVA' : 'neto'}</span>
+                </div>
+                <div style={{ fontSize: 12.5, color: T.txt3, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                  {sinIva ? `Factura ${u.letra || 'sin IVA'}: es el costo final` : conIvaTxt(u.precioNeto, d.alicuota)}
+                  {' · '}{fechaCorta(u.fecha)}{u.proveedor ? ` · ${u.proveedor}` : ''}
+                </div>
               </div>
-              <div style={{ fontSize: 12, color: T.txt3, marginTop: 14 }}>Precio de cada mes por {unidadTxt}, {d.conImpuestos ? 'con IVA' : 'neto'}</div>
-              <BarrasMeses meses={aca.meses} />
-            </div>
-          ) : (
+            );
+          })() : (
             <div style={{ marginTop: 14, padding: 12, background: T.fondo, borderRadius: 10, fontSize: 13.5, color: T.txt2 }}>
               <b style={{ color: T.txt }}>{aca?.nombre || 'Este negocio'}</b> no lo compró en el último año.
             </div>
           )}
 
-          {otros.length > 0 && (
-            <div data-tour="com-otros" style={{ marginTop: 18 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>En tus otros negocios <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, sin impuestos</span></div>
-              {otros.map((n) => {
-                const dif = n.ultima && aca?.ultima?.precioNeto ? n.ultima.precioNeto / aca.ultima.precioNeto - 1 : null;
-                return (
-                  <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, borderTop: `1px solid ${T.line2}` }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.nombre}</div>
-                      {n.ultima && <div style={{ fontSize: 12, color: T.txt3 }}>{fechaCorta(n.ultima.fecha)}{n.ultima.proveedor ? ` · ${n.ultima.proveedor}` : ''}</div>}
-                    </div>
-                    {n.ultima ? (
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{precio(n.ultima.precioNeto)} <span style={{ fontSize: 11.5, fontWeight: 400, color: T.txt3 }}>neto{n.ultima.letra ? ` · ${n.ultima.letra}` : ''}</span></div>
-                        {conIvaTxt(n.ultima.precioNeto, d.alicuota) && <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{conIvaTxt(n.ultima.precioNeto, d.alicuota)}</div>}
-                        {dif != null && <div style={{ fontSize: 11.5, color: T.txt3 }}>{Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif > 0 ? 'más caro' : 'más barato'}`}</div>}
-                      </div>
-                    ) : <span style={{ fontSize: 13, color: T.txt3 }}>No lo compra</span>}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {d.otrosClientes?.length > 0 && (() => {
-            // Otros clientes de Lazarillo (Diego 10/12/2026, pendiente #201): «si otro negocio lo paga más
-            // barato, que me lo diga». Arriba los más baratos; comparado SIN IMPUESTOS (neto contra neto).
-            const mio = aca?.ultima ? aca.ultima.precioNeto : null;
+          {(() => {
+            // Una sola lista: tus negocios y los demás de Lazarillo que lo compran, del más barato al más caro.
+            const mio = aca?.ultima?.precioNeto;
+            const filas = [
+              ...otros.filter((n) => n.ultima).map((n) => ({ nombre: n.nombre, tuyo: true, neto: n.ultima.precioNeto, det: [fechaCorta(n.ultima.fecha), n.ultima.proveedor] })),
+              ...(d.otrosClientes || []).map((o) => ({ nombre: o.negocio, neto: o.precioNeto, det: [fechaCorta(o.fecha), o.proveedor] })),
+            ].sort((a, b) => a.neto - b.neto);
+            if (!filas.length) return null;
             return (
-              <div data-tour="com-otros-clientes" style={{ marginTop: 18 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>
-                  Otros negocios de Lazarillo <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, sin impuestos</span>
+              <div data-tour="com-otros" style={{ marginTop: 18 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 2 }}>
+                  Otros negocios <span style={{ fontWeight: 400, color: T.txt3 }}>· sin impuestos</span>
                 </div>
-                {d.otrosClientes.map((o, i) => {
-                  const suyo = o.precioNeto;
-                  const dif = mio ? suyo / mio - 1 : null;
+                {filas.map((f, i) => {
+                  const dif = mio ? f.neto / mio - 1 : null;
                   const barato = dif != null && dif < -0.005;
                   return (
-                    <div key={i} style={{
-                      display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '6px 8px', borderRadius: 8, marginTop: 4,
-                      background: barato ? T.bajaBg : T.fondo,
-                    }}>
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, borderTop: `1px solid ${T.line2}` }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.negocio}</div>
-                        <div style={{ fontSize: 12, color: T.txt3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {[fechaCorta(o.fecha), o.proveedor, o.insumo].filter(Boolean).join(' · ')}
+                        <div style={{ fontSize: 14, color: T.txt, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {f.nombre}{f.tuyo && <span style={{ fontSize: 11, fontWeight: 600, color: T.txt3, marginLeft: 6 }}>TUYO</span>}
                         </div>
+                        <div style={{ fontSize: 12, color: T.txt3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.det.filter(Boolean).join(' · ')}</div>
                       </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{precio(suyo)} <span style={{ fontSize: 11.5, fontWeight: 400, color: T.txt3 }}>neto</span></div>
-                        {conIvaTxt(suyo, d.alicuota) && <div style={{ fontSize: 11.5, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>{conIvaTxt(suyo, d.alicuota)}</div>}
-                        {dif != null && (
-                          <div style={{ fontSize: 12, fontWeight: barato ? 700 : 400, color: barato ? T.baja : T.txt3 }}>
-                            {Math.abs(dif) < 0.005 ? 'igual' : `${pctTxt(dif)} ${dif < 0 ? 'más barato' : 'más caro'}`}
-                          </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontSize: 14, fontWeight: 700 }}>{precio(f.neto)}</div>
+                        {dif != null && Math.abs(dif) >= 0.005 && (
+                          <div style={{ fontSize: 12, fontWeight: 700, color: barato ? T.baja : T.txt3 }}>{barato ? '▼' : '▲'} {pctTxt(dif)}</div>
                         )}
                       </div>
                     </div>
@@ -340,25 +322,15 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
             );
           })()}
 
-          <ProveedoresWeb insumoId={ins.id} />
-
-          {aca?.compras?.length > 0 && (
-            <div style={{ marginTop: 18 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 4 }}>Últimas compras <span style={{ fontWeight: 400, color: T.txt3 }}>· por {unidadTxt}, lo que pagaste</span></div>
-              {aca.compras.slice(0, 10).map((c, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
-                  <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
-                  <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
-                  </span>
-                  <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                    <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
-                    <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>{netoTxt(c)}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <div style={{ marginTop: 18, borderTop: `1px solid ${T.line}` }}>
+            {[['Precio de cada mes', '12 meses'], ['Últimas compras', `${Math.min(aca?.compras?.length || 0, 10)} compras`], ['Buscar en internet dónde comprarlo', 'con IA']].map(([t, s2]) => (
+              <div key={t} style={{ display: 'flex', alignItems: 'center', minHeight: 48, borderBottom: `1px solid ${T.line2}`, cursor: 'pointer' }}>
+                <span style={{ flex: 1, fontSize: 14, color: t.startsWith('Buscar') ? T.celesteDeep : T.txt, fontWeight: 600 }}>{t}</span>
+                <span style={{ fontSize: 12.5, color: T.txt3, marginRight: 8 }}>{s2}</span>
+                <span style={{ color: T.txt3, fontSize: 16 }}>›</span>
+              </div>
+            ))}
+          </div>
         </>
       )}
     </div>
@@ -469,7 +441,7 @@ export default function Compras() {
   const chips = !qListo && !sinCompras && (
     <div data-tour="com-orden" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '0 0 10px' }}>
       {/* «Más inciden» (Diego 11/12/2026): lo que más plata se llevó en compras en 90 días. */}
-      {/* «Más barato en otro» (Diego 11/12/2026): lo que otro negocio paga menos, los que más inciden arriba. */}
+      {/* «Más barato en otro» (Diego 11/12/2026): lo que otro negocio paga menos, ordenado por lo que te ahorrarías por mes. */}
       {[['recientes', 'Recientes'], ['subas', 'Más subieron'], ['inciden', 'Más inciden'], ['barato', 'Más barato en otro']].map(([v, t]) => (
         <button key={v} type="button" onClick={() => setOrden(v)} style={{
           height: celular ? 44 : 36, padding: celular ? '0 11px' : '0 16px', borderRadius: 22, whiteSpace: 'nowrap', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
