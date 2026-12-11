@@ -55,7 +55,7 @@ export default function ProveedoresWeb({ insumoId }) {
           <div style={{ fontSize: 13, fontWeight: 700, color: T.txt, marginBottom: 2 }}>
             Dónde comprarlo <span style={{ fontWeight: 400, color: T.txt3 }}>· cerca de {d.lugar}</span>
           </div>
-          {d.nuestro && <div style={{ fontSize: 12, color: T.txt3, marginBottom: 6 }}>Vos pagás {precio(d.nuestro.precio)} por {d.envase} con IVA.</div>}
+          {d.nuestro && <div style={{ fontSize: 12, color: T.txt3, marginBottom: 6 }}>Vos pagás {precio(d.nuestro.precio)} por {d.envase} neto. Las diferencias se calculan sin impuestos.</div>}
           {!d.proveedores.length && <div style={{ fontSize: 13.5, color: T.txt2, padding: '8px 0' }}>No encontré proveedores con datos confiables para este insumo.</div>}
           {d.proveedores.map((p, i) => {
             const barato = p.diferencia != null && p.diferencia < -0.005;
