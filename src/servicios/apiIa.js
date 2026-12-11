@@ -1,0 +1,35 @@
+// src/servicios/apiIa.js
+// Cliente HTTP para Inteligencia Artificial (Google Gemini BYOK) por negocio.
+// Ver Backend/routes/iaClienteRoutes.js.
+import { http } from '@/servicios/apiBusinesses';
+
+const base = (bid) => `/businesses/${bid}/ia`;
+
+export const IaAPI = {
+  estado: (bid, { branchId = null } = {}) => {
+    const q = branchId != null ? `?branch_id=${encodeURIComponent(branchId)}` : '';
+    return http(`${base(bid)}/estado${q}`, { cache: false });
+  },
+  config: (bid) => http(`${base(bid)}/config`, { cache: false }),
+  probar: (bid, { apiKey = '' } = {}) =>
+    http(`${base(bid)}/probar`, {
+      method: 'POST',
+      timeoutMs: 25000,
+      body: apiKey ? { apiKey } : {},
+    }),
+  guardarConfig: (bid, payload) =>
+    http(`${base(bid)}/config`, {
+      method: 'PUT',
+      timeoutMs: 30000,
+      body: payload,
+    }),
+  desconectarClave: (bid, { alcance = 'auto' } = {}) =>
+    http(`${base(bid)}/clave?alcance=${encodeURIComponent(alcance)}`, {
+      method: 'DELETE',
+    }),
+  guardarLimiteSucursal: (bid, payload) =>
+    http(`${base(bid)}/sucursales/limite`, {
+      method: 'PUT',
+      body: payload,
+    }),
+};
