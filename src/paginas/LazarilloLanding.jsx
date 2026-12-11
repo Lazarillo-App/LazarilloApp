@@ -56,21 +56,23 @@ nav .btn-sky{padding:11px 22px;font-size:15px;}
 .insight p b{font-weight:800;}
 .palanca{background:var(--navy);color:#fff;}
 .palanca .wrap{padding:64px 28px;max-width:880px;}
-.palanca h2{font-family:'Sora',system-ui,sans-serif;font-size:36px;line-height:1.2;font-weight:800;margin:6px 0 10px;color:#fff;}
+.palanca h2{font-family:'Sora',system-ui,sans-serif;font-size:36px;line-height:1.2;font-weight:800;margin:6px 0 12px;color:#fff;}
 .palanca h2 span{color:var(--sky);}
-.palanca .psub{color:rgba(255,255,255,.7);font-size:16px;margin:0 0 18px;}
-.pbarras{display:flex;flex-direction:column;gap:14px;}
-.pfila{display:grid;grid-template-columns:260px 1fr 70px;align-items:center;gap:16px;}
-.pfila .pt{font-size:17px;color:rgba(255,255,255,.8);}
-.pfila .pb{height:14px;border-radius:7px;background:rgba(255,255,255,.08);overflow:hidden;}
-.pfila .pb i{display:block;height:100%;border-radius:7px;background:rgba(255,255,255,.3);}
-.pfila .pv{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:18px;text-align:right;color:rgba(255,255,255,.85);font-variant-numeric:tabular-nums;white-space:nowrap;}
-.pfila.top .pt{color:#fff;font-weight:700;}
-.pfila.top .pb i{background:var(--sky);}
-.pfila.top .pv{color:var(--sky);font-size:22px;}
-.palanca .pcierre{font-size:19px;font-weight:600;margin:26px 0 8px;color:#fff;}
-.palanca .pfuente{font-size:12.5px;color:rgba(255,255,255,.45);margin:0;}
-@media(max-width:700px){.palanca .wrap{padding:44px 16px;}.palanca h2{font-size:26px;}.pfila{grid-template-columns:1fr 60px;gap:6px 12px;}.pfila .pt{grid-column:1 / -1;font-size:15px;}.palanca .pcierre{font-size:17px;}}
+.palanca .psub{color:rgba(255,255,255,.75);font-size:17px;line-height:1.5;margin:0 0 22px;max-width:680px;}
+.pej{display:grid;grid-template-columns:1fr 44px 1fr;align-items:stretch;gap:12px;}
+.pcol{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 20px;}
+.pcol.on{border-color:var(--sky);background:rgba(91,194,234,.08);}
+.ptit{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:14px;letter-spacing:.4px;color:rgba(255,255,255,.65);margin-bottom:10px;}
+.pcol.on .ptit{color:var(--sky);}
+.prow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;font-size:16px;color:rgba(255,255,255,.8);}
+.prow b{font-family:'Sora',system-ui,sans-serif;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.prow.pq{border-top:1px solid rgba(255,255,255,.14);margin-top:6px;padding-top:12px;font-weight:700;color:#fff;}
+.prow.pq b{font-size:22px;}
+.pcol.on .prow.pq b{color:var(--sky);}
+.prow em{font-style:normal;font-size:14px;background:var(--sky);color:var(--navy);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle;}
+.pflecha{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--sky);}
+.palanca .pcierre{font-size:19px;line-height:1.5;font-weight:600;margin:26px 0 0;color:#fff;max-width:720px;}
+@media(max-width:700px){.palanca .wrap{padding:44px 16px;}.palanca h2{font-size:26px;}.pej{grid-template-columns:1fr;}.pflecha{transform:rotate(90deg);height:28px;}.palanca .pcierre{font-size:17px;}}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px;}
 .card .n{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:32px;color:var(--sky);}
@@ -961,24 +963,30 @@ export default function LazarilloLanding() {
         </div>
       </section>
 
-      {/* PALANCA: por qué empezamos por el precio (Diego 11/12/2026, «más breve y no tan técnico»).
-          Dato: Marn y Rosiello, Harvard Business Review, 1992 (2.463 empresas). */}
+      {/* PALANCA: por qué empezamos por el precio (Diego 11/12/2026: «más breve y no tan técnico»;
+          la frase que le gusta es «ninguna eficiencia compensa un precio mal puesto»). Ejemplo en pesos
+          para que se entienda por qué un 1 % en el precio mueve tanto la ganancia. */}
       <section className="palanca">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Por qué empezamos por el precio</div>
-          <h2>Cobrar un 1 % más te deja <span>más que cualquier otra cosa.</span></h2>
-          <p className="psub">Cuánto más te queda a fin de mes si mejorás un 1 %:</p>
-          <div className="pbarras">
-            {[['Tu precio', 11, true], ['Lo que gastás en mercadería', 8], ['Lo que vendés', 3]].map(([t, v, top]) => (
-              <div className={'pfila' + (top ? ' top' : '')} key={t}>
-                <span className="pt">{t}</span>
-                <span className="pb"><i style={{ width: (v / 11) * 100 + '%' }} /></span>
-                <span className="pv">+{v} %</span>
-              </div>
-            ))}
+          <h2>Ninguna eficiencia compensa <span>un precio mal puesto.</span></h2>
+          <p className="psub">Un ejemplo: un plato que vendés a $&nbsp;10.000 y que, entre mercadería, sueldos y alquiler, te cuesta $&nbsp;9.000.</p>
+          <div className="pej">
+            <div className="pcol">
+              <div className="ptit">Hoy</div>
+              <div className="prow"><span>Lo cobrás</span><b>$&nbsp;10.000</b></div>
+              <div className="prow"><span>Te cuesta</span><b>$&nbsp;9.000</b></div>
+              <div className="prow pq"><span>Te queda</span><b>$&nbsp;1.000</b></div>
+            </div>
+            <div className="pflecha">→</div>
+            <div className="pcol on">
+              <div className="ptit">Subís el precio un 1 %</div>
+              <div className="prow"><span>Lo cobrás</span><b>$&nbsp;10.100</b></div>
+              <div className="prow"><span>Te cuesta</span><b>$&nbsp;9.000</b></div>
+              <div className="prow pq"><span>Te queda</span><b>$&nbsp;1.100 <em>+10 %</em></b></div>
+            </div>
           </div>
-          <p className="pcierre">Por eso Lazarillo arranca por ahí: cuánto te cuesta cada plato y a cuánto te conviene venderlo.</p>
-          <p className="pfuente">Promedio de 2.463 empresas (Harvard Business Review). En tu restaurante, Lazarillo lo calcula con tus números.</p>
+          <p className="pcierre">Ese 1 % va entero a tu bolsillo: los costos no se mueven. Por eso Lazarillo arranca por ahí: cuánto te cuesta cada plato y a cuánto te conviene venderlo.</p>
         </div>
       </section>
 
