@@ -888,23 +888,30 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
         g.negocios.push(n);
     }
     grupos.sort((a, b) => (b.org === orgActiva) - (a.org === orgActiva));
+    // Las otras organizaciones van plegadas (Diego 11/12/2026: con muchas, los PDV quedaban tapados).
+    const propia = grupos.find((g) => g.org === orgActiva) ?? null;
+    const otras = grupos.filter((g) => g !== propia);
+    const [verOtras, setVerOtras] = useState(false);
+    const chipNegocio = (g, n) => {
+      const on = negociosVer.some((x) => String(x) === String(n.id));
+      return (<button key={n.id} type="button" onClick={() => { if (!on) setSumando((s) => (g.org === orgActiva ? [...s, Number(n.id)] : [Number(n.id)])); onNegocio?.(n.id); }}
+          className={cn("min-h-[40px] rounded-full border px-3.5 py-1.5 text-[14px]", on ? "border-zinc-900 bg-zinc-900 font-bold text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:text-zinc-200")}>
+          {n.name || n.nombre || `Negocio ${n.id}`}</button>);
+    };
     const fila = "flex w-full items-center gap-3 border-b border-zinc-100 dark:border-zinc-800 py-2.5 text-left text-[15px]";
     return (<div className="fixed inset-0 z-[1350] flex items-end bg-black/40" onClick={onCerrar}>
       <div className="max-h-[85svh] w-full overflow-y-auto rounded-t-3xl bg-white dark:bg-zinc-950 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300"/>
         {negocios.length > 1 && (<>
             <b className="text-[16px]">Negocios</b>
-            <div className="text-[12.5px] text-zinc-500">{grupos.length > 1 ? "Tocá varios de la misma organización para verlos juntos" : "Tocá varios para verlos juntos"}</div>
-            {grupos.map((g) => (<div key={g.org ?? "sin"} className={grupos.length > 1 ? "mt-3" : ""}>
-              {grupos.length > 1 && <div className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">{g.nombre}</div>}
-              <div className="mt-2 mb-1 flex flex-wrap gap-2">
-                {g.negocios.map((n) => {
-                  const on = negociosVer.some((x) => String(x) === String(n.id));
-                  return (<button key={n.id} type="button" onClick={() => { if (!on) setSumando((s) => (g.org === orgActiva ? [...s, Number(n.id)] : [Number(n.id)])); onNegocio?.(n.id); }}
-                      className={cn("rounded-full border px-3.5 py-1.5 text-[14px]", on ? "border-zinc-900 bg-zinc-900 font-bold text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 text-zinc-700 dark:text-zinc-200")}>
-                      {n.name || n.nombre || `Negocio ${n.id}`}</button>);
-                })}
-              </div>
+            {propia && propia.negocios.length > 1 && <div className="text-[12.5px] text-zinc-500">Tocá varios para verlos juntos</div>}
+            {propia && <div className="mt-2 mb-1 flex flex-wrap gap-2">{propia.negocios.map((n) => chipNegocio(propia, n))}</div>}
+            {otras.length > 0 && (<button type="button" onClick={() => setVerOtras(!verOtras)} aria-expanded={verOtras}
+                className="mt-1 flex min-h-[44px] w-full items-center gap-1 text-left text-[13.5px] font-semibold text-sky-700">
+                {verOtras ? "Ocultar otras organizaciones ▴" : `Otras organizaciones (${otras.length}) ▾`}</button>)}
+            {verOtras && otras.map((g) => (<div key={g.org ?? "sin"} className="mt-2">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">{g.nombre}</div>
+              <div className="mt-2 mb-1 flex flex-wrap gap-2">{g.negocios.map((n) => chipNegocio(g, n))}</div>
             </div>))}
             <div className="mb-4"/>
           </>)}
@@ -920,10 +927,13 @@ function ElegirPdvs({ locales, inicial, onListo, onCerrar, negocios = [], negoci
             return <button key={l.id} type="button" className={fila} onClick={() => setIds(de)}><Caja on={todosDe(de) && ids.length === de.length}/>Todo {l.nombre}</button>;
         })}
         {todos.length > 1 && <button type="button" className={fila} onClick={() => setIds(todos)}><Caja on={todosDe(todos)}/>Todos los PDV</button>}
-        <button type="button" disabled={!ids.length} onClick={() => onListo(todos.filter((id) => ids.includes(id)))} className="mt-4 w-full rounded-2xl bg-zinc-900 py-3 text-[15px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">
-          {ids.length === 1 ? "Ver 1 PDV" : `Ver ${ids.length} PDV`}
-        </button>
         <p className="mt-2 text-[12px] text-zinc-500">Cargar, Impagas y Sin carga siguen siendo de a un PDV: arriba elegís en cuál.{negociosVer.length > 1 ? " El food cost se ve de a un negocio." : ""}</p>
+        {/* Fijo abajo: se ve aunque la lista sea larga. */}
+        <div className="sticky -bottom-4 -mx-5 mt-4 bg-white px-5 pt-2 pb-1 dark:bg-zinc-950">
+          <button type="button" disabled={!ids.length} onClick={() => onListo(todos.filter((id) => ids.includes(id)))} className="min-h-[48px] w-full rounded-2xl bg-zinc-900 py-3 text-[15px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">
+            {ids.length === 1 ? "Ver 1 PDV" : `Ver ${ids.length} PDV`}
+          </button>
+        </div>
       </div>
     </div>);
 }
