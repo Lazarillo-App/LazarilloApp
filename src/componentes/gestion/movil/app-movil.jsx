@@ -542,6 +542,23 @@ const AZUL = "#5BC2EA", AZUL_ELEGIDO = "#0369a1";
 function LineaPromedio({ bottom }) {
   return <div className="pointer-events-none absolute inset-x-0 z-[5] border-t-2 border-dashed border-zinc-700/80 dark:border-zinc-200/80" style={{ bottom }}/>;
 }
+// Promedio sin los casos extremadamente bajos (Diego 11/12/2026: «una pandemia como la de 2020 no
+// debería contar»): queda afuera lo que está por debajo del 60 % de la mediana. Solo con 4 o más valores
+// (con menos, la mediana no dice qué es «normal») y solo en importes y cantidades, no en porcentajes.
+function promedioSinBajos(items, aplicar = true) {
+  const vs = items.map((x) => x.valor);
+  if (vs.length < 2) return null;
+  let usados = items, fuera = [];
+  if (aplicar && vs.length >= 4 && vs.every((v) => v > 0)) {
+    const o = [...vs].sort((a, b) => a - b);
+    const med = o.length % 2 ? o[(o.length - 1) / 2] : (o[o.length / 2 - 1] + o[o.length / 2]) / 2;
+    usados = items.filter((x) => x.valor >= med * 0.6);
+    fuera = items.filter((x) => x.valor < med * 0.6).map((x) => x.etiqueta);
+  }
+  return { prom: usados.reduce((a, x) => a + x.valor, 0) / usados.length, n: usados.length, fuera };
+}
+const sinBajosTxt = (fuera) => (fuera.length ? ` (sin ${fuera.join(", ")}: muy ${fuera.length === 1 ? "bajo" : "bajos"})` : "");
+
 function LeyendaPromedio({ texto, de }) {
   return (<p className="mt-1.5 flex items-center justify-center gap-1.5 text-[11.5px] text-zinc-600 dark:text-zinc-300">
       <span className="inline-block w-5 border-t-2 border-dashed border-zinc-700/80 dark:border-zinc-200/80"/>
@@ -614,8 +631,8 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
     const alto = (v) => 40 + (max > min ? ((v - min) / (max - min)) * 60 : 40);
     const mesCorto = (m) => MESES[m - 1].slice(0, 3).toLowerCase();
     // Promedio de los meses cerrados que se ven (sin el proyectado).
-    const cerradosSerie = serie.filter((x) => x.valor != null && !x.proyectado).map((x) => x.valor);
-    const promSerie = cerradosSerie.length >= 2 ? cerradosSerie.reduce((a, v) => a + v, 0) / cerradosSerie.length : null;
+    const pSerie = promedioSinBajos(serie.filter((x) => x.valor != null && !x.proyectado).map((x) => ({ valor: x.valor, etiqueta: `${mesCorto(x.mes)} ${String(x.anio).slice(2)}` })), cant || plata);
+    const promSerie = pSerie?.prom ?? null;
     return (<div className="-mx-4 -mt-3 bg-white dark:bg-zinc-950" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
       <div className="sticky z-10 flex items-center gap-2 border-b border-zinc-100 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 px-4 py-3 backdrop-blur" style={{ top: 56 }}>
         <button type="button" onClick={onClose} aria-label="Volver" className="-ml-2 flex items-center text-sky-700"><ChevronLeft className="size-6"/></button>
@@ -658,7 +675,7 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
         <div className="flex gap-1.5">
           {serie.map((x) => <span key={`${x.anio}-${x.mes}`} className={cn("min-w-0 flex-1 text-center text-[10.5px] text-zinc-500", ((esVentas && periodo.modo === "mes" && periodo.mes === ymDe(x)) || (esGastos && ymDe(mesG) === ymDe(x))) && "font-bold text-sky-700")}>{mesCorto(x.mes)}{x.proyectado ? "*" : ""}</span>)}
         </div>
-        {promSerie != null && <LeyendaPromedio de={`de los ${cerradosSerie.length} meses cerrados`} texto={cant ? cantCorta(promSerie, true) : plata ? plataCorta(promSerie, 1) : `${(promSerie * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`}/>}
+        {promSerie != null && <LeyendaPromedio de={`de los ${pSerie.n} meses cerrados${sinBajosTxt(pSerie.fuera)}`} texto={cant ? cantCorta(promSerie, true) : plata ? plataCorta(promSerie, 1) : `${(promSerie * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`}/>}
         {tocable && <p className="mt-1 text-center text-[11px] text-zinc-500">tocá un mes para verlo abajo</p>}
         </>}
         {esVentas && vista === "mes" && <DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo} proy={proyMes}/>}
@@ -746,8 +763,8 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
     const alto = (v) => 40 + (max > min ? ((v - min) / (max - min)) * 60 : 40);
     const fmt = (v) => (unidad === "pesos" ? plataCorta(v, vista.length > 6 ? 0 : 1) : cantCorta(v, vista.length > 6));
     // El año en curso nunca es «cerrado» (aunque vaya todo real hasta hoy): no entra en el promedio.
-    const cerradosHist = vista.filter((x) => x.valor != null && !x.proyectado && !(modo === "anual" && x.anio === hasta.anio)).map((x) => x.valor);
-    const promHist = cerradosHist.length >= 2 ? cerradosHist.reduce((a, v) => a + v, 0) / cerradosHist.length : null;
+    const pHist = promedioSinBajos(vista.filter((x) => x.valor != null && !x.proyectado && !(modo === "anual" && x.anio === hasta.anio)).map((x) => ({ valor: x.valor, etiqueta: String(x.anio) })));
+    const promHist = pHist?.prom ?? null;
     const mc = (m) => MESES[m - 1].slice(0, 3).toLowerCase();
     const nombreIpc = (k) => `${mc(Number(k.slice(5, 7)))} ${k.slice(0, 4)}`;
     const elegido = modo === "hist" && mes > hasta.mes ? hasta.anio - 1 : hasta.anio;
@@ -772,7 +789,7 @@ function Historico({ sel, modo, mes, hasta, unidad, proy, setPeriodo, detalle })
         <div className="flex gap-1.5">
           {vista.map((x) => <span key={x.anio} className={cn("min-w-0 flex-1 text-center text-[10.5px]", x.anio === elegido ? "font-bold text-sky-700" : "text-zinc-500")}>{vista.length > 6 ? `'${String(x.anio).slice(2)}` : x.anio}{x.proyectado ? "*" : ""}</span>)}
         </div>
-        {promHist != null && <LeyendaPromedio de={`de los ${cerradosHist.length} años cerrados`} texto={fmt(promHist)}/>}
+        {promHist != null && <LeyendaPromedio de={`de los ${pHist.n} años cerrados${sinBajosTxt(pHist.fuera)}`} texto={fmt(promHist)}/>}
         {modo === "hist" && <p className="mt-1 text-center text-[11px] text-zinc-500">tocá un año para verlo abajo</p>}
         {lista.length > 6 && <div className="text-center"><button type="button" onClick={() => setTodos(!todos)} className="min-h-[36px] text-[13px] font-semibold text-sky-700">{todos ? "ver los últimos 6" : `ver los ${lista.length} años`}</button></div>}
         {detalle}
