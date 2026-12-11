@@ -204,6 +204,8 @@ const netoTxt = (x) => (sinIvaDe(x) ? (x.letra ? `${x.letra} · sin IVA` : 'sin 
 // Precio de este negocio y, en la misma grilla y con las mismas columnas, los otros negocios que lo pagan
 // distinto (Diego 11/12/2026: «justo debajo de por litro, por pack…, alinear neto e IVA; solo los que lo pagan
 // más barato o más caro, no los que pagan lo mismo»). Todo sin impuestos; «con IVA» = neto + la alícuota de acá.
+const PAGADO = '#1a9c6e';
+const CALCULADO = '#d32f2f';
 function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
   // ult viene por envase. Arriba va la fila del modo elegido (unidad por defecto).
   const filaU = [`por ${nombreUnidad(ins.unidad)}`, ins.envase ? 1 / ins.envase.factor : 1];
@@ -221,25 +223,28 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
   // es ese neto más la alícuota del insumo; si nunca vino con IVA, no hay alícuota para sumar («—»).
   const conIva = (neto) => (sinIva ? (alicuota > 0 ? neto * (1 + alicuota) : null) : neto * (1 + alicuota));
   const alicTxt = `${String(Math.round(alicuota * 1000) / 10).replace('.', ',')}%`;
-  const cols = `minmax(0, 1fr) auto auto${conDif ? ' 64px' : ''}`;
-  const celda = { padding: '8px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
-  const titulo = { ...celda, padding: '6px 10px', textAlign: 'center' };
+  const cols = `minmax(0, 1fr) auto auto${conDif ? ' 58px' : ''}`;
+  // En el celular los números se achican un poco para que entre el nombre del negocio.
+  const celda = { padding: '8px clamp(5px, 1.6vw, 10px)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+  const titulo = { ...celda, padding: '6px clamp(5px, 1.6vw, 10px)', textAlign: 'center' };
+  const grande = 'clamp(14px, 3.8vw, 17px)';
+  const angosto = typeof window !== 'undefined' && window.innerWidth < 520;
   return (
     <div data-tour="com-precios" style={{ marginTop: 6 }}>
       <div style={{ border: `1px solid ${T.line}`, borderRadius: 10, overflow: 'hidden' }}>
         <div style={{ display: 'grid', gridTemplateColumns: cols, background: T.fondo, fontSize: 11.5, color: T.txt2, fontWeight: 700 }}>
           <span style={{ padding: '6px 10px' }} />
-          {/* Con Z, B o C (Diego 11/12/2026: «lo que costaría hay que ver cómo lo dejamos claro»): lo pagado es el
-              costo; la otra columna es lo que saldría con factura A al mismo neto, solo para comparar. */}
-          <span style={titulo}>{sinIva ? 'PAGADO' : 'NETO'}</span>
-          <span style={titulo}>{sinIva ? 'SI FUERA A' : 'CON IVA'}</span>
+          {/* Código de colores (Diego 11/12/2026): verde = lo que pagaste; rojo = calculado (neto + la alícuota de
+              este insumo), por ejemplo el con IVA de una compra con Z o el de otro negocio. */}
+          <span style={titulo}>NETO</span>
+          <span style={titulo}>CON IVA</span>
           {conDif && <span style={titulo}>DIF.</span>}
         </div>
         {filas.map(([t, k], i) => (
           <div key={t} style={{ display: 'grid', gridTemplateColumns: cols, alignItems: 'center', borderTop: `1px solid ${T.line2}` }}>
             <span style={{ padding: '8px 10px', fontSize: 13, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
-            <span style={{ ...celda, fontSize: sinIva ? (i === 0 ? 18 : 14) : (i === 0 ? 16 : 14), fontWeight: sinIva ? 700 : 400, color: sinIva ? T.txt : T.txt2 }}>{precio(ult.precioNeto * k)}</span>
-            <span style={{ ...celda, fontSize: sinIva ? 13 : (i === 0 ? 18 : 14), fontWeight: sinIva ? 400 : 700, color: sinIva ? T.txt3 : T.txt, fontStyle: sinIva ? 'italic' : 'normal' }}>
+            <span style={{ ...celda, fontSize: i === 0 ? grande : 14, fontWeight: sinIva ? 700 : 400, color: sinIva ? PAGADO : T.txt2 }}>{precio(ult.precioNeto * k)}</span>
+            <span style={{ ...celda, fontSize: i === 0 ? grande : 14, fontWeight: 700, color: sinIva ? CALCULADO : PAGADO }}>
               {sinIva ? (conIva(ult.precioNeto * k) != null ? precio(conIva(ult.precioNeto * k)) : '—') : precio((ult.precioIva ?? ult.precio) * k)}
             </span>
             {conDif && <span />}
@@ -254,25 +259,29 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
               const barato = o.dif < 0;
               return (
                 <div key={i} style={{ display: 'grid', gridTemplateColumns: cols, alignItems: 'center', borderTop: `1px solid ${T.line2}`, background: barato ? T.bajaBg : undefined }}>
-                  <span style={{ padding: '6px 10px', minWidth: 0 }}>
+                  {/* En el celular el nombre va en su propio renglón, a todo el ancho, y los números debajo. */}
+                  <span style={{ padding: angosto ? '6px 10px 0' : '6px 10px', minWidth: 0, gridColumn: angosto ? '1 / -1' : undefined }}>
                     <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.nombre}</span>
                     <span style={{ display: 'block', fontSize: 11.5, color: T.txt3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.det.filter(Boolean).join(' · ')}</span>
                   </span>
+                  {angosto && <span />}
                   <span style={{ ...celda, fontSize: 14, color: T.txt2 }}>{precio(o.neto)}</span>
-                  <span style={{ ...celda, fontSize: sinIva ? 13 : 14, fontWeight: sinIva ? 400 : 700, color: sinIva ? T.txt3 : T.txt, fontStyle: sinIva ? 'italic' : 'normal' }}>{conIva(o.neto) != null ? precio(conIva(o.neto)) : '—'}</span>
-                  <span style={{ ...celda, fontSize: 12.5, fontWeight: 700, color: barato ? T.baja : T.suba }}>{barato ? '▼' : '▲'} {pctTxt(o.dif)}</span>
+                  <span style={{ ...celda, fontSize: 14, fontWeight: 700, color: CALCULADO }}>{conIva(o.neto) != null ? precio(conIva(o.neto)) : '—'}</span>
+                  <span style={{ ...celda, fontSize: 12.5, fontWeight: 700, color: T.txt }}>{barato ? '▼' : '▲'} {pctTxt(o.dif)}</span>
                 </div>
               );
             })}
           </>
         )}
       </div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11.5, color: T.txt3, marginTop: 5 }}>
+        <span><b style={{ color: PAGADO }}>●</b> lo que pagaste</span>
+        <span><b style={{ color: CALCULADO }}>●</b> calculado{alicuota > 0 ? ` (neto + ${alicTxt} de IVA)` : ''}</span>
+      </div>
       {sinIva && (
         <div style={{ fontSize: 12, color: T.txt2, marginTop: 4 }}>
-          <b>Pagado</b> es tu costo: la última compra fue con {QUE_ES_LETRA[ult.letra] || 'un comprobante que no discrimina IVA'}.{' '}
-          {alicuota > 0
-            ? <><b>Si fuera A</b> es lo que saldría con factura A al mismo precio, más el {alicTxt} de IVA de este insumo: sirve solo para comparar con quien compra con A.</>
-            : 'Este insumo nunca vino con IVA: no hay alícuota para calcular cuánto saldría con factura A.'}
+          La última compra fue con {QUE_ES_LETRA[ult.letra] || 'un comprobante que no discrimina IVA'}: lo que pagaste es tu costo.{' '}
+          {alicuota > 0 ? 'El con IVA es lo que saldría con factura A, solo para comparar.' : 'Este insumo nunca vino con IVA: no hay alícuota para calcular el con IVA.'}
         </div>
       )}
     </div>
