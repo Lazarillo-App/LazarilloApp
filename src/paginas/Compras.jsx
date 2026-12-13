@@ -196,7 +196,6 @@ const QUE_ES_LETRA = {
 const sinIvaDe = (x) => x?.precioNeto != null && Math.abs((x.precioIva ?? x.precioNeto) - x.precioNeto) < 0.005;
 // Comparar siempre sin impuestos (Diego 11/12/2026): con factura A, el neto; con Z, B o C, lo pagado.
 // «Con IVA» = ese neto más la alícuota que paga ESTE negocio por el insumo (10,5 %, 21 %…).
-const conIvaTxt = (neto, alic) => (alic > 0 ? `con IVA ${String(Math.round(alic * 1000) / 10).replace('.', ',')}%: ${precio(neto * (1 + alic))}` : null);
 const netoTxt = (x) => (sinIvaDe(x) ? (x.letra ? `${x.letra} · sin IVA` : 'sin IVA discriminado') : `neto ${precio(x.precioNeto)}`);
 
 // Precio neto y con IVA, por envase y por unidad (Diego 10/12/2026). Si la compra no tiene IVA, una sola

@@ -10,8 +10,10 @@ import useCelular from '@/componentes/base/useCelular';
 // para insumos. Va el negocio porque los POS repiten códigos entre locales.
 // Las rutas /a/:clave e /i/:clave (IrAlArticulo.jsx) cambian al negocio si hace falta y abren el ítem.
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const codigoArticulo = (id) => (Number(id) < 0 ? `L-${-Number(id)}` : String(id));
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function linkArticulo(id, bizId, tipo = 'articulo') {
   let biz = bizId;
   if (!biz) { try { biz = localStorage.getItem('activeBusinessId'); } catch { biz = null; } }
@@ -21,6 +23,7 @@ export function linkArticulo(id, bizId, tipo = 'articulo') {
 }
 
 // «1565 · Brioche Ribswich · https://lazarillo.com.ar/a/147-1565»
+// eslint-disable-next-line react-refresh/only-export-components
 export const textoArticulo = (id, nombre, bizId, tipo = 'articulo', codigo = null) =>
   [codigo || codigoArticulo(id), String(nombre || '').trim(), linkArticulo(id, bizId, tipo)].filter(Boolean).join(' · ');
 
