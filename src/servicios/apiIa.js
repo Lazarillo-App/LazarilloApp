@@ -32,4 +32,11 @@ export const IaAPI = {
       method: 'PUT',
       body: payload,
     }),
+  estilosFoto: (bid) => http(`${base(bid)}/estilos-foto`, { cache: false }),
+  mejorarFoto: (bid, payload) =>
+    http(`${base(bid)}/mejorar-foto`, {
+      method: 'POST',
+      timeoutMs: 90000,
+      body: payload,
+    }),
 };

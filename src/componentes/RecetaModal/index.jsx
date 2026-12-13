@@ -3688,6 +3688,7 @@ export default function RecetaModal({
             articuloId={articulo?.id}
             businessId={businessId}
             esElaborado={esElaborado}  // ← agregar
+            nombreProducto={nombre || artNombre || ''}
             metodoCoccion={metodoCoccion}
             temperatura={temperatura}
             tiempoMin={tiempoMin}

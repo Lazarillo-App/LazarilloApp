@@ -13,10 +13,12 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import AddIcon from '@mui/icons-material/Add';
 import TitleIcon from '@mui/icons-material/Title';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { BASE } from '@/servicios/apiBase';
 import { PRIMARY, ON_PRIMARY, fmtDate } from './helpers';
 import { useFotoUploadQR } from './useFotoUploadQR';
 import EditorFotoModal from './EditorFotoModal';
+import MejorarFotoIaModal from './MejorarFotoIaModal';
 import { achicarFoto } from '@/utils/achicarFoto';
 
 // Foto de la receta → Cloudinary (tablero #171, 03/12/2026). Antes quedaba adentro de la receta como base64
@@ -498,6 +500,7 @@ export default function NotasModal({
   articuloId,
   businessId,
   esElaborado,
+  nombreProducto = '',
   metodoCoccion: metodoInicial = '',
   temperatura: temperaturaInicial = '',
   tiempoMin: tiempoInicial = '',
@@ -549,6 +552,7 @@ export default function NotasModal({
   // Fecha de modificación: se actualiza al guardar
   const [localUpdatedAt, setLocalUpdatedAt] = useState(notasUpdatedAt || null);
   const [fotoParaEditar, setFotoParaEditar] = useState(null); // foto cruda esperando recorte
+  const [mejorarIaOpen, setMejorarIaOpen] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
 
   const {
@@ -655,34 +659,54 @@ export default function NotasModal({
                   )}
                 </Box>
 
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
-                  {localFotos.map((url, i) => (
-                    <Box
-                      key={i}
-                      onClick={() => setFotoActiva(i)}
+                <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} sx={{ mt: 1 }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                    {localFotos.map((url, i) => (
+                      <Box
+                        key={i}
+                        onClick={() => setFotoActiva(i)}
+                        sx={{
+                          width: 54, height: 42, borderRadius: 1, overflow: 'hidden', cursor: 'pointer',
+                          border: i === fotoActiva ? '2px solid' : '1px solid',
+                          borderColor: i === fotoActiva ? PRIMARY : 'divider',
+                        }}
+                      >
+                        <img src={url} alt={`mini ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      </Box>
+                    ))}
+                    {localFotos.length < 6 && (
+                      <Box
+                        onClick={() => fileInputRef.current?.click()}
+                        sx={{
+                          width: 54, height: 42, borderRadius: 1, cursor: 'pointer',
+                          border: '2px dashed', borderColor: 'divider',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          color: 'text.disabled',
+                        }}
+                      >
+                        +
+                      </Box>
+                    )}
+                  </Box>
+                  {businessId && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<AutoAwesomeIcon fontSize="small" />}
+                      onClick={() => setMejorarIaOpen(true)}
+                      disabled={subiendoFoto}
                       sx={{
-                        width: 54, height: 42, borderRadius: 1, overflow: 'hidden', cursor: 'pointer',
-                        border: i === fotoActiva ? '2px solid' : '1px solid',
-                        borderColor: i === fotoActiva ? PRIMARY : 'divider',
+                        textTransform: 'none',
+                        fontWeight: 700,
+                        borderColor: PRIMARY,
+                        color: PRIMARY,
+                        borderRadius: 2,
                       }}
                     >
-                      <img src={url} alt={`mini ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    </Box>
-                  ))}
-                  {localFotos.length < 6 && (
-                    <Box
-                      onClick={() => fileInputRef.current?.click()}
-                      sx={{
-                        width: 54, height: 42, borderRadius: 1, cursor: 'pointer',
-                        border: '2px dashed', borderColor: 'divider',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: 'text.disabled',
-                      }}
-                    >
-                      +
-                    </Box>
+                      Mejorar con IA
+                    </Button>
                   )}
-                </Box>
+                </Stack>
               </Box>
             ) : (
               <Box sx={{
@@ -773,6 +797,30 @@ export default function NotasModal({
             });
           }}
           onCancelar={() => setFotoParaEditar(null)}
+        />
+      )}
+      {mejorarIaOpen && localFotos[fotoActiva] && (
+        <MejorarFotoIaModal
+          fotoSrc={localFotos[fotoActiva]}
+          businessId={businessId}
+          articuloId={articuloId}
+          nombreProducto={nombreProducto}
+          puedeAgregarOtra={localFotos.length < 6}
+          onAplicar={async (dataUrl, modo) => {
+            setSubiendoFoto(true);
+            const url = await subirFotoReceta(dataUrl, articuloId, businessId);
+            setSubiendoFoto(false);
+            const finalSrc = url || dataUrl;
+            setLocalFotos((prev) => {
+              if (modo === 'agregar' && prev.length < 6) {
+                const next = [...prev, finalSrc];
+                setFotoActiva(next.length - 1);
+                return next;
+              }
+              return prev.map((f, i) => (i === fotoActiva ? finalSrc : f));
+            });
+          }}
+          onClose={() => setMejorarIaOpen(false)}
         />
       )}
     </>

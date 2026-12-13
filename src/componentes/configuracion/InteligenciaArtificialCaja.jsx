@@ -324,8 +324,8 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
         <Stack spacing={2} sx={{ p: 2 }}>
           <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.45 }}>
             Habilita <strong>búsqueda web de precios</strong>, <strong>mejora de fotos en recetas</strong> y{' '}
-            <strong>lectura automática de facturas por foto</strong>. Cada cliente abona su consumo directo en su cuenta
-            de Google (ajeno al abono de Lazarillo) y acá configurás el <strong>tope diario</strong> para que te rinda todo el mes.
+            <strong>lectura automática de facturas por foto</strong>. Es una sola cuenta con tu Gmail,{' '}
+            <strong>sin abono fijo mensual</strong> (solo pagás en Google lo que usás; si un mes no la usás, pagás USD 0 —no hace falta contratar Gemini Advanced—), y acá fijás el <strong>tope diario</strong> para que te rinda todo el mes.
           </Typography>
 
           <Collapse in={verGuia}>
