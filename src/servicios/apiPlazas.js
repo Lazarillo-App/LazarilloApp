@@ -23,6 +23,8 @@ export const PlazasAPI = {
   async casillas(id, casillas) { return ok(await httpBiz(`/plazas/${id}`, { method: 'PUT', body: { casillas } }), 'No se pudo guardar el orden'); },
   // Qué muestra la plaza por defecto ('peso' | 'obs' | 'ambos'); cada ingrediente puede tener el suyo.
   async mostrar(id, mostrar) { return ok(await httpBiz(`/plazas/${id}`, { method: 'PUT', body: { mostrar } }), 'No se pudo guardar'); },
+  // Tamaño de la plaza (0,8–2): el A− / A+ del tablero; la TV lo usa sobre el tamaño que llena la pantalla.
+  async zoom(id, zoom) { return ok(await httpBiz(`/plazas/${id}`, { method: 'PUT', body: { zoom } }), 'No se pudo guardar el tamaño'); },
   // TVs de la plaza (Vincular TV): el código lo muestra la TV en /pantalla.
   async pantallas(id) { return ok(await httpBiz(`/plazas/${id}/pantallas`, { method: 'GET', cache: false }), 'No se pudieron cargar las pantallas').pantallas || []; },
   async vincularPantalla(id, codigo, nombre) {

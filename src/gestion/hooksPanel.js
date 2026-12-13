@@ -55,9 +55,17 @@ export function useEgresosProyeccion(egresosPorMes) {
     enabled: activo && pdvId != null,
     staleTime: 60_000,
   });
+  // Lo normal de cada rubro con las subas de temporada (aguinaldo…): un solo cálculo, en el servidor.
+  const { sucursal } = usePanelGestion();
+  const { data: est } = useQuery({
+    queryKey: ['gestionGastosEstacional', businessId, sucursal, year, mesProy],
+    queryFn: () => GestionAPI.gastosEstacional({ anio: year, mes: mesProy, sucursal }),
+    enabled: !!businessId && !!mesProy,
+    staleTime: 10 * 60_000,
+  });
   const delMes = (mes) => sc?.meses?.find((m) => m.mes === `${year}-${String(mes).padStart(2, '0')}`)?.items ?? [];
   const proyectado = mesProy && anual && egresosPorMes[mesProy] != null
-    ? egresosProyectados({ anual: anual.meses, mesProy, ventasProy: proy.proyeccion, cargadoPivot: egresosPorMes[mesProy], sinCargar: delMes(mesProy) })
+    ? egresosProyectados({ anual: anual.meses, mesProy, ventasProy: proy.proyeccion, cargadoPivot: egresosPorMes[mesProy], sinCargar: delMes(mesProy), objetivos: est?.rubros ?? undefined })
     : null;
   // Meses cerrados con algo sin cargar (el de la proyección ya lo incluye).
   const faltan = {};

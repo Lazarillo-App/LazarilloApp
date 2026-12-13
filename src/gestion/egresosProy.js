@@ -13,8 +13,9 @@ export function historiaDe(anual, mesProy) {
 export function egresosProyectados(p) {
   const actual = p.anual.find((m) => m.mes === p.mesProy);
   const historia = historiaDe(p.anual, p.mesProy);
-  if (!historia.length) return null;
-  const g = proyectarGastos({ cargado: actual?.rubros ?? [], sinCargar: p.sinCargar, historia, ventasProy: p.ventasProy });
+  // Enero no tiene meses anteriores del mismo año: alcanza con lo del servidor (mira oct–dic).
+  if (!historia.length && !p.objetivos?.length) return null;
+  const g = proyectarGastos({ cargado: actual?.rubros ?? [], sinCargar: p.sinCargar, historia, ventasProy: p.ventasProy, objetivos: p.objetivos });
   // La celda parte del valor del pivot (mismos filtros que el resto de la fila) y le suma lo
   // que la proyección agrega encima de lo cargado.
   const extra = g.sinCargar + g.variable;

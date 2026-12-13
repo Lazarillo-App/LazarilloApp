@@ -45,7 +45,8 @@ const GROUPS = [
       { id: 'resultados', label: 'Resultados', emoji: '📊', desc: 'Ingresos, egresos y evolución.', descCelular: 'Ventas, gastos y lo que falta cargar.', to: '/gestion', soloAdmin: true, destacado: true },
       { id: 'recetas', label: 'Recetas', emoji: '📖', desc: 'Artículos, insumos y costos.', to: '/menu' },
       { id: 'stock', label: 'Stock', emoji: '📦', desc: 'Movimientos e inventario.', to: null },
-      { id: 'compras', label: 'Compras', emoji: '🛒', desc: 'Órdenes, proveedores y comprobantes.', to: null },
+      // Compras › ¿Cuánto pago? y Analizar una lista (Diego 10/12/2026). Los pedidos vienen después.
+      { id: 'compras', label: 'Compras', emoji: '🛒', desc: 'Cuánto pagás cada insumo y qué lista te conviene.', to: '/compras', soloAdmin: true },
     ],
   },
   {
@@ -79,7 +80,7 @@ function getUserName() {
 
 // Módulo → sección de los roles a medida.
 const SECCION_DE_MODULO = {
-  resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas',
+  resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas', compras: 'recetas',
   'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
 };
 

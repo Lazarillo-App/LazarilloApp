@@ -1,5 +1,5 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dialog, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -11,6 +11,10 @@ import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import ComprasMiniDetalleModal from '@/componentes/ComprasMiniDetalleModal';
 import ComprasInsumoCelular from '@/componentes/RecetaModal/ComprasInsumoCelular';
+// El modal de receta se abre ahí mismo, en el Inicio (Diego 10/12/2026: «tiene que quedar abierto en el
+// inicio»). Se carga recién al abrirlo: pesa y el Inicio no lo necesita para mostrarse.
+import { A_REVISAR_ID } from '@/utils/articuloGruposEspeciales';
+const RecetaModal = React.lazy(() => import('@/componentes/RecetaModal'));
 
 // «Hoy en tu negocio» (Inicio, pendiente #168 — Diego 30/11/2026). Avisos que salen de datos reales
 // y dicen de dónde salen; el cálculo vive en el servidor (services/hoyEnTuNegocio.js del back).
@@ -98,6 +102,25 @@ function noticias(data) {
       cuerpo: <>{nada ? `La semana anterior fueron ${cant(v.antes)}.` : `${cant(v.ahora)} unidades del ${fecha(v.desde)} al ${fecha(v.hasta)}, contra ${cant(v.antes)} la semana anterior.`}</>,
     });
   }
+  // «A revisar» de Artículos en UN aviso (Diego 10/12/2026: «no quiero que aparezcan individualmente sino
+  // como un lote»): cuántos hay y por qué; el botón abre esa lista en Artículos.
+  const ar = data.aRevisar;
+  if (ar?.n) {
+    const partes = [
+      ar.supera ? `${ar.supera} cuestan más de lo que se cobra` : null,
+      ar.alto ? `${ar.alto} con costo % muy alto` : null,
+      ar.sinCosto ? `${ar.sinCosto} venden y no tienen costo` : null,
+    ].filter(Boolean);
+    grupos.recetas.push({
+      key: 'a-revisar', area: 'recetas', etiqueta: 'Para revisar', tour: 'hoy-recetas', revisar: true,
+      titulo: `${ar.n} ${ar.n === 1 ? 'artículo' : 'artículos'} a revisar`,
+      linea: <span>{partes.join(' · ')}.</span>,
+      cuerpo: ar.sinCosto
+        ? <>Los que venden sin costo suman <b style={{ whiteSpace: 'nowrap' }}>{pesos(ar.ventasSinCosto)}</b> en 30 días ({String(ar.pctSinCosto).replace('.', ',')}{NB}% de lo vendido): de eso no sabés cuánto ganás.</>
+        : <>Revisá la receta o el precio: con esos costos el margen no cierra.</>,
+      accion: 'Ver la lista', vista: 'a-revisar',
+    });
+  }
   // Receta para revisar (Diego 04/12/2026): cuesta mucho menos que las demás de su subrubro.
   for (const r of data.recetas || []) {
     const pc = (v) => `${Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 })}${NB}%`;
@@ -106,9 +129,12 @@ function noticias(data) {
       titulo: `¿A ${lindo(r.nombre)} le falta algo?`,
       linea: <span>Cuesta el <b>{pc(r.pct)}</b> del precio; {r.otras === 1 ? 'la otra' : `las otras ${r.otras}`} de {lindo(r.subrubro)}, el {pc(r.pctSubrubro)}.</span>,
       cuerpo: r.falta
-        ? <>{r.faltaEn} de {r.otras + 1} llevan {lindo(r.falta)} y esta no. Si va, cargalo; si no, todo bien.</>
-        : <>Puede faltarle un ingrediente o tener una cantidad baja. Si está bien, ignorala.</>,
-      accion: 'Abrir la receta', articulo: { id: r.articleId, nombre: r.nombre },
+        ? <>{r.faltaEn} de {r.otras + 1} llevan {lindo(r.falta)} y esta no. Si va, cargalo; si no, tocá «No le falta nada».</>
+        : <>Puede faltarle un ingrediente o tener una cantidad baja. Si está bien, tocá «No le falta nada»: ese costo queda como el correcto.</>,
+      accion: 'Abrir la receta', articulo: { id: r.articleId, nombre: r.nombre, precio: r.precio },
+      // «No le falta nada» (Diego 10/12/2026): su costo % queda como el correcto y no vuelve a salir
+      // mientras la receta no baje más de un 10 % de ahí.
+      ok: { articleId: r.articleId },
     });
   }
   for (const e of data.cumples || []) {
@@ -174,7 +200,7 @@ function ComprasDeInsumo({ insumo, businessId, celular, onClose }) {
 }
 
 // ── Compu: tarjetas de noticia ──────────────────────────────────────────────────────────────────
-function Noticia({ n, onAccion }) {
+function Noticia({ n, onAccion, onOk }) {
   const a = AREA[n.area];
   const tono = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
   return (
@@ -196,13 +222,19 @@ function Noticia({ n, onAccion }) {
             {n.accion}
           </button>
         )}
+        {n.ok && onOk && (
+          <button type="button" onClick={() => onOk(n)}
+            style={{ alignSelf: 'stretch', height: 36, borderRadius: 10, border: `1px solid ${C.line2}`, background: C.white, color: C.tinta, fontFamily: SORA, fontWeight: 600, fontSize: 12.5, cursor: 'pointer' }}>
+            No le falta nada
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
 // ── Celular: lista corta ────────────────────────────────────────────────────────────────────────
-function FilaCelular({ n, primera, onAccion }) {
+function FilaCelular({ n, primera, onAccion, onOk }) {
   const a = AREA[n.area];
   const color = n.revisar ? C.rev : n.sube === true ? C.sube : n.sube === false ? C.baja : a.fg;
   const tocable = !!n.accion;
@@ -215,6 +247,12 @@ function FilaCelular({ n, primera, onAccion }) {
         <div style={{ fontFamily: SORA, fontWeight: 700, fontSize: 13.5, color: C.tinta, lineHeight: 1.3 }}>{n.titulo}</div>
         {n.linea && <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{n.linea}</div>}
         <div style={{ fontSize: 12, color: C.txt3, marginTop: 2, lineHeight: 1.4 }}>{n.cuerpo}</div>
+        {n.ok && onOk && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onOk(n); }} onKeyDown={(e) => e.stopPropagation()}
+            style={{ marginTop: 6, height: 44, padding: '0 14px', borderRadius: 10, border: `1px solid ${C.line2}`, background: C.white, color: C.tinta, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+            No le falta nada
+          </button>
+        )}
       </div>
       {tocable && <span aria-hidden style={{ color: C.txt3, fontSize: 18, alignSelf: 'center' }}>›</span>}
     </div>
@@ -296,7 +334,7 @@ function ChipsArea({ lista, area, setArea, celular }) {
 // ── Compu: carrusel con flechas (hook: devuelve las flechas para el título y la pista) (se desliza de a una página; también con trackpad o el dedo) ────
 const ANCHO_MIN = 240;
 const GAP = 12;
-function useCarrusel({ items, onAccion, area }) {
+function useCarrusel({ items, onAccion, onOk, area }) {
   const ref = React.useRef(null);
   const [nodo, setNodo] = React.useState(null);   // la pista aparece recién cuando llegan los datos
   const [ancho, setAncho] = React.useState(0);
@@ -336,7 +374,7 @@ function useCarrusel({ items, onAccion, area }) {
           style={{ display: 'flex', gap: GAP, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', alignItems: 'stretch', minWidth: 0, flex: 1 }}>
           {items.map((n) => (
             <div key={n.key} style={{ flex: `0 0 ${tarjeta}px`, width: tarjeta, scrollSnapAlign: 'start', display: 'flex' }}>
-              <Noticia n={n} onAccion={onAccion} />
+              <Noticia n={n} onAccion={onAccion} onOk={onOk} />
             </div>
           ))}
         </div>
@@ -355,13 +393,23 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const [todos, setTodos] = React.useState(false);
   const [min, setMin] = React.useState(leerMin);
   const [insumo, setInsumo] = React.useState(null);
+  const [receta, setReceta] = React.useState(null);
   const [areaSel, setAreaSel] = React.useState(leerArea);
   const navigate = useNavigate();
   const listaTodas = noticias(data);
   const area = areaSel !== 'todas' && listaTodas.some((n) => n.area === areaSel) ? areaSel : 'todas';
   const filtrada = area === 'todas' ? listaTodas : listaTodas.filter((n) => n.area === area);
   const onAccionRef = React.useRef(null);
-  const carrusel = useCarrusel({ items: filtrada, onAccion: (n) => onAccionRef.current?.(n), area });
+  const queryClient = useQueryClient();
+  // «No le falta nada»: sale al instante de la lista (si el servidor falla, vuelve con el próximo refresco).
+  const onOk = (n) => {
+    const id = n.ok.articleId;
+    const clave = ['hoy-en-tu-negocio', businessId];
+    queryClient.setQueryData(clave, (d) => (d ? { ...d, recetas: (d.recetas || []).filter((r) => r.articleId !== id) } : d));
+    http(`/businesses/${businessId}/hoy/recetas/${id}/ok`, { method: 'POST', body: {}, withBusinessId: false })
+      .catch(() => queryClient.invalidateQueries({ queryKey: clave }));
+  };
+  const carrusel = useCarrusel({ items: filtrada, onAccion: (n) => onAccionRef.current?.(n), onOk, area });
   if (!businessId || isError) return null;
   const setArea = (k) => { setAreaSel(k); setTodos(false); try { localStorage.setItem(CLAVE_AREA, k); } catch { /* sin almacenamiento */ } };
 
@@ -373,13 +421,14 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   for (const n of lista) { if (!vistos.has(n.tour)) { vistos.add(n.tour); n.tourAqui = true; } }
   const onAccion = (n) => {
     if (n.link) { navigate(n.link); return; }
-    if (n.insumo) setInsumo(n.insumo);
-    if (n.articulo) {
-      // Artículos busca el artículo y abre su receta (pendingAbrirReceta, en TablaArticulos).
-      try { sessionStorage.setItem('pendingFocusArticulo', String(n.articulo.id)); sessionStorage.setItem('pendingAbrirReceta', String(n.articulo.id)); } catch { /* */ }
-      window.dispatchEvent(new CustomEvent('focus:pendingArticulo', { detail: { id: n.articulo.id } }));
+    if (n.vista === 'a-revisar') {
+      // Artículos abre directo en «A revisar» (ArticulosMain levanta pendingAgrupacionVista).
+      try { sessionStorage.setItem('pendingAgrupacionVista', String(A_REVISAR_ID)); } catch { /* sin almacenamiento */ }
       navigate('/menu');
+      return;
     }
+    if (n.insumo) setInsumo(n.insumo);
+    if (n.articulo) setReceta(n.articulo);
   };
   onAccionRef.current = onAccion;
   const toggleMin = () => { setMin((m) => { try { localStorage.setItem(CLAVE_MIN, m ? '0' : '1'); } catch { /* sin almacenamiento */ } return !m; }); };
@@ -389,6 +438,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
   const resumen = [
     data?.cargas?.length ? `${data.cargas.length} para revisar` : null,
     data?.cambios?.length ? `${data.cambios.length} ${data.cambios.length === 1 ? 'cambio' : 'cambios'} de precio` : null,
+    data?.aRevisar?.n ? `${data.aRevisar.n} ${data.aRevisar.n === 1 ? 'artículo' : 'artículos'} a revisar` : null,
     data?.recetas?.length ? `${data.recetas.length} ${data.recetas.length === 1 ? 'receta' : 'recetas'} para revisar` : null,
     data?.ventas?.length ? `${data.ventas.length} de ventas` : null,
     data?.cumples?.length ? `${data.cumples.length === 1 ? '1 cumpleaños' : `${data.cumples.length} cumpleaños`}` : null,
@@ -425,7 +475,7 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
 
       {data && !sinDatos && !(celular && min) && lista.length > 0 && (celular ? (
         <div style={{ background: C.white, border: `1px solid ${C.line2}`, borderRadius: 14, overflow: 'hidden' }}>
-          {visibles.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={onAccion} />)}
+          {visibles.map((n, i) => <FilaCelular key={n.key} n={n} primera={i === 0} onAccion={onAccion} onOk={onOk} />)}
           {!todos && filtrada.length > LIM && (
             <button type="button" onClick={() => setTodos(true)}
               style={{ width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${C.line2}`, background: C.white, color: C.celP, fontFamily: SORA, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
@@ -449,6 +499,13 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
         </div>
       )}
 
+      {receta && (
+        <React.Suspense fallback={null}>
+          <RecetaModal open onClose={() => setReceta(null)} articulo={receta}
+            businessId={businessId} activeBizId={businessId} recetasElaborados={{}}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['hoy-en-tu-negocio', businessId] })} />
+        </React.Suspense>
+      )}
       {insumo && <ComprasDeInsumo insumo={insumo} businessId={businessId} celular={celular} onClose={() => setInsumo(null)} />}
     </section>
   );
