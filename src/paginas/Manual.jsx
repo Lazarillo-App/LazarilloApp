@@ -43,6 +43,18 @@ const slugGuia = (id) => id.replace(/_/g, '-');
 
 // Capítulos incorporados en el código para que siempre estén disponibles en el Manual y su buscador
 // (si además existen en la tabla manual_capitulos del servidor, prevalece la versión de la base).
+// Secciones extra que se anexan a un capítulo existente del servidor (si todavía no las tiene).
+const SECCION_WAITRY = {
+  id: 'waitry',
+  titulo: 'Waitry (POS y pedidos, solo lectura)',
+  texto: `Conectá tu local de **Waitry** con Lazarillo para traer tus ventas y tu carta sin cargar nada a mano. La integración trabaja estrictamente en modo **solo lectura** (nunca modifica órdenes, mesas ni carta en Waitry).
+
+- **Qué trae:** ventas diarias agrupadas por canal/sector (Salón, Take Away, Delivery…) para el Panel de Resultados, artículos del menú con sus ventas diarias por producto, y resumen de órdenes y comensales.
+- **Cómo se conecta:** entrá a **Configuración › Conexiones**, elegí **Waitry** en el selector de POS, ingresá tu **usuario con perfil «interface»** y contraseña de Waitry, tocá **Buscar locales** para elegir tu local y la sucursal de Lazarillo, y confirmá **Conectar**.
+- **Cada cuánto se actualiza:** se sincroniza automáticamente **todos los días a las 05:30 hs (hora Argentina)** repasando los últimos días para tomar órdenes cerradas tarde. También podés tocar **Sincronizar ahora** en Conexiones cuando quieras.
+- **Qué hacer si da error:** si te avisa que las credenciales fueron rechazadas, revisá en Waitry que el usuario siga activo con perfil «interface» y volvé a guardar la conexión. Si Waitry tuvo una demora o corte temporal, el conector reintenta automáticamente en tramos más cortos y podés disparar **Sincronizar ahora** unos minutos después.`,
+};
+
 const CAPITULOS_PROPIOS = [
   {
     id: 'produccion',
@@ -295,6 +307,14 @@ Arriba tiene dos pestañas:
       },
     ],
   },
+  {
+    id: 'conexiones',
+    grupo: 'Equipo y ajustes',
+    titulo: 'Configuración › Conexiones',
+    resumen: 'Cómo conectar tu POS (MaxiRest, Fudo, Wona, Cucina, Waitry), billeteras y servicios externos con Lazarillo.',
+    orden: 50,
+    secciones: [SECCION_WAITRY],
+  },
 ];
 
 // Texto del capítulo: párrafos separados por línea en blanco, **negrita** y renglones «- » como lista.
@@ -354,9 +374,20 @@ export default function Manual() {
 
   // Capítulos escritos + las guías que todavía no tienen capítulo (con su paso a paso).
   const capitulos = useMemo(() => {
+    const servidor = (datos || []).map((c) => {
+      const esConex = c.id === 'conexiones' || c.id === 'configuracion' || c.guia_id === 'configuracion';
+      if (!esConex) return c;
+      const secs = Array.isArray(c.secciones) ? c.secciones : [];
+      if (secs.some((s) => s?.id === 'waitry' || /waitry/i.test(String(s?.titulo || '')))) return c;
+      return { ...c, secciones: [...secs, SECCION_WAITRY] };
+    });
+    const hayConexEnServidor = servidor.some((c) => c.id === 'conexiones' || c.id === 'configuracion' || c.guia_id === 'configuracion');
     const base = [
-      ...(datos || []),
-      ...CAPITULOS_PROPIOS.filter((p) => !(datos || []).some((d) => d.id === p.id || (p.guia_id && d.guia_id === p.guia_id))),
+      ...servidor,
+      ...CAPITULOS_PROPIOS.filter((p) => {
+        if (p.id === 'conexiones' && hayConexEnServidor) return false;
+        return !servidor.some((d) => d.id === p.id || (p.guia_id && d.guia_id === p.guia_id));
+      }),
     ];
     const escritos = base.filter((c) => !(isStaff && GUIAS.find((g) => g.id === c.guia_id)?.soloGestion));
     const conCap = new Set(escritos.map((c) => c.guia_id).filter(Boolean));
