@@ -130,6 +130,7 @@ Cada rol ve lo que necesita para su trabajo:
     grupo: 'Operación',
     titulo: 'Estación Cocina (En vivo)',
     resumen: 'Cuenta fija en la compu de cocina con tablero en tiempo real de todas las plazas, marcha de tareas terminadas y cola de impresión de etiquetas enviada desde los celulares de los cocineros.',
+    guia_id: 'estacion_cocina',
     orden: 22,
     secciones: [
       {

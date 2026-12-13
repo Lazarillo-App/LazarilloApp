@@ -13,6 +13,8 @@ import { ProduccionAPI } from '@/servicios/apiProduccion';
 import { EtiquetasAPI, imprimir as imprimirEtiquetas } from '@/componentes/etiquetas/formatos';
 import { useFormatoEtiquetas, useLogoNegocio } from '@/componentes/etiquetas/useEtiquetas';
 import { showAlert } from '@/servicios/appAlert';
+import SpotlightTour from '@/componentes/SpotlightTour';
+import { useRecorrido } from '@/hooks/useRecorrido';
 import { isoHoy, sumarDias, diaLargo, fmtTandas, fmtCant, fmtMin, fmtReloj, textoError } from './util';
 
 const horaCorta = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
@@ -53,6 +55,9 @@ export default function TableroCocina({
   const [cargando, setCargando] = useState(true);
   const [ultimaAct, setUltimaAct] = useState(null);
   const fetchedAtRef = useRef(Date.now());
+  const barraRef = useRef(null);
+  const tableroRef = useRef(null);
+  const colaRef = useRef(null);
 
   const { cfg } = useFormatoEtiquetas(businessId);
   const logo = useLogoNegocio();
@@ -144,6 +149,30 @@ export default function TableroCocina({
   };
 
   const nCola = cola.pendientes.length;
+  const pasosCocina = useMemo(() => [
+    {
+      k: 'barra',
+      ref: barraRef,
+      t: <>En <b>Estación Cocina (En vivo)</b> ves todo lo que está pasando hoy en la cocina: se actualiza solo cada 15 segundos y podés filtrar por fecha, turno o plaza sin recargar la página.</>,
+    },
+    {
+      k: 'tablero',
+      ref: tableroRef,
+      t: <>A medida que los cocineros arrancan y cierran tareas desde sus celulares, aparecen en <b>En curso</b> y llegan a <b>Terminadas · para marchar</b> con su tiempo, rinde y observaciones. Tocá <b>✓ Marchar</b> para confirmarlas.</>,
+    },
+    {
+      k: 'cola',
+      ref: colaRef,
+      t: <>Cuando un cocinero toca <b>Enviar a cola de Cocina</b> en etiquetas desde el celular, el pedido se acumula en <b>Cola de impresión</b> sin tapar la pantalla, listo para imprimir desde la compu con un clic.</>,
+    },
+  ], []);
+  const recCocina = useRecorrido(
+    'estacion_cocina',
+    pasosCocina.length,
+    !!businessId && !cargando,
+    { sinDatos: !cargando && !hechasMarchadas.length && !cola.recientes.length },
+  );
+  const pasoCocina = pasosCocina[recCocina.paso - 1];
   const selStyle = {
     fontFamily: FB, fontSize: 13, fontWeight: 600, color: T.text, background: '#fff',
     border: `1px solid ${T.border2}`, borderRadius: 10, padding: '6px 10px', minHeight: 36,
@@ -283,8 +312,18 @@ export default function TableroCocina({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FB }}>
+      {recCocina.visible && pasoCocina && (
+        <SpotlightTour
+          key={pasoCocina.k}
+          targetRef={pasoCocina.ref}
+          pose={recCocina.paso === 1 ? 'presenta' : 'senala'}
+          placement="bottom"
+          text={pasoCocina.t}
+          {...recCocina.props(recCocina.paso)}
+        />
+      )}
       {/* Barra de control en vivo */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <div ref={barraRef} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 99, background: '#E4F6EC', color: '#16804E', fontSize: 12, fontWeight: 700 }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1FA866', display: 'inline-block' }} />
           En vivo{ultimaAct ? ` · ${ultimaAct.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}` : ''}
@@ -318,10 +357,12 @@ export default function TableroCocina({
         <div style={{ flex: 1 }} />
 
         {/* Accesos rápidos de la estación cocina */}
-        <Boton chico activo={colaAbierta} onClick={() => setColaAbierta((x) => !x)}
-          style={nCola > 0 && !colaAbierta ? { borderColor: '#1E87B5', background: '#E3F4FB', color: '#0F5C7E', fontWeight: 700 } : undefined}>
-          🖨 Cola de impresión{nCola > 0 && <Pastilla color="#fff" fondo="#1E87B5" style={{ marginLeft: 5 }}>{nCola}</Pastilla>}
-        </Boton>
+        <span ref={colaRef} style={{ display: 'inline-flex' }}>
+          <Boton chico activo={colaAbierta} onClick={() => setColaAbierta((x) => !x)}
+            style={nCola > 0 && !colaAbierta ? { borderColor: '#1E87B5', background: '#E3F4FB', color: '#0F5C7E', fontWeight: 700 } : undefined}>
+            🖨 Cola de impresión{nCola > 0 && <Pastilla color="#fff" fondo="#1E87B5" style={{ marginLeft: 5 }}>{nCola}</Pastilla>}
+          </Boton>
+        </span>
         {onAbrirEtiquetasSueltas && <Boton chico onClick={onAbrirEtiquetasSueltas}>🏷 Etiqueta suelta</Boton>}
         {onIrVista && <Boton chico onClick={() => onIrVista('novedades')}>📣 Novedades</Boton>}
         {onIrVista && <Boton chico onClick={() => onIrVista('registros')}>⚖ Mermas</Boton>}
@@ -383,6 +424,7 @@ export default function TableroCocina({
       )}
 
       {/* Tablero de 3 columnas (en celular, selector de 3 pestañas) */}
+      <div ref={tableroRef}>
       {cargando && !tareas.length ? (
         <Texto sutil>Cargando tablero de cocina…</Texto>
       ) : cel ? (
@@ -407,6 +449,7 @@ export default function TableroCocina({
           {renderTerminadas()}
         </div>
       )}
+      </div>
     </div>
   );
 }

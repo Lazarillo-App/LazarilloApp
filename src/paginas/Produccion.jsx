@@ -179,6 +179,10 @@ export default function Produccion() {
     if (ctx?.planifica && !['turno', 'persona', 'plaza'].includes(vista)) setVista('turno');
   }, !!ctx);
 
+  useAbrirGuia('estacion_cocina', () => {
+    if (ctx?.planifica || ctx?.pantalla) setVista('envivo');
+  }, !!ctx);
+
   const listaPasosProd = ctx?.planifica ? [
     { k: 'prod-programar', t: <>Con <b>+ Programar</b> armás la producción de la semana en tandas (1, ½, 2…), por turno, persona o plaza. Con <b>⟳ Repetir semana anterior</b> copiás la semana pasada y ajustás lo que cambie.</> },
     { k: 'prod-turno', t: <>En <b>Semana</b> ves la grilla día por día. Tocando cualquier tarea la abrís para usar el <b>cronómetro</b>, cargar un <b>cambio de ingrediente</b> o imprimir sus <b>etiquetas</b>.</> },
@@ -195,7 +199,7 @@ export default function Produccion() {
   ];
   const pasosProd = usePasosPresentes(listaPasosProd, `${clave}:${!!ctx}:${ctx?.planifica}:${cargado}:${tareas.length}:${vista}`);
   const recProd = useRecorrido('produccion', pasosProd.length,
-    !!bid && !!ctx && !!vista && cargado && !cargando && !errorCtx && !programar && !turnosOpen && !abierta && pasosProd.length > 0,
+    !!bid && !!ctx && !!vista && vista !== 'envivo' && cargado && !cargando && !errorCtx && !programar && !turnosOpen && !abierta && pasosProd.length > 0,
     { sinDatos: cargado && !tareas.length });
   const pasoProd = pasosProd[recProd.paso - 1];
   const guiaProd = recProd.visible && pasoProd ? (
