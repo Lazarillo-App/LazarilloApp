@@ -597,12 +597,21 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
     const tocable = esVentas || esGastos;
     const [periodo, setPeriodo] = useState({ modo: "dia", dia: null, mes: null });
     const ymDe = (x) => `${x.anio}-${String(x.mes).padStart(2, "0")}`;
-    const ant = hasta.anio - 1;
-    // El año anterior solo si la ventana lo necesita.
-    const necesitaAnt = hasta.mes < n;
-    const antes = useMulti(sel, (s) => ["m-anual", s.localId, s.pdvId, ant], (s) => (necesitaAnt ? `/api/m/anual?localId=${s.localId}&pdvId=${s.pdvId}&anio=${ant}` : null), 10 * 60_000).list;
-    const anualAnt = antes ? sumarAnual(antes) : undefined;
-    const todosMeses = [...(anualAnt?.meses ?? []).map((m) => ({ ...m, anio: ant })), ...anualActual.map((m) => ({ ...m, anio: hasta.anio }))];
+    // ‹ › para ir a años anteriores (Diego 13/12/2026: «¿cómo cambio de año?»): la ventana de n meses se
+    // corre de a n meses para atrás. corr = cuántos meses antes del mes actual termina la ventana.
+    const [corr, setCorr] = useState(0);
+    const tFin = hasta.anio * 12 + hasta.mes - 1 - corr;
+    const fin = { anio: Math.floor(tFin / 12), mes: (tFin % 12) + 1 };
+    // Años que toca la ventana (con el mes de antes del primero, para su diferencia): a lo sumo dos.
+    const anioIni = Math.floor((tFin - n) / 12);
+    const otroAnio = (a) => (a !== hasta.anio ? a : null);
+    const aA = otroAnio(fin.anio), aB = anioIni !== fin.anio ? otroAnio(anioIni) : null;
+    const urlAnual = (a) => (s) => (a != null ? `/api/m/anual?localId=${s.localId}&pdvId=${s.pdvId}&anio=${a}` : null);
+    const qA = useMulti(sel, (s) => ["m-anual", s.localId, s.pdvId, aA], urlAnual(aA), 10 * 60_000).list;
+    const qB = useMulti(sel, (s) => ["m-anual", s.localId, s.pdvId, aB], urlAnual(aB), 10 * 60_000).list;
+    const delAnio = (a, q) => (a == null || !q ? [] : sumarAnual(q).meses.map((m) => ({ ...m, anio: a })));
+    const todosMeses = [...delAnio(aB, qB), ...delAnio(aA, qA), ...anualActual.map((m) => ({ ...m, anio: hasta.anio }))];
+    const cargandoAnio = (aA != null && !qA) || (aB != null && !qB);
     // Sin cubiertos cargados en el POS no se ofrece verlos.
     const hayCubiertos = esVentas && todosMeses.some((m) => (m.cubiertos ?? 0) > 0);
     const u = esVentas && (unidad === "tickets" || (unidad === "cubiertos" && hayCubiertos)) ? unidad : "pesos";
@@ -616,7 +625,7 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
         : { ...actual, valor: actual.proyectado && delMes?.ventas > 0 && actual.valor != null ? (delMes[u] ?? 0) * (actual.valor / delMes.ventas) : delMes?.[u] ?? null };
     const serie = serieIndicador({
         meses: cant ? todosMeses.map((m) => ({ ...m, ventas: m[u] ?? 0 })) : todosMeses,
-        clave, hasta, n, actual: actualU,
+        clave, hasta: fin, n, actual: corr === 0 ? actualU : null,
         // Food cost y Mix con el KPI General (los mismos que Artículos), si es un solo negocio.
         foodCostDe: cant || !fcGen ? null : (anio, mes) => fcGen.get(`${anio}-${String(mes).padStart(2, "0")}`)?.pct ?? null,
     });
@@ -630,14 +639,22 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
     // La barra más baja queda en 40%: se ven las diferencias sin exagerarlas.
     const alto = (v) => 40 + (max > min ? ((v - min) / (max - min)) * 60 : 40);
     const mesCorto = (m) => MESES[m - 1].slice(0, 3).toLowerCase();
-    // Promedio de los meses cerrados que se ven (sin el proyectado).
-    const pSerie = promedioSinBajos(serie.filter((x) => x.valor != null && !x.proyectado).map((x) => ({ valor: x.valor, etiqueta: `${mesCorto(x.mes)} ${String(x.anio).slice(2)}` })), cant || plata);
+    const tIni = tFin - n + 1;
+    const ini = { anio: Math.floor(tIni / 12), mes: (tIni % 12) + 1 };
+    const rango = ini.mes === 1 && fin.mes === 12 && ini.anio === fin.anio ? String(fin.anio)
+      : ini.anio === fin.anio ? `${mesCorto(ini.mes)}–${mesCorto(fin.mes)} ${fin.anio}`
+      : `${mesCorto(ini.mes)} ${String(ini.anio).slice(2)}–${mesCorto(fin.mes)} ${String(fin.anio).slice(2)}`;
+    // Para atrás mientras la ventana anterior tenga algún mes con datos (o se esté cargando).
+    const hayAntes = cargandoAnio || serie.some((x) => x.valor != null);
+    // Promedio de los meses cerrados que se ven (sin el proyectado). Acá no se sacan los bajos: mes a mes,
+    // un enero flojo es temporada, no un caso raro (eso se ve año contra año, en los históricos).
+    const pSerie = promedioSinBajos(serie.filter((x) => x.valor != null && !x.proyectado).map((x) => ({ valor: x.valor, etiqueta: `${mesCorto(x.mes)} ${String(x.anio).slice(2)}` })), false);
     const promSerie = pSerie?.prom ?? null;
     return (<div className="-mx-4 -mt-3 bg-white dark:bg-zinc-950" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
       <div className="sticky z-10 flex items-center gap-2 border-b border-zinc-100 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 px-4 py-3 backdrop-blur" style={{ top: 56 }}>
         <button type="button" onClick={onClose} aria-label="Volver" className="-ml-2 flex items-center text-sky-700"><ChevronLeft className="size-6"/></button>
         <b className="text-[19px]">{info.titulo}</b>
-        <span className="ml-auto text-[12px] text-zinc-500">hasta {MESES[hasta.mes - 1]} {hasta.anio}</span>
+        <span className="ml-auto text-[12px] text-zinc-500">hasta {MESES[(vista === "mes" ? fin : hasta).mes - 1]} {(vista === "mes" ? fin : hasta).anio}</span>
       </div>
       <div className="px-4 pt-3 pb-10">
         {esVentas && <div className="mb-2 flex rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
@@ -653,8 +670,13 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
             <button type="button" aria-label="Mes siguiente" onClick={() => setMesH(mesH === 12 ? 1 : mesH + 1)} className="flex min-h-[36px] w-9 items-center justify-center rounded-lg text-zinc-600"><ChevronRight className="size-5"/></button>
           </div>}
           {vista === "mes" && <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
-            {[3, 6, 9, 12].map((k) => (<button key={k} type="button" onClick={() => setN(k)} className={cn("min-h-[36px] rounded-lg px-3 py-1 text-[13px] font-semibold", n === k ? "bg-white dark:bg-zinc-700 shadow-sm" : "text-zinc-500")}>{k}</button>))}
+            {[3, 6, 9, 12].map((k) => (<button key={k} type="button" onClick={() => { setN(k); setCorr(0); }} className={cn("min-h-[36px] rounded-lg px-3 py-1 text-[13px] font-semibold", n === k ? "bg-white dark:bg-zinc-700 shadow-sm" : "text-zinc-500")}>{k}</button>))}
             <span className="self-center px-2 text-[12px] text-zinc-500">meses</span>
+          </div>}
+          {vista === "mes" && <div className="inline-flex items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
+            <button type="button" aria-label="Meses anteriores" disabled={!hayAntes} onClick={() => setCorr(corr + n)} className="flex min-h-[36px] w-9 items-center justify-center rounded-lg text-zinc-600 disabled:opacity-30"><ChevronLeft className="size-5"/></button>
+            <span className="min-w-[88px] whitespace-nowrap px-1 text-center text-[13px] font-semibold tabular-nums">{rango}</span>
+            <button type="button" aria-label="Meses siguientes" disabled={corr === 0} onClick={() => setCorr(Math.max(0, corr - n))} className="flex min-h-[36px] w-9 items-center justify-center rounded-lg text-zinc-600 disabled:opacity-30"><ChevronRight className="size-5"/></button>
           </div>}
         </div>
         {vista !== "mes" && <Historico sel={sel} modo={vista} mes={mesH} hasta={hasta} unidad={u} proy={actual?.proyectado && actual.valor != null ? actual.valor : null} setPeriodo={setPeriodo} detalle={<DetalleVentas sel={sel} periodo={periodo} setPeriodo={setPeriodo} proy={proyMes}/>}/>}

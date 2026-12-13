@@ -367,6 +367,9 @@
 .gestion-tw .-mx-4 {
     margin-inline: calc(var(--spacing) * -4);
   }
+.gestion-tw .-mx-5 {
+    margin-inline: calc(var(--spacing) * -5);
+  }
 .gestion-tw .-mx-6 {
     margin-inline: calc(var(--spacing) * -6);
   }
@@ -636,6 +639,15 @@
 .gestion-tw .min-h-\[36px\] {
     min-height: 36px;
   }
+.gestion-tw .min-h-\[40px\] {
+    min-height: 40px;
+  }
+.gestion-tw .min-h-\[44px\] {
+    min-height: 44px;
+  }
+.gestion-tw .min-h-\[48px\] {
+    min-height: 48px;
+  }
 .gestion-tw .min-h-svh {
     min-height: 100svh;
   }
@@ -788,6 +800,9 @@
   }
 .gestion-tw .min-w-\[70px\] {
     min-width: 70px;
+  }
+.gestion-tw .min-w-\[88px\] {
+    min-width: 88px;
   }
 .gestion-tw .min-w-\[200px\] {
     min-width: 200px;
