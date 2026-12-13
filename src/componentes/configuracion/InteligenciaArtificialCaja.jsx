@@ -115,7 +115,7 @@ function FilaSucursal({ suc, onGuardar, guardando, themeColor }) {
         />
         <Button
           size="small" variant="outlined" onClick={enviar} disabled={guardando === sucKey}
-          sx={{ height: 40, textTransform: 'none', fontWeight: 700, borderColor: themeColor, color: themeColor, flexShrink: 0 }}
+          sx={{ minHeight: { xs: 44, sm: 40 }, width: { xs: '100%', sm: 'auto' }, textTransform: 'none', fontWeight: 700, borderColor: themeColor, color: themeColor, flexShrink: 0 }}
         >
           {guardando === sucKey ? 'Guardando…' : 'Guardar'}
         </Button>
@@ -312,7 +312,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
           size="small"
           onClick={() => setVerGuia((v) => !v)}
           endIcon={verGuia ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-          sx={{ textTransform: 'none', fontWeight: 700, color: themeColor }}
+          sx={{ textTransform: 'none', fontWeight: 700, color: themeColor, minHeight: { xs: 44, sm: 34 }, alignSelf: { xs: 'flex-start', sm: 'center' } }}
         >
           Cómo sacar tu clave
         </Button>
@@ -386,7 +386,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
                 select size="small" label="Dónde se aplica esta clave y configuración"
                 value={alcance} onChange={(e) => setAlcance(e.target.value)}
                 SelectProps={{ MenuProps: downwardMenuProps }}
-                sx={{ minWidth: { xs: '100%', sm: 260 } }}
+                sx={{ minWidth: { xs: 0, sm: 260 }, width: { xs: '100%', sm: 'auto' } }}
               >
                 <MenuItem value="organizacion">
                   Toda la organización ({data?.organizacion?.nombre || 'Organización'})
@@ -416,12 +416,12 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
                 </Typography>
               </Stack>
 
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} flexWrap="wrap" useFlexGap>
                 {data?.tiene_clave && (
                   <Button
                     size="small" variant="outlined" color="error"
                     onClick={desconectar} disabled={desconectando}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
+                    sx={{ textTransform: 'none', fontWeight: 600, minHeight: { xs: 44, sm: 36 }, width: { xs: '100%', sm: 'auto' } }}
                   >
                     {desconectando ? 'Quitando…' : 'Quitar clave'}
                   </Button>
@@ -431,7 +431,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
                   onClick={probar}
                   disabled={probando || (!apiKey.trim() && !data?.tiene_clave)}
                   startIcon={probando ? <CircularProgress size={14} /> : <CheckCircleOutlineIcon />}
-                  sx={{ textTransform: 'none', fontWeight: 700, borderColor: themeColor, color: themeColor }}
+                  sx={{ textTransform: 'none', fontWeight: 700, minHeight: { xs: 44, sm: 36 }, width: { xs: '100%', sm: 'auto' }, borderColor: themeColor, color: themeColor }}
                 >
                   {probando ? 'Probando…' : 'Probar conexión'}
                 </Button>
@@ -465,6 +465,8 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
                       textTransform: 'none',
                       fontWeight: 700,
                       borderRadius: 2,
+                      minHeight: { xs: 44, sm: 34 },
+                      flex: { xs: '1 1 140px', sm: '0 0 auto' },
                       ...(sel
                         ? { bgcolor: themeColor, '&:hover': { bgcolor: themeColor, filter: 'brightness(0.92)' } }
                         : { borderColor: 'divider', color: 'text.primary' }),
@@ -510,7 +512,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
                 onClick={guardar}
                 disabled={guardando}
                 sx={{
-                  height: 38, px: 2.5, textTransform: 'none', fontWeight: 700,
+                  minHeight: { xs: 44, sm: 38 }, width: { xs: '100%', sm: 'auto' }, px: 2.5, textTransform: 'none', fontWeight: 700,
                   bgcolor: themeColor, '&:hover': { bgcolor: themeColor, filter: 'brightness(0.92)' },
                 }}
               >
@@ -599,7 +601,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
                       size="small"
                       onClick={() => setVerSucursales((v) => !v)}
                       endIcon={verSucursales ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                      sx={{ textTransform: 'none', fontWeight: 700, color: themeColor, px: 0 }}
+                      sx={{ textTransform: 'none', fontWeight: 700, color: themeColor, px: 0, minHeight: { xs: 44, sm: 34 } }}
                     >
                       Topes individuales por sucursal ({data.sucursales.length})
                     </Button>

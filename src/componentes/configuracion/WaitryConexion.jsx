@@ -127,7 +127,7 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
   };
 
   const puedeConsultar = !!usuario.trim() && !!password && (!necesitaPartner || (!!clientId.trim() && !!clientSecret.trim()));
-  const boton = { minHeight: 44, textTransform: 'none', fontWeight: 700, bgcolor: themeColor, '&:hover': { bgcolor: themeColor, filter: 'brightness(0.92)' } };
+  const boton = { minHeight: 44, width: { xs: '100%', sm: 'auto' }, textTransform: 'none', fontWeight: 700, bgcolor: themeColor, '&:hover': { bgcolor: themeColor, filter: 'brightness(0.92)' } };
 
   return (
     <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
@@ -141,13 +141,18 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
         )}
         <Box sx={{ flex: 1 }} />
         {est?.conectado && (
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ width: { xs: '100%', sm: 'auto' } }}>
             <Button size="small" variant="outlined" onClick={traerAhora} disabled={est.sincronizando}
               startIcon={est.sincronizando ? <CircularProgress size={14} /> : null}
-              sx={{ textTransform: 'none', fontWeight: 700, minHeight: 36, borderColor: themeColor, color: themeColor }}>
+              sx={{ textTransform: 'none', fontWeight: 700, minHeight: { xs: 44, sm: 36 }, flex: { xs: '1 1 140px', sm: '0 0 auto' }, borderColor: themeColor, color: themeColor }}>
               {est.sincronizando ? 'Trayendo datos…' : 'Traer ahora'}
             </Button>
-            {!enAlta && <Button size="small" onClick={desconectar} sx={{ textTransform: 'none', color: 'text.secondary', minHeight: 36 }}>Desconectar</Button>}
+            {!enAlta && (
+              <Button size="small" onClick={desconectar}
+                sx={{ textTransform: 'none', color: 'text.secondary', minHeight: { xs: 44, sm: 36 }, flex: { xs: '1 1 110px', sm: '0 0 auto' } }}>
+                Desconectar
+              </Button>
+            )}
           </Stack>
         )}
       </Stack>
@@ -189,7 +194,7 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
                     fullWidth autoComplete="new-password" />
                   <TextField select size="small" label="Entorno" value={ambiente}
                     onChange={(e) => { setAmbiente(e.target.value); setLocales(null); }}
-                    SelectProps={{ MenuProps: downwardMenuProps() }} sx={{ minWidth: 150 }}>
+                    SelectProps={{ MenuProps: downwardMenuProps() }} sx={{ width: { xs: '100%', sm: 160 }, minWidth: { xs: 0, sm: 150 } }}>
                     <MenuItem value="prod">Producción</MenuItem>
                     <MenuItem value="sandbox">Sandbox</MenuItem>
                   </TextField>
@@ -199,7 +204,8 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
 
             {!necesitaPartner && (
               <Box>
-                <Button size="small" onClick={() => setVerAvanzado((v) => !v)} sx={{ textTransform: 'none', p: 0, minWidth: 0, fontSize: 12, color: 'text.secondary' }}>
+                <Button size="small" onClick={() => setVerAvanzado((v) => !v)}
+                  sx={{ textTransform: 'none', px: 0, minWidth: 0, minHeight: { xs: 44, sm: 32 }, fontSize: 12.5, color: 'text.secondary', textAlign: 'left', justifyContent: 'flex-start' }}>
                   {verAvanzado ? 'Ocultar opciones avanzadas' : 'Opciones avanzadas (Sandbox / credenciales propias)'}
                 </Button>
               </Box>
@@ -224,7 +230,7 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
                 {!locales.length && <Alert severity="warning">Ese usuario de Waitry no tiene locales asignados.</Alert>}
                 {locales.length > 0 && (
                   <TextField select size="small" label="Local de este negocio" value={placeId} onChange={(e) => setPlaceId(e.target.value)}
-                    SelectProps={{ MenuProps: downwardMenuProps() }} sx={{ maxWidth: 420 }}>
+                    SelectProps={{ MenuProps: downwardMenuProps() }} fullWidth sx={{ maxWidth: { sm: 420 } }}>
                     {locales.map((l) => <MenuItem key={l.id} value={String(l.id)}>{l.nombre}</MenuItem>)}
                   </TextField>
                 )}

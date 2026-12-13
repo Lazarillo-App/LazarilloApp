@@ -149,6 +149,8 @@ export default function TableroCocina({
   };
 
   const nCola = cola.pendientes.length;
+  const btnTouch = cel ? { minHeight: 44, padding: '0 12px' } : undefined;
+  const btnIconTouch = cel ? { minHeight: 44, minWidth: 44, padding: '0 10px' } : undefined;
   const pasosCocina = useMemo(() => [
     {
       k: 'barra',
@@ -175,7 +177,9 @@ export default function TableroCocina({
   const pasoCocina = pasosCocina[recCocina.paso - 1];
   const selStyle = {
     fontFamily: FB, fontSize: 13, fontWeight: 600, color: T.text, background: '#fff',
-    border: `1px solid ${T.border2}`, borderRadius: 10, padding: '6px 10px', minHeight: 36,
+    border: `1px solid ${T.border2}`, borderRadius: 10, padding: '6px 10px',
+    minHeight: cel ? 44 : 36, maxWidth: '100%', boxSizing: 'border-box',
+    ...(cel ? { flex: '1 1 140px', minWidth: 0 } : {}),
   };
 
   const renderPendientes = () => (
@@ -266,13 +270,15 @@ export default function TableroCocina({
                 <Pastilla color="#8A6418" fondo="#FBF3E2">🔁 {t.cambios_count} cambio{t.cambios_count > 1 ? 's' : ''} de ingrediente</Pastilla>
               </div>
             )}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
               {puedeMarchar && (
-                <Boton chico primario deshabilitado={ocupadoId === t.id} onClick={(e) => marchar(e, t, true)}>
+                <Boton chico primario deshabilitado={ocupadoId === t.id} onClick={(e) => marchar(e, t, true)}
+                  style={cel ? { minHeight: 44, flex: '1 1 130px' } : undefined}>
                   {ocupadoId === t.id ? 'Marcando…' : '✓ Marchar'}
                 </Boton>
               )}
-              <Boton chico onClick={(e) => { e.stopPropagation(); onAbrir(t); }}>🏷 Ver / Etiquetas</Boton>
+              <Boton chico onClick={(e) => { e.stopPropagation(); onAbrir(t); }}
+                style={cel ? { minHeight: 44, flex: '1 1 130px' } : undefined}>🏷 Ver / Etiquetas</Boton>
             </div>
           </CardTarea>
         );
@@ -281,7 +287,7 @@ export default function TableroCocina({
       {hechasMarchadas.length > 0 && (
         <div style={{ marginTop: 6, borderTop: `1px dashed ${T.border2}`, paddingTop: 8 }}>
           <button type="button" onClick={() => setVerMarchadas((v) => !v)}
-            style={{ all: 'unset', cursor: 'pointer', fontFamily: FB, fontSize: 12.5, fontWeight: 700, color: T.text3, display: 'flex', alignItems: 'center', gap: 6 }}>
+            style={{ all: 'unset', cursor: 'pointer', fontFamily: FB, fontSize: 12.5, fontWeight: 700, color: T.text3, display: 'flex', alignItems: 'center', gap: 6, minHeight: cel ? 44 : 28 }}>
             <span>{verMarchadas ? '▾' : '▸'} Ya marchadas ({hechasMarchadas.length})</span>
           </button>
           {verMarchadas && (
@@ -296,7 +302,7 @@ export default function TableroCocina({
                     <span>{t.responsable || 'Equipo'}{t.rinde_real != null ? ` · ${fmtCant(t.rinde_real, t.unidad)}` : ''}</span>
                     {puedeMarchar && (
                       <button type="button" onClick={(e) => marchar(e, t, false)} disabled={ocupadoId === t.id}
-                        style={{ all: 'unset', cursor: 'pointer', fontSize: 11.5, fontWeight: 600, color: T.accentTxt }}>
+                        style={{ all: 'unset', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: T.accentTxt, minHeight: cel ? 44 : 24, display: 'inline-flex', alignItems: 'center', padding: cel ? '0 8px' : 0 }}>
                         Deshacer
                       </button>
                     )}
@@ -323,19 +329,19 @@ export default function TableroCocina({
         />
       )}
       {/* Barra de control en vivo */}
-      <div ref={barraRef} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <div ref={barraRef} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 99, background: '#E4F6EC', color: '#16804E', fontSize: 12, fontWeight: 700 }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#1FA866', display: 'inline-block' }} />
           En vivo{ultimaAct ? ` · ${ultimaAct.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}` : ''}
         </div>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <Boton chico onClick={() => setDia((d) => sumarDias(d, -1))} title="Día anterior">‹</Boton>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+          <Boton chico onClick={() => setDia((d) => sumarDias(d, -1))} title="Día anterior" style={btnIconTouch}>‹</Boton>
           <span style={{ fontFamily: FT, fontWeight: 700, fontSize: 13.5, color: T.text, minWidth: 86, textAlign: 'center' }}>
             {dia === hoy ? `Hoy · ${diaLargo(dia)}` : diaLargo(dia)}
           </span>
-          <Boton chico onClick={() => setDia((d) => sumarDias(d, 1))} title="Día siguiente">›</Boton>
-          {dia !== hoy && <Boton chico onClick={() => setDia(hoy)}>HOY</Boton>}
+          <Boton chico onClick={() => setDia((d) => sumarDias(d, 1))} title="Día siguiente" style={btnIconTouch}>›</Boton>
+          {dia !== hoy && <Boton chico onClick={() => setDia(hoy)} style={btnTouch}>HOY</Boton>}
         </div>
 
         {(ctx?.turnos || []).length > 0 && (
@@ -352,21 +358,24 @@ export default function TableroCocina({
           </select>
         )}
 
-        <Boton chico onClick={() => cargar({ silencioso: false })} title="Actualizar ahora">↻</Boton>
+        <Boton chico onClick={() => cargar({ silencioso: false })} title="Actualizar ahora" style={btnIconTouch}>↻</Boton>
 
-        <div style={{ flex: 1 }} />
+        {!cel && <div style={{ flex: 1 }} />}
 
         {/* Accesos rápidos de la estación cocina */}
-        <span ref={colaRef} style={{ display: 'inline-flex' }}>
+        <span ref={colaRef} style={{ display: 'inline-flex', ...(cel ? { width: '100%' } : {}) }}>
           <Boton chico activo={colaAbierta} onClick={() => setColaAbierta((x) => !x)}
-            style={nCola > 0 && !colaAbierta ? { borderColor: '#1E87B5', background: '#E3F4FB', color: '#0F5C7E', fontWeight: 700 } : undefined}>
+            style={{
+              ...(nCola > 0 && !colaAbierta ? { borderColor: '#1E87B5', background: '#E3F4FB', color: '#0F5C7E', fontWeight: 700 } : {}),
+              ...(cel ? { minHeight: 44, width: '100%' } : {}),
+            }}>
             🖨 Cola de impresión{nCola > 0 && <Pastilla color="#fff" fondo="#1E87B5" style={{ marginLeft: 5 }}>{nCola}</Pastilla>}
           </Boton>
         </span>
-        {onAbrirEtiquetasSueltas && <Boton chico onClick={onAbrirEtiquetasSueltas}>🏷 Etiqueta suelta</Boton>}
-        {onIrVista && <Boton chico onClick={() => onIrVista('novedades')}>📣 Novedades</Boton>}
-        {onIrVista && <Boton chico onClick={() => onIrVista('registros')}>⚖ Mermas</Boton>}
-        {onIrMantenimiento && <Boton chico onClick={onIrMantenimiento}>🔧 Mantenimiento</Boton>}
+        {onAbrirEtiquetasSueltas && <Boton chico onClick={onAbrirEtiquetasSueltas} style={cel ? { minHeight: 44, flex: '1 1 140px' } : undefined}>🏷 Etiqueta suelta</Boton>}
+        {onIrVista && <Boton chico onClick={() => onIrVista('novedades')} style={cel ? { minHeight: 44, flex: '1 1 110px' } : undefined}>📣 Novedades</Boton>}
+        {onIrVista && <Boton chico onClick={() => onIrVista('registros')} style={cel ? { minHeight: 44, flex: '1 1 110px' } : undefined}>⚖ Mermas</Boton>}
+        {onIrMantenimiento && <Boton chico onClick={onIrMantenimiento} style={cel ? { minHeight: 44, flex: '1 1 140px' } : undefined}>🔧 Mantenimiento</Boton>}
       </div>
 
       {/* Aviso discreto si es Estación Cocina (solo lectura de planificación) */}
@@ -379,11 +388,11 @@ export default function TableroCocina({
       {/* Bandeja desplegable de Cola de impresión (no interrumpe el trabajo) */}
       {colaAbierta && (
         <div style={{ border: `1.5px solid ${nCola > 0 ? '#1E87B5' : T.border2}`, borderRadius: 14, background: '#F8FBFE', padding: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
             <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14.5, color: T.text }}>
               🖨 Cola de impresión de Cocina {nCola > 0 ? `(${nCola} pendiente${nCola > 1 ? 's' : ''})` : '(al día)'}
             </div>
-            <Boton chico onClick={() => setColaAbierta(false)}>Ocultar</Boton>
+            <Boton chico onClick={() => setColaAbierta(false)} style={btnTouch}>Ocultar</Boton>
           </div>
           {!nCola ? (
             <Texto sutil>No hay etiquetas pendientes. Cuando un cocinero toque «Enviar a cola de Cocina» desde su celular, aparece acá sin interrumpir.</Texto>
@@ -391,15 +400,15 @@ export default function TableroCocina({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {cola.pendientes.map((item) => (
                 <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#fff', border: `1px solid ${T.border}`, borderRadius: 10, padding: '8px 10px' }}>
-                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                  <div style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <div style={{ fontWeight: 700, fontSize: 13.5, color: T.text }}>{item.titulo}</div>
                     <div style={{ fontSize: 12, color: T.text3 }}>
                       <b>{item.copias} {item.copias === 1 ? 'etiqueta' : 'etiquetas'}</b> · pidió {item.solicitada_por_nombre} · {horaCorta(item.solicitada_at)}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <Boton chico primario onClick={() => imprimirDeCola(item)}>🖨 Imprimir ahora</Boton>
-                    <Boton chico onClick={() => descartarDeCola(item)} title="Quitar de la cola">✕</Boton>
+                  <div style={{ display: 'flex', gap: 6, ...(cel ? { width: '100%' } : {}) }}>
+                    <Boton chico primario onClick={() => imprimirDeCola(item)} style={cel ? { minHeight: 44, flex: 1 } : undefined}>🖨 Imprimir ahora</Boton>
+                    <Boton chico onClick={() => descartarDeCola(item)} title="Quitar de la cola" style={btnIconTouch}>✕</Boton>
                   </div>
                 </div>
               ))}
@@ -407,14 +416,14 @@ export default function TableroCocina({
           )}
           {cola.recientes.length > 0 && (
             <details style={{ marginTop: 10 }}>
-              <summary style={{ cursor: 'pointer', fontSize: 12, color: T.text3, fontWeight: 600 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 12, color: T.text3, fontWeight: 600, minHeight: cel ? 36 : undefined, display: 'flex', alignItems: 'center' }}>
                 Últimas impresas desde la cola ({cola.recientes.length})
               </summary>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
                 {cola.recientes.map((item) => (
-                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, color: T.text3, padding: '4px 0', borderBottom: `1px solid ${T.border}` }}>
-                    <span><b style={{ color: T.text2 }}>{item.titulo}</b> · ×{item.copias} · {item.solicitada_por_nombre} · impresa {horaCorta(item.impresa_at)}</span>
-                    <button type="button" onClick={() => imprimirDeCola(item)} style={{ all: 'unset', cursor: 'pointer', color: T.accentTxt, fontWeight: 600 }}>Reimprimir</button>
+                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12, color: T.text3, padding: '6px 0', borderBottom: `1px solid ${T.border}` }}>
+                    <span style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}><b style={{ color: T.text2 }}>{item.titulo}</b> · ×{item.copias} · {item.solicitada_por_nombre} · impresa {horaCorta(item.impresa_at)}</span>
+                    <button type="button" onClick={() => imprimirDeCola(item)} style={{ all: 'unset', cursor: 'pointer', color: T.accentTxt, fontWeight: 700, minHeight: cel ? 44 : 24, display: 'inline-flex', alignItems: 'center', padding: cel ? '0 8px' : 0 }}>Reimprimir</button>
                   </div>
                 ))}
               </div>
@@ -429,13 +438,16 @@ export default function TableroCocina({
         <Texto sutil>Cargando tablero de cocina…</Texto>
       ) : cel ? (
         <div>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginBottom: 10 }}>
             {[
-              ['terminadas', `Terminadas (${hechasPorRevisar.length})`],
+              ['terminadas', `Hechas (${hechasPorRevisar.length})`],
               ['en_curso', `En curso (${enCurso.length})`],
-              ['pendientes', `Pendientes (${pendientes.length})`],
+              ['pendientes', `Pend. (${pendientes.length})`],
             ].map(([k, l]) => (
-              <Boton key={k} chico activo={colMovil === k} onClick={() => setColMovil(k)} style={{ flex: 1 }}>{l}</Boton>
+              <Boton key={k} chico activo={colMovil === k} onClick={() => setColMovil(k)}
+                style={{ minHeight: 44, padding: '0 6px', fontSize: 12, minWidth: 0, width: '100%' }}>
+                {l}
+              </Boton>
             ))}
           </div>
           {colMovil === 'pendientes' && renderPendientes()}
