@@ -34,8 +34,8 @@ const PANTALLAS = [[/^\/rrhh\/cronogramas/, 'RRHH › Cronogramas'], [/^\/rrhh\/
   [/^\/agrupaciones/, 'Recetas › Agrupaciones'], [/^\/gestion/, 'Resultados'], [/^\/conciliacion/, 'Conciliación'],
   [/^\/movimientos-bancarios/, 'Movimientos bancarios'], [/^\/configuracion/, 'Configuración'], [/^\/perfil/, 'Mi perfil'],
   [/^\/m(\/|$)/, 'Celular'], [/^\/(inicio|$)/, 'Inicio']];
-export const nombrePantalla = (ruta) => PANTALLAS.find(([re]) => re.test(String(ruta || '')))?.[1] || '';
-export const tituloPedido = (p) => {
+const nombrePantalla = (ruta) => PANTALLAS.find(([re]) => re.test(String(ruta || '')))?.[1] || '';
+const tituloPedido = (p) => {
   const motivo = MOTIVOS[p.opcion] || nombreDe(TIPOS, p.tipo) || 'Pedido';
   const resp = String(p.respuesta || '').trim();
   const extra = resp && !/^(otra|nada todav[ií]a)$/i.test(resp) ? resp : nombrePantalla(p.pantalla);

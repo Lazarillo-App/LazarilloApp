@@ -11,12 +11,11 @@ import { showAlert } from '@/servicios/appAlert';
 import { showConfirm } from '@/servicios/appConfirm';
 import { T, FT, FB, cargarFuentes } from '@/componentes/ui/temaDiego';
 
-export const MODULOS = [
+const MODULOS = [
   ['tableros', 'Tableros'], ['resultados', 'Resultados'], ['compras', 'Compras y pagos'], ['recetas', 'Recetas'],
   ['stock', 'Stock'], ['rrhh', 'RRHH'], ['administracion', 'Administración'], ['conexiones', 'Conexiones y kit'],
   ['equipo', 'Usuarios y permisos'], ['celular', 'Celular'], ['super', 'Panel super'], ['general', 'General'],
 ];
-const nombreModulo = (k) => MODULOS.find((m) => m[0] === k)?.[1] || 'General';
 
 const ESTADOS = [
   { k: 'pendiente', l: 'Pendiente', color: T.warn },

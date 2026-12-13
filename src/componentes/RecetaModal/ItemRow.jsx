@@ -19,7 +19,7 @@ import { insumoEquivalenciasList, insumoMermasList, insumoUpdate, insumoDeshacer
 import { sanitizeDecimal } from '@/utils/decimales';
 import {
   PRIMARY, UNIDADES, TIPO_COSTO_OPTS, fmt, fmtDate, stepCantidad,
-  canonicalUnit, unidadesParaInsumo, getAlertaColor, opcionesUnidadItem, etiquetaUnidadRend, ETIQUETA_REND,
+  canonicalUnit, getAlertaColor, opcionesUnidadItem, etiquetaUnidadRend, ETIQUETA_REND,
 } from './helpers';
 import { calcFactorMerma, calcCostoUnitarioItem } from './calcCosto';
 import NotasItemModal from './NotasItemModal';
@@ -97,7 +97,7 @@ export default function ItemRow({
       await insumoUpdate(item.supplyId, { precioRef: val }, insumosBizId || businessId);
       // Se ve al instante en la fila; el refresco del insumo lo confirma.
       onChange(index, { precioRefDB: val });
-      try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { }
+      try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { /* noop */ }
       setCostoEl(null);
     } catch (e) {
       setCostoError(e?.message || 'No se pudo guardar');
@@ -111,11 +111,11 @@ export default function ItemRow({
     try {
       const r = await insumoDeshacerCostoManual(item.supplyId, insumosBizId || businessId);
       if (Number(r?.precio_ref) > 0) onChange(index, { precioRefDB: Number(r.precio_ref) });
-      try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { }
+      try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { /* noop */ }
       setCostoEl(null);
     } catch (e) {
       if (e?.status === 409) {
-        try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { }
+        try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { /* noop */ }
       }
       setCostoError(e?.message || 'No se pudo deshacer');
     } finally {
@@ -148,9 +148,9 @@ export default function ItemRow({
       const items = Array.isArray(r?.items) ? r.items : [];
       const propio = items.find((x) => String(x.id) === String(item.supplyId));
       if (propio) onChange(index, { precioRefDB: Number(propio.despues) });
-      try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { }
+      try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { /* noop */ }
       const otros = items.map((x) => x.id).filter((id) => String(id) !== String(item.supplyId));
-      if (otros.length) { try { window.dispatchEvent(new CustomEvent('insumos:costos-lote', { detail: { insumoIds: otros } })); } catch { } }
+      if (otros.length) { try { window.dispatchEvent(new CustomEvent('insumos:costos-lote', { detail: { insumoIds: otros } })); } catch { /* noop */ } }
       setCostoEl(null);
     } catch (e) {
       setCostoError(e?.message || 'No se pudo aplicar el recargo');
@@ -1252,7 +1252,7 @@ export default function ItemRow({
               setPrecioManualSaving(true);
               try {
                 await insumoUpdate(item.supplyId, { precioRef: val }, insumosBizId || businessId);
-                try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { }
+                try { window.dispatchEvent(new CustomEvent('insumos:updated', { detail: { insumoId: item.supplyId } })); } catch { /* noop */ }
                 setPrecioManualEdit(false);
                 setPrecioManualVal('');
               } catch (e) {

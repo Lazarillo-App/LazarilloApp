@@ -13,7 +13,7 @@ function base64ATexto(b64) {
     let s = b64.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
     while (s.length % 4)
         s += "=";
-    const bin = typeof atob === "function" ? atob(s) : Buffer.from(s, "base64").toString("binary");
+    const bin = typeof atob === "function" ? atob(s) : globalThis.Buffer.from(s, "base64").toString("binary");
     // UTF-8
     try {
         return decodeURIComponent(Array.from(bin, (c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join(""));
