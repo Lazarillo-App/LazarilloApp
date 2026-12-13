@@ -1,7 +1,8 @@
-// src/pages/Dashboard.jsx
+// src/paginas/Dashboard.jsx
 import { useState } from 'react';
 import { useVentasSummary } from '../hooks/useVentasSummary';
 import { useActiveBusiness } from '../context/ActiveBusinessProvider';
+import CampoFecha from '../componentes/CampoFecha';
 
 export default function Dashboard(){
   // rango por defecto 14 días
@@ -18,9 +19,9 @@ export default function Dashboard(){
 
   return (
     <div className="p-4">
-      <div className="flex gap-2 mb-3">
-        <input type="date" value={from} onChange={e=>setFrom(e.target.value)} />
-        <input type="date" value={to} onChange={e=>setTo(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <CampoFecha label="Desde" value={from} onChange={(iso) => { if (iso) setFrom(iso); }} sx={{ width: 175 }} />
+        <CampoFecha label="Hasta" value={to} onChange={(iso) => { if (iso) setTo(iso); }} sx={{ width: 175 }} />
         <span>Negocio activo: {businessId ?? '—'}</span>
       </div>
       <pre className="bg-gray-100 p-3 rounded">{JSON.stringify(ventas.data, null, 2)}</pre>
