@@ -315,6 +315,50 @@ Arriba tiene dos pestañas:
     orden: 50,
     secciones: [SECCION_WAITRY],
   },
+  {
+    id: 'inteligencia-artificial',
+    grupo: 'Equipo y ajustes',
+    titulo: 'Inteligencia Artificial (Google Gemini)',
+    resumen: 'Conectá tu propia clave de Google Gemini para usar IA en Lazarillo con topes diarios por negocio y sucursal, sin abono fijo mensual.',
+    orden: 55,
+    secciones: [
+      {
+        id: 'como-cargar-clave-gemini',
+        titulo: 'Cómo cargar tu clave de Google Gemini',
+        texto: `Cada negocio paga su consumo de IA directamente en su cuenta de Google (ajeno al abono de Lazarillo), en modalidad **pago por uso** y sin suscripción fija mensual (si un mes no la usás, pagás USD 0; no hace falta contratar Gemini Advanced).
+
+- Entrá a **Google AI Studio** (aistudio.google.com/apikey) con tu cuenta de Gmail, creá una **API Key** y asociá tu tarjeta en la facturación de Google (recomendamos además poner una alerta de presupuesto mensual en Google Cloud).
+- En Lazarillo, abrí **Configuración › Conexiones** y bajá hasta la tarjeta **Inteligencia Artificial (Google Gemini)**.
+- Elegí si la clave aplica a **toda la organización** (la comparten todos tus negocios) o **solo a este negocio** (si un local factura aparte), pegá la API Key y tocá **Probar conexión** y **Guardar configuración de IA**.`,
+      },
+      {
+        id: 'que-funciones-la-usan',
+        titulo: 'Qué funciones la usan y vista previa gratis',
+        texto: `Una misma clave de Google Gemini alimenta las herramientas de IA dentro de Lazarillo:
+
+- **Mejorar fotos de recetas:** desde el Modal de Receta (al tocar la foto del artículo › **Mejorar con IA**), podés elegir entre 3 estilos gastronómicos, ver el comparador **Antes / Después** manteniendo fielmente tu plato real, y guardar la foto mejorada en Cloudinary.
+- **Búsqueda web de precios y lectura de facturas:** asistencia con búsqueda web en Argentina y extracción automática de datos de comprobantes.
+- **Vista previa gratis:** si todavía no cargaste tu clave, podés probar hasta **2 vistas previas gratis** por herramienta para ver el resultado real antes de conectar tu cuenta de Google.`,
+      },
+      {
+        id: 'topes-diarios-y-sucursales',
+        titulo: 'Topes diarios por negocio y por sucursal',
+        texto: `Aunque la cuenta sea paga, Lazarillo controla **topes diarios** en el servidor para evitar un mal uso y asegurar que tu presupuesto rinda todo el mes:
+
+- **Perfiles rápidos o a medida:** elegí entre **Básico (~USD 5/mes)**, **Estándar (~USD 10/mes)**, **Intensivo (~USD 20/mes)** o **Personalizado** para fijar el **tope diario de tokens** y el máximo diario de cada herramienta (web, fotos de recetas y facturas).
+- **Por sucursal:** dentro de la tarjeta podés abrir **Topes individuales por sucursal** para pausar la IA en un local puntual o asignarle un tope más chico que el del negocio.
+- **Qué pasa cuando se llega al tope:** Lazarillo frena automáticamente las nuevas consultas con un aviso claro indicando cuál tope se alcanzó. Todos los contadores se **reinician solos a las 00:00 hs (Argentina)**, o un dueño/administrador puede ampliarlos en el momento desde **Configuración › Conexiones**.`,
+      },
+      {
+        id: 'seguridad-clave-cifrada',
+        titulo: 'Seguridad de tu clave y permisos',
+        texto: `Tu clave se guarda **cifrada en el servidor** (AES-256-GCM) y nunca vuelve a enviarse al navegador: una vez guardada, en pantalla solo se muestran los **últimos 4 caracteres** (por ejemplo, ••••A9F2) para confirmar que está conectada.
+
+- **Quién puede configurarla:** únicamente **Dueño** y **Administración** ven la tarjeta de IA, el consumo estimado en USD y los topes diarios, y pueden cambiar o quitar la clave (cada cambio deja aviso en **Notificaciones**).
+- **Staff:** nunca ve la clave ni los montos en USD; solo ve cuántas acciones le quedan disponibles hoy cuando usa una herramienta habilitada.`,
+      },
+    ],
+  },
 ];
 
 // Texto del capítulo: párrafos separados por línea en blanco, **negrita** y renglones «- » como lista.
