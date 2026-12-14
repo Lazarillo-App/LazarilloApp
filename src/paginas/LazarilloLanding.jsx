@@ -995,7 +995,7 @@ export default function LazarilloLanding() {
               </div>
             ))}
           </div>
-          <p className="pnota">El precio nunca se mira solo: un plato que se vende mucho puede dejar menos margen y estar bien para tu propuesta. Lo que no se negocia es no saber su costo.</p>
+          <p className="pnota">El precio nunca se mira solo: un plato que se vende mucho puede dejar menos margen y estar bien para tu propuesta. Lo que no se negocia es saber su costo.</p>
           <p className="pcierre">Muchos no saben cuánto les cuesta cada plato, y el precio queda puesto por lo que cobra el mercado. Lazarillo te muestra el costo real de cada uno y a cuánto te conviene venderlo según tu realidad, no la del vecino.</p>
         </div>
       </section>
