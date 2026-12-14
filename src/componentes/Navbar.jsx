@@ -193,15 +193,19 @@ export default function Navbar() {
     if (p.startsWith('/mantenimiento')) return 'Mantenimiento';
     if (p.startsWith('/movimientos-bancarios')) return 'Movimientos bancarios';
     if (p.startsWith('/clientes')) return 'Clientes';
+    // Faltaban (Diego 14/12/2026): sin nombre, tampoco llevaban la rayita del área.
+    if (p.startsWith('/conciliacion')) return 'Conciliación';
+    if (p.startsWith('/compras')) return 'Compras';
+    if (p.startsWith('/presupuestador')) return 'Presupuestador';
     return null;
   })();
   // Color del área del manual de marca (Diego 14/12/2026): una rayita sutil bajo el nombre del
   // módulo, igual que la franja de su grupo en el menú ☰ (ModulosDrawer).
   const colorArea = {
-    Resultados: '#3DBE8B', Recetas: '#3DBE8B',
+    Resultados: '#3DBE8B', Recetas: '#3DBE8B', Compras: '#3DBE8B', Presupuestador: '#3DBE8B',
     RRHH: '#8C7CF0',
     Tableros: '#F0785A', 'Producción': '#F0785A', Mantenimiento: '#F0785A',
-    'Movimientos bancarios': '#F5B83D', Clientes: '#F5B83D', 'Medios de pago': '#F5B83D',
+    'Movimientos bancarios': '#F5B83D', Clientes: '#F5B83D', 'Conciliación': '#F5B83D', 'Medios de pago': '#F5B83D',
   }[nombreModulo];
 
 
