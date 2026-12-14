@@ -45,4 +45,10 @@ export const IaAPI = {
       timeoutMs: 95000,
       body: payload,
     }),
+  buscarPreciosWeb: (bid, payload) =>
+    http(`${base(bid)}/buscar-precios-web`, {
+      method: 'POST',
+      timeoutMs: 120000,
+      body: payload,
+    }),
 };
