@@ -21,6 +21,7 @@ import EnvasesEditor, { conCambios } from "@/componentes/gestion/EnvasesEditor";
 import FichaProveedor from "@/componentes/gestion/FichaProveedor";
 import SpotlightTour from "@/componentes/SpotlightTour";
 import { useRecorrido } from "@/hooks/useRecorrido";
+import LeerFacturaIaModal from "@/componentes/ia/LeerFacturaIaModal";
 
 // Pantalla angosta (celular, #143): las grillas de Gastos varios se apilan en una columna.
 function useAngosto(px = 700) {
@@ -1160,6 +1161,83 @@ function ModalNuevaCarga(props) {
     const tieneImpLinea = f.lineas.some((l) => parseImp(l.impint) > 0);
     setImpIntG(!tieneImpLinea && f.impInt > 0 ? fmtNum(f.impInt) : "");
   };
+  // Etapa 3 IA por cliente: precarga campos de la factura desde foto o PDF leído con Google Gemini.
+  const [abrirIaFact, setAbrirIaFact] = useState(false);
+  const aplicarFacturaIA = (f) => {
+    if (!f) return;
+    setErrores([]); setErrFecha(false); setAvisosAlGuardar(null);
+    const cuitDig = String(f.proveedor?.cuit || "").replace(/\D/g, "");
+    const nomLow = String(f.proveedor?.nombre || "").trim().toLowerCase();
+    const provMatch =
+      (f.proveedor_match?.id && proveedores.find((p) => p.id === f.proveedor_match.id)) ||
+      (cuitDig.length === 11 && proveedores.find((p) => String(p.cuit || "").replace(/\D/g, "") === cuitDig)) ||
+      (nomLow && proveedores.find((p) => String(p.nombre || "").trim().toLowerCase() === nomLow)) ||
+      null;
+    let provElegido = prov;
+    if (provMatch) {
+      provElegido = provMatch.nombre;
+      provAnterior.current = provMatch.nombre;
+      setProv(provMatch.nombre);
+      setAltaProv(null);
+    } else if (f.proveedor?.nombre || f.proveedor?.razon_social) {
+      setAltaProv({
+        nombre: f.proveedor.nombre || f.proveedor.razon_social || "",
+        razon: f.proveedor.razon_social || "",
+        cuit: f.proveedor.cuit || "",
+        tel: f.proveedor.telefono || "",
+        dir: f.proveedor.domicilio || "",
+      });
+    }
+    const tNorm = normTipo(f.comprobante?.tipo || "");
+    if (tNorm) setTipoCpb(tNorm);
+    if (f.comprobante?.prefijo) setCompPref(pad(String(f.comprobante.prefijo), 4));
+    if (f.comprobante?.numero) setCompNum(pad(String(f.comprobante.numero), 8));
+    if (f.comprobante?.fecha && fechaValida(f.comprobante.fecha)) setFecha(f.comprobante.fecha);
+    if (f.total > 0) {
+      if (f.comprobante?.moneda === "USD") pasarAUsdF({ monto: f.total, tipo: "blue" });
+      else { setUsdF(null); setTotalCtrl(fmtNum(f.total)); }
+    }
+    if (f.observaciones && !obs) setObs(f.observaciones);
+    setPercepciones((f.percepciones || []).filter((p) => p.importe > 0).map((p) => ({ tipo: p.tipo, importe: fmtNum(p.importe) })));
+    setImpIntG(f.impuestos_internos > 0 ? fmtNum(f.impuestos_internos) : "");
+    if (Array.isArray(f.renglones) && f.renglones.length) {
+      const defTipo = tipoDefault(provElegido);
+      const pdvDef = pdvActual || PDVS[0];
+      const nuevas = f.renglones.map((r, ix) => {
+        const sug = r.insumo_sugerido;
+        const mi = sug
+          ? (MAESTRO_INSUMOS.find((x) => String(x.codigo) === String(sug.codigo)) || MAESTRO_INSUMOS.find((x) => x.nombre === sug.nombre))
+          : null;
+        if (mi) {
+          return {
+            tipo: "insumo", item: mi.nombre, codIns: mi.codigo, medida: undefined,
+            cant: String(r.cantidad || 1),
+            unit: r.precio_unitario > 0 ? fmtNum(r.precio_unitario) : "",
+            ntot: r.neto > 0 ? fmtNum(r.neto) : "",
+            neto: "", alic: Number(r.alicuota_iva ?? (tNorm === "Ticket" ? 0 : 21)),
+            impint: r.imp_int > 0 ? fmtNum(r.imp_int) : "",
+            conc: conceptoDeInsumo(mi.nombre) || "", pdvDest: pdvDef,
+            editando: ix === 0, foco: false, precargada: ix !== 0, desdePre: true,
+          };
+        }
+        return {
+          tipo: defTipo, item: "",
+          neto: defTipo === "concepto" && r.neto > 0 ? fmtNum(r.neto) : "",
+          cant: defTipo === "insumo" ? String(r.cantidad || 1) : "",
+          unit: defTipo === "insumo" && r.precio_unitario > 0 ? fmtNum(r.precio_unitario) : "",
+          ntot: defTipo === "insumo" && r.neto > 0 ? fmtNum(r.neto) : "",
+          alic: Number(r.alicuota_iva ?? (tNorm === "Ticket" ? 0 : 21)),
+          impint: r.imp_int > 0 ? fmtNum(r.imp_int) : "",
+          conc: "", pdvDest: pdvDef,
+          editando: ix === 0, foco: false, precargada: ix !== 0, desdePre: true,
+        };
+      });
+      setOrigenPre("lectura IA (foto/PDF)");
+      setLineas(nuevas);
+    }
+    setReinicio((n) => n + 1);
+    toast.success("Factura precargada con IA. Revisá los datos antes de guardar.");
+  };
   // Deteccion de factura ya cargada: mismo proveedor + tipo + prefijo-numero en el local (de MaxiRest o de Lazarillo).
   // Por ahora avisa y no deja guardar (no se duplica); editarla llega con "Ver / Editar".
   const compBuscado = tipoCpb && compPref && compNum ? `${tipoCpb} ${pad(compPref, 4)}-${pad(compNum, 8)}` : "";
@@ -1372,6 +1450,12 @@ function ModalNuevaCarga(props) {
   return (
     <div style={embebido ? { display: "contents" } : { position: "fixed", inset: 0, background: "rgba(40,40,40,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1300 }} onClick={embebido ? undefined : onCerrar}>
       {abmMedios.dialogo}
+      {abrirIaFact && (
+        <LeerFacturaIaModal
+          onAplicar={aplicarFacturaIA}
+          onClose={() => setAbrirIaFact(false)}
+        />
+      )}
       {/* El modal vive dentro de #root, que tiene zoom 0.9: «98vw» quedaba en el 88 % de la pantalla y a
           1100 px los renglones (mínimo 1100) se iban de costado (tablero #19). Dividido por el zoom = 98 % real. */}
       <div style={{ ...(embebido ? { maxHeight: "86vh" } : { ...card, width: "min(1320px, calc(98vw / 0.9))", maxHeight: "94vh" }), display: "flex", flexDirection: "column", overflow: "hidden" }} onClick={(e) => e.stopPropagation()} onKeyDown={enterAvanza} data-card="1">
@@ -1387,6 +1471,32 @@ function ModalNuevaCarga(props) {
                 ))}
               </div>
             </>) : <h2 style={{ fontSize: 17, margin: 0 }}>{titulo}</h2>}
+            {vista === "nueva" && !rde && modo === "factura" && !soloVer && (
+              <button
+                type="button"
+                tabIndex={-1}
+                data-tour="ia-leer-factura"
+                onClick={() => setAbrirIaFact(true)}
+                title="Subí una foto o PDF de la factura y la IA precarga los datos"
+                style={{
+                  border: `1.5px solid ${C.cel}`,
+                  background: "#eef8fd",
+                  color: "#1a6e96",
+                  borderRadius: 9,
+                  padding: "6px 12px",
+                  minHeight: 36,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <span aria-hidden>✨</span> Leer foto / PDF (IA)
+              </button>
+            )}
             <span style={{ flex: 1 }} />
             {/* En Gastos Varios y Empleados el período va adentro del formulario (Diego 23/11/2026). */}
             {modo === "factura" && <span ref={refsT.periodo} style={{ display: "inline-flex" }}>

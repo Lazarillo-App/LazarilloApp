@@ -39,4 +39,10 @@ export const IaAPI = {
       timeoutMs: 90000,
       body: payload,
     }),
+  leerFactura: (bid, payload) =>
+    http(`${base(bid)}/leer-factura`, {
+      method: 'POST',
+      timeoutMs: 95000,
+      body: payload,
+    }),
 };
