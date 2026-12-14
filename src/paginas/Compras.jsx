@@ -90,32 +90,6 @@ function Variacion({ v, chico }) {
   );
 }
 
-// Precio de cada mes (12 barras). El último mes se ve pleno; los anteriores, atenuados.
-function BarrasMeses({ meses }) {
-  const vals = meses.map((m) => Number(m.precio) || 0);
-  const max = Math.max(...vals, 1);
-  if (!meses.length) return null;
-  return (
-    <div data-tour="com-meses" style={{ marginTop: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 64 }}>
-        {meses.map((m, i) => (
-          <div key={m.mes} title={`${MES[Number(m.mes.slice(5)) - 1]} ${m.mes.slice(2, 4)}: ${precio(m.precio)}`}
-            style={{
-              flex: 1, minWidth: 0, height: `${Math.max(6, (vals[i] / max) * 100)}%`, borderRadius: 3,
-              background: T.celeste, opacity: i === meses.length - 1 ? 1 : 0.4,
-            }} />
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-        {meses.map((m, i) => (
-          <div key={m.mes} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 10.5, color: T.txt3 }}>
-            {meses.length <= 6 || i % 2 === (meses.length - 1) % 2 ? MES[Number(m.mes.slice(5)) - 1] : ''}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 const CHIP = { display: 'inline-flex', alignItems: 'center', height: 30, padding: '0 12px', borderRadius: 15, border: `1px solid ${T.line}`, background: '#fff', color: T.txt2, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' };
 function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, onIgnorar, onEquivalencia, abierto }) {
@@ -336,7 +310,7 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
     negocios: crudo.negocios.map((n) => ({
       ...n, ultima: escalar(n.ultima, k), meses: n.meses.map((m) => escalar(m, k)), compras: n.compras.map((c) => escalar(c, k)),
     })),
-    otrosClientes: (crudo.otrosClientes || []).map((o) => escalar(o, k)),
+    otrosClientes: (crudo.otrosClientes || []).map((o) => ({ ...escalar(o, k), compras: (o.compras || []).map((c) => escalar(c, k)) })),
   };
   const acaEnvase = crudo?.negocios?.find((n) => n.actual);
   const aca = d?.negocios?.find((n) => n.actual);
@@ -392,27 +366,49 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
           )}
 
           <div style={{ marginTop: 16, borderBottom: `1px solid ${T.line2}` }}>
-            {aca?.ultima && (
-              <Plegable id="meses" titulo="Precio de cada mes" resumen={`por ${unidadTxt}, ${d.conImpuestos ? 'con IVA' : 'neto'}`}>
-                <BarrasMeses meses={aca.meses} />
-              </Plegable>
-            )}
-            {aca?.compras?.length > 0 && (
-              <Plegable id="compras" titulo="Últimas compras" resumen={`${Math.min(aca.compras.length, 10)} · lo que pagaste`}>
-                {aca.compras.slice(0, 10).map((c, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
-                    <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
-                    <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
-                    </span>
-                    <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                      <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
-                      <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>{netoTxt(c)}</span>
-                    </span>
-                  </div>
-                ))}
-              </Plegable>
-            )}
+            {/* «Precio de cada mes» se sacó (Diego 14/12/2026: «no le encuentro sentido»). Últimas compras de cada
+                negocio, para ver si el precio del otro fue una compra mal cargada o algo eventual (Diego 14/12/2026). */}
+            {(() => {
+              const secciones = [
+                aca?.compras?.length ? { nombre: aca.nombre, compras: aca.compras, mio: true } : null,
+                ...otros.filter((n) => n.compras?.length).map((n) => ({ nombre: n.nombre, compras: n.compras, mio: true })),
+                ...(d.otrosClientes || []).filter((o) => o.compras?.length).map((o) => ({ nombre: o.negocio, insumo: o.insumo, compras: o.compras })),
+              ].filter(Boolean);
+              if (!secciones.length) return null;
+              return (
+                <Plegable id="compras" titulo="Últimas compras"
+                  resumen={secciones.length > 1 ? `${secciones.length} negocios` : `${Math.min(secciones[0].compras.length, 8)} compras`}>
+                  {secciones.map((sec, j) => (
+                    <div key={j} style={{ marginTop: j ? 12 : 0 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: T.txt2, padding: '4px 0', textTransform: 'uppercase' }}>
+                        {sec.nombre}{sec.insumo && <span style={{ fontWeight: 400, textTransform: 'none', color: T.txt3 }}> · «{sec.insumo}»</span>}
+                      </div>
+                      {sec.compras.slice(0, 8).map((c, i) => (
+                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
+                          <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
+                          <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
+                          </span>
+                          <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                            {sec.mio ? (
+                              <>
+                                <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
+                                <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>{netoTxt(c)}</span>
+                              </>
+                            ) : (
+                              <>
+                                <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioNeto)}</span>
+                                <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>neto</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </Plegable>
+              );
+            })()}
             <Plegable id="web" titulo="Buscar en internet dónde comprarlo" resumen="con IA">
               <ProveedoresWeb insumoId={ins.id} />
             </Plegable>
@@ -455,7 +451,7 @@ const PASOS_GUIA = [
   { k: 'com-buscar', t: <>Escribí parte del nombre, por ejemplo <b>huevo</b>. El precio va por la unidad en la que comprás: si viene en maple, caja o bidón, por envase.</> },
   { k: 'com-analizar', t: <>¿Te pasaron una lista de precios? Subila (foto, PDF, Excel o el texto de WhatsApp) y te digo qué te conviene comparado con lo que pagás hoy, y cuánto ahorrarías por mes.</> },
   { k: 'com-orden', t: <><b>Recientes</b> muestra lo último que compraste; <b>Más subieron</b>, lo que más aumentó; <b>Más inciden</b>, en qué se te va la plata; y <b>Más barato en otro</b>, lo que otro negocio paga menos, ordenado por lo que te ahorrarías por mes. Si un caso no aplica, tocá <b>Ignorar este caso</b>: vuelve si cambia algún precio.</> },
-  { k: 'com-lista', t: <>Tocá un insumo para ver su <b>ficha</b>: el precio neto y con IVA, y debajo los negocios que lo pagan distinto. El precio de cada mes y las últimas compras se abren al tocarlos.</> },
+  { k: 'com-lista', t: <>Tocá un insumo para ver su <b>ficha</b>: el precio neto y con IVA, y debajo los negocios que lo pagan distinto. En <b>Últimas compras</b> ves las de cada negocio, para saber si un precio fue algo puntual.</> },
 ];
 function GuiaPasoCompras({ activo, sinDatos }) {
   const pasosHeader = usePasosHeader();
