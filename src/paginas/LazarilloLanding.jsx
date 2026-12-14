@@ -54,8 +54,8 @@ nav .btn-sky{padding:11px 22px;font-size:15px;}
 .insight .q{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:80px;line-height:.6;}
 .insight p{font-size:22px;font-weight:450;}
 .insight p b{font-weight:800;}
-/* Precio = Rentabilidad: verde del área (manual de marca, Diego 14/12/2026); rojo de alerta, que no es de ningún área. */
 .palanca{background:var(--navy);color:#fff;}
+/* Precio = Rentabilidad: verde del área (manual de marca, Diego 14/12/2026); rojo de alerta, que no es de ningún área. */
 .palanca .wrap{padding:64px 28px;max-width:1040px;}
 .palanca h2{font-family:'Sora',system-ui,sans-serif;font-size:36px;line-height:1.2;font-weight:800;margin:6px 0 12px;color:#fff;}
 .palanca h2 span{color:#3DBE8B;}
