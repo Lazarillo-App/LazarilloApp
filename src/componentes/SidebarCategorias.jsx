@@ -585,7 +585,10 @@ function SidebarCategorias({
               renderValue={(value) => { const g = opcionesSelect.find((x) => String(x.id) === String(value)); return g ? labelVis(g) : (staff ? 'Todos' : 'Sin agrupación'); }}
               MenuProps={downwardMenuProps()}>
               {opcionesSelect.map((g) => (
-                <MenuItem key={g.id} value={g._virtual ? g.id : Number(g.id)} sx={{ minHeight: 44 }}>{labelVis(g)}</MenuItem>
+                <MenuItem key={g.id} value={g._virtual ? g.id : Number(g.id)} sx={{ minHeight: 44 }}>
+                  {/* Mismo formato que en la compu (Diego 14/12/2026): vistas automáticas en negrita + cursiva. */}
+                  <span style={estiloAgrupacion({ top20: esVistaVentas(g), sistema: esTodoGroup(g) || esPromoGroup(g), discontinuados: esDiscontinuadosGroup(g) })}>{labelVis(g)}</span>
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
