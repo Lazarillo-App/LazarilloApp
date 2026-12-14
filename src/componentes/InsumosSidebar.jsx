@@ -517,7 +517,10 @@ function InsumosSidebar({
               renderValue={(value) => { const g = opcionesSelect.find((x) => Number(x.id) === Number(value)); return g ? nombreAgrupacionVisible(g) : 'Sin agrupación'; }}
               MenuProps={downwardMenuProps()}>
               {opcionesSelect.map((g) => (
-                <MenuItem key={g.id} value={Number(g.id)} sx={{ minHeight: 44 }}>{nombreAgrupacionVisible(g)}</MenuItem>
+                <MenuItem key={g.id} value={Number(g.id)} sx={{ minHeight: 44 }}>
+                  {/* Mismo formato que en la compu (Diego 14/12/2026). */}
+                  <span style={estiloAgrupacion({ top20: esTop20Group(g) || esNuevosInsumos(g), sistema: esTodoGroup(g) || esElaboradosGroup(g), discontinuados: esDiscontinuadosGroup(g) })}>{nombreAgrupacionVisible(g)}</span>
+                </MenuItem>
               ))}
             </Select>
           </FormControl>
