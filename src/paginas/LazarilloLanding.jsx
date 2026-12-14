@@ -460,7 +460,7 @@ function BandaClientes() {
 const PALANCA = [
   { t: 'Hoy', precio: '$ 15.000', merca: '$ 5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
   { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
-  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 27, txt: 'Adentro, con aire', tono: 'bien' },
+  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 26.9, txt: 'Adentro, con aire', tono: 'bien' },
 ];
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
@@ -982,7 +982,7 @@ export default function LazarilloLanding() {
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Por qué empezamos por el precio</div>
           <h2>Ninguna eficiencia compensa <span>un precio mal puesto.</span></h2>
-          <p className="psub">Un plato es rentable cuando la mercadería es entre el 20 y el 30&nbsp;% de lo que cobrás, y el 30&nbsp;% es el techo. Ejemplo: un ojo de bife a $&nbsp;15.000 que te cuesta $&nbsp;5.250 de mercadería.</p>
+          <p className="psub">Para saber si un plato es rentable, primero tenés que conocer su costo y tenerlo actualizado todos los días. Sin esa información, el precio lo ponés a ojo y, por más eficiente que seas, podés perder mucho.</p>
           <div className="pej">
             {PALANCA.map((c) => (
               <div className={'pcol ' + c.tono} key={c.t}>
@@ -995,8 +995,8 @@ export default function LazarilloLanding() {
               </div>
             ))}
           </div>
-          <p className="pnota">Y el precio no se mira solo: lo que te queda es margen por cantidad. Un plato que se vende mucho puede dejar menos margen y estar bien. Depende de cada negocio.</p>
-          <p className="pcierre">Muchos no saben cuánto les cuesta cada plato, y el precio queda puesto a ojo. Lazarillo te muestra el costo real de cada uno y a cuánto te conviene venderlo.</p>
+          <p className="pnota">El precio nunca se mira solo: un plato que se vende mucho puede dejar menos margen y estar bien para tu propuesta. Lo que no se negocia es no saber su costo.</p>
+          <p className="pcierre">Muchos no saben cuánto les cuesta cada plato, y el precio queda puesto por lo que cobra el mercado. Lazarillo te muestra el costo real de cada uno y a cuánto te conviene venderlo según tu realidad, no la del vecino.</p>
         </div>
       </section>
 
