@@ -457,9 +457,9 @@ function BandaClientes() {
 // x / y = dónde va cada punto, en % de la imagen.
 // Sección «Ninguna eficiencia compensa un precio mal puesto».
 const PALANCA = [
-  { t: 'Hoy', precio: '$\\u00a015.000', merca: '$\\u00a06.000', pct: 40, txt: 'Fuera de la franja', tono: 'mal' },
-  { t: 'Conseguís la carne 10 % más barata', precio: '$\\u00a015.000', merca: '$\\u00a05.400', pct: 36, txt: 'Mejora, pero sigue afuera', tono: 'mal' },
-  { t: 'Ponés bien el precio', precio: '$\\u00a020.000', merca: '$\\u00a06.000', pct: 30, txt: 'Adentro de la franja', tono: 'bien' },
+  { t: 'Hoy', precio: '$\u005cu00a015.000', merca: '$\u005cu00a06.000', pct: 40, txt: 'Fuera de la franja', tono: 'mal' },
+  { t: 'Conseguís la carne 10 % más barata', precio: '$\u005cu00a015.000', merca: '$\u005cu00a05.400', pct: 36, txt: 'Mejora, pero sigue afuera', tono: 'mal' },
+  { t: 'Ponés bien el precio', precio: '$\u005cu00a020.000', merca: '$\u005cu00a06.000', pct: 30, txt: 'Adentro de la franja', tono: 'bien' },
 ];
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
