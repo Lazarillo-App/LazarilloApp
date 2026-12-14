@@ -118,7 +118,7 @@ function BarrasMeses({ meses }) {
 }
 
 const CHIP = { display: 'inline-flex', alignItems: 'center', height: 30, padding: '0 12px', borderRadius: 15, border: `1px solid ${T.line}`, background: '#fff', color: T.txt2, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' };
-function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, onIgnorar, onEquivalencia }) {
+function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, onIgnorar, onEquivalencia, abierto }) {
   const k = !porEnvase && original.envase ? original.envase.factor : 1;
   const ins = escalar({ ...original, otros: escalar(original.otros, k) }, k);
   const sinAca = ins.precio == null;
@@ -180,6 +180,9 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, 
           {sinAca ? 'otro negocio' : netoTxt(ins)}
         </div>
       </div>
+      {abierto != null && (
+        <span aria-hidden style={{ color: T.txt3, fontSize: 16, flexShrink: 0, transform: abierto ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
+      )}
     </button>
   );
 }
@@ -307,7 +310,7 @@ function Plegable({ id, titulo, resumen, children }) {
   );
 }
 
-function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
+function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
   const [estado, setEstado] = useState({ cargando: true });
   useEffect(() => {
     let vivo = true;
@@ -335,7 +338,10 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
   const unidadTxt = unidadDe(ins, porEnvase);
 
   return (
-    <div data-tour="com-ficha" style={{
+    <div data-tour="com-ficha" style={enLinea ? {
+      // Escritorio (Diego 14/12/2026): el detalle se despliega debajo de la fila, en la misma columna.
+      background: '#FBFDFE', borderBottom: `1px solid ${T.line}`, boxShadow: `inset 3px 0 0 ${T.celeste}`, padding: '6px 20px 18px', minWidth: 0,
+    } : {
       background: '#fff', border: celular ? 'none' : `1px solid ${T.line}`, borderRadius: celular ? 0 : 12,
       padding: celular ? '4px 2px 24px' : '18px 20px', minWidth: 0,
     }}>
@@ -351,7 +357,7 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo }) {
         <>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontFamily: "'Sora', sans-serif", fontSize: 19, fontWeight: 600, color: T.txt, lineHeight: 1.25 }}>{ins.nombre}</div>
+              {!enLinea && <div style={{ fontFamily: "'Sora', sans-serif", fontSize: 19, fontWeight: 600, color: T.txt, lineHeight: 1.25 }}>{ins.nombre}</div>}
               <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>{ins.envase ? `Se compra por ${ins.envase.nombre} de ${cant(ins.envase.factor)} ${ins.unidad || 'u'}` : `Se compra por ${nombreUnidad(ins.unidad)}`}</div>
             </div>
           </div>
@@ -493,7 +499,8 @@ export default function Compras() {
 
   const lista = estado.datos?.insumos || [];
   const sinCompras = !qListo && !estado.cargando && !estado.error && estado.datos && lista.length === 0 && orden !== 'barato';
-  const elegidoId = elegido ?? (!celular ? lista[0]?.id : null);
+  // En la compu el detalle se abre debajo de la fila tocada (uno a la vez); en el celular, a pantalla completa.
+  const elegidoId = elegido;
 
   // «Ignorar este caso»: sale de la lista al instante; el servidor lo guarda y la lista se vuelve a pedir
   // (puede aparecer el siguiente negocio más barato). Se puede deshacer unos segundos.
@@ -581,9 +588,27 @@ export default function Compras() {
           {!estado.cargando && qListo && !lista.length && (
             <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No encontramos «{qListo}» entre los insumos con compras del último año.</div>
           )}
-          {lista.map((ins) => (
-            <FilaInsumo key={ins.id} ins={ins} porEnvase={porEnvase} orden={qListo ? null : orden} onIgnorar={!qListo && orden === 'barato' ? ignorar : undefined} onEquivalencia={!qListo && orden === 'barato' ? setEquivDe : undefined} elegido={!celular && !analizando && ins.id === elegidoId} onClick={() => { setElegido(ins.id); if (!celular) setAnalizando(false); }} />
-          ))}
+          {lista.map((ins) => {
+            const abierto = !celular && ins.id === elegidoId;
+            return (
+              <React.Fragment key={ins.id}>
+                <div id={`com-fila-${ins.id}`} style={{ scrollMarginTop: 72 }}>
+                  <FilaInsumo ins={ins} porEnvase={porEnvase} orden={qListo ? null : orden}
+                    onIgnorar={!qListo && orden === 'barato' ? ignorar : undefined}
+                    onEquivalencia={!qListo && orden === 'barato' ? setEquivDe : undefined}
+                    elegido={abierto} abierto={celular ? undefined : abierto}
+                    onClick={() => {
+                      if (celular) { setElegido(ins.id); return; }
+                      const abrir = !abierto;
+                      setElegido(abrir ? ins.id : null);
+                      // Que la fila quede arriba y el detalle a la vista, sin tener que subir a buscarlo.
+                      if (abrir) requestAnimationFrame(() => document.getElementById(`com-fila-${ins.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                    }} />
+                </div>
+                {abierto && <Ficha insumoId={ins.id} porEnvase={porEnvase} onModo={setPorEnvase} enLinea />}
+              </React.Fragment>
+            );
+          })}
         </div>
       )}
       {equivDe && (
@@ -633,18 +658,18 @@ export default function Compras() {
   }
 
   return (
-    <div style={{ padding: celular ? '14px 14px 32px' : '22px 28px 40px', color: T.txt, maxWidth: 1180, margin: '0 auto' }}>
+    <div style={{ padding: celular ? '14px 14px 32px' : '22px 28px 40px', color: T.txt, maxWidth: 960, margin: '0 auto' }}>
       <EncabezadoPagina
         titulo={<span data-tour="com-titulo">Compras</span>}
         bajada="¿Cuánto pagás cada insumo? En este negocio y en los otros."
         acciones={buscador}
       />
       {celular ? listaVista : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 420px) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
-          {listaVista}
+        // Una sola columna (Diego 14/12/2026: «abajo de todo tocás y el detalle a la derecha no lo ves»).
+        <div>
           {analizando
             ? <AnalizarLista onVolver={() => setAnalizando(false)} onVerInsumo={(id) => { setAnalizando(false); setElegido(id); }} />
-            : elegidoId ? <Ficha insumoId={elegidoId} porEnvase={porEnvase} onModo={setPorEnvase} /> : <div />}
+            : listaVista}
         </div>
       )}
       <GuiaPasoCompras activo={!estado.cargando} sinDatos={sinCompras} />
