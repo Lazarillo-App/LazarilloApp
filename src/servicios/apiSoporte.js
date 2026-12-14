@@ -44,6 +44,7 @@ export const SuperAPI = {
   // Funciones por negocio (17/11/2026). ocultos null = el negocio vuelve al default.
   funciones: () => http('/superusuarios/funciones', { withBusinessId: false, cache: false }),
   guardarFunciones: (businessId, ocultos, antes) => http('/superusuarios/funciones', { method: 'PUT', withBusinessId: false, body: { business_id: businessId, ocultos, antes } }),
+  pausarNegocio: (businessId, pausar, motivo) => http(`/superusuarios/negocios/${businessId}/${pausar ? 'pausar' : 'reactivar'}`, { method: 'POST', withBusinessId: false, body: { motivo } }),
   // Avisos del panel (solapa "Admins" de la campana).
   actividad: () => http('/superusuarios/actividad', { withBusinessId: false, cache: false }),
   // Soporte Lazarillo por cuenta (tablero #103): listar y soltar / volver a activar.
