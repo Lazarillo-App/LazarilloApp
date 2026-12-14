@@ -54,26 +54,27 @@ nav .btn-sky{padding:11px 22px;font-size:15px;}
 .insight .q{font-family:'Sora',system-ui,sans-serif;font-weight:800;font-size:80px;line-height:.6;}
 .insight p{font-size:22px;font-weight:450;}
 .insight p b{font-weight:800;}
+/* Precio = Rentabilidad: verde del área (manual de marca, Diego 14/12/2026); rojo de alerta, que no es de ningún área. */
 .palanca{background:var(--navy);color:#fff;}
 .palanca .wrap{padding:64px 28px;max-width:1040px;}
 .palanca h2{font-family:'Sora',system-ui,sans-serif;font-size:36px;line-height:1.2;font-weight:800;margin:6px 0 12px;color:#fff;}
-.palanca h2 span{color:var(--sky);}
+.palanca h2 span{color:#3DBE8B;}
 .palanca .psub{color:rgba(255,255,255,.75);font-size:17px;line-height:1.5;margin:0 0 22px;max-width:760px;}
 .pej{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
 .pcol{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;}
-.pcol.bien{border-color:var(--sky);background:rgba(91,194,234,.08);}
+.pcol.bien{border-color:#3DBE8B;background:rgba(61,190,139,.07);}
 .ptit{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:14px;color:rgba(255,255,255,.7);margin-bottom:8px;min-height:36px;}
-.pcol.bien .ptit{color:var(--sky);}
+.pcol.bien .ptit{color:#3DBE8B;}
 .prow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;font-size:15px;color:rgba(255,255,255,.75);}
 .prow b{font-family:'Sora',system-ui,sans-serif;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .pcosto{display:flex;align-items:center;gap:10px;min-height:64px;border-top:1px solid rgba(255,255,255,.14);margin-top:8px;padding-top:12px;}
-.pcosto b{font-family:'Sora',system-ui,sans-serif;font-size:30px;font-weight:800;color:#F08A8A;white-space:nowrap;}
-.pcol.bien .pcosto b{color:var(--sky);}
+.pcosto b{font-family:'Sora',system-ui,sans-serif;font-size:30px;font-weight:800;color:#E5484D;white-space:nowrap;}
+.pcol.bien .pcosto b{color:#3DBE8B;}
 .pcosto span{font-size:13.5px;color:rgba(255,255,255,.7);line-height:1.3;}
 .pgauge{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.1);margin-top:12px;}
-.pfranja{position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(31,168,102,.55);border-radius:2px;}
-.pmarca{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:#F08A8A;}
-.pcol.bien .pmarca{background:var(--sky);}
+.pfranja{position:absolute;left:40%;width:20%;top:0;bottom:0;background:#3DBE8B;border-radius:2px;}
+.pmarca{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:#E5484D;}
+.pcol.bien .pmarca{background:#3DBE8B;box-shadow:0 0 0 2px var(--navy);}
 .pejes{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.45);margin-top:6px;}
 .palanca .pnota{font-size:15.5px;line-height:1.5;color:rgba(255,255,255,.7);margin:22px 0 0;max-width:760px;}
 .palanca .pcierre{font-size:19px;line-height:1.5;font-weight:600;margin:14px 0 0;color:#fff;max-width:760px;}
