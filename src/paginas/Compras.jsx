@@ -281,7 +281,10 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11.5, color: T.txt3, marginTop: 5 }}>
         <span><b style={{ color: PAGADO }}>●</b> lo que pagaste</span>
-        <span><b style={{ color: CALCULADO }}>●</b> calculado{alicuota > 0 ? ` (neto + ${alicTxt} de IVA)` : ''}</span>
+        {/* Diego 14/12/2026: «dice calculado pero no hay cálculo» → solo si hay algún importe en rojo. */}
+        {((sinIva && alicuota > 0) || (!sinIva && conDif)) && (
+          <span><b style={{ color: CALCULADO }}>●</b> calculado{alicuota > 0 ? ` (neto + ${alicTxt} de IVA)` : ''}</span>
+        )}
       </div>
       {sinIva && (
         <div style={{ fontSize: 12, color: T.txt2, marginTop: 4 }}>
