@@ -191,10 +191,10 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, 
 // Comprobantes sin IVA discriminado: el precio pagado es el final y no hay neto aparte (Diego 10/12/2026:
 // «neto y con IVA pone el mismo precio, no se da cuenta cuándo tiene IVA»).
 const QUE_ES_LETRA = {
-  Z: 'comprobante Z (sin factura): no hay IVA para descontar',
-  C: 'factura C (monotributista): no tiene IVA',
-  B: 'factura B: el IVA va adentro y no se descuenta',
-  X: 'comprobante X (no fiscal): no hay IVA para descontar',
+  Z: 'comprobante Z (sin factura), sin IVA para descontar',
+  C: 'factura C (monotributista), sin IVA',
+  B: 'factura B, con el IVA adentro que no se descuenta',
+  X: 'comprobante X (no fiscal), sin IVA para descontar',
 };
 const sinIvaDe = (x) => x?.precioNeto != null && Math.abs((x.precioIva ?? x.precioNeto) - x.precioNeto) < 0.005;
 // Comparar siempre sin impuestos (Diego 11/12/2026): con factura A, el neto; con Z, B o C, lo pagado.
@@ -225,10 +225,13 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
   // es ese neto más la alícuota del insumo; si nunca vino con IVA, no hay alícuota para sumar («—»).
   const conIva = (neto) => (sinIva ? (alicuota > 0 ? neto * (1 + alicuota) : null) : neto * (1 + alicuota));
   const alicTxt = `${String(Math.round(alicuota * 1000) / 10).replace('.', ',')}%`;
-  const cols = `minmax(0, 1fr) auto auto${conDif ? ' 58px' : ''}`;
+  // Columnas de ancho fijo: cada fila es su propia grilla y con «auto» los títulos no quedaban sobre los importes
+  // (Diego 14/12/2026: «alinear títulos e importes»). Títulos e importes alineados a la derecha.
+  const col = 'clamp(84px, 24vw, 122px)';
+  const cols = `minmax(0, 1fr) ${col} ${col}${conDif ? ' 56px' : ''}`;
   // En el celular los números se achican un poco para que entre el nombre del negocio.
   const celda = { padding: '8px clamp(5px, 1.6vw, 10px)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
-  const titulo = { ...celda, padding: '6px clamp(5px, 1.6vw, 10px)', textAlign: 'center' };
+  const titulo = { ...celda, padding: '6px clamp(5px, 1.6vw, 10px)', textAlign: 'right' };
   const grande = 'clamp(14px, 3.8vw, 17px)';
   const angosto = typeof window !== 'undefined' && window.innerWidth < 520;
   return (
@@ -247,7 +250,7 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
             <span style={{ padding: '8px 10px', fontSize: 13, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
             <span style={{ ...celda, fontSize: i === 0 ? grande : 14, fontWeight: sinIva ? 700 : 400, color: sinIva ? PAGADO : T.txt2 }}>{precio(ult.precioNeto * k)}</span>
             <span style={{ ...celda, fontSize: i === 0 ? grande : 14, fontWeight: 700, color: sinIva ? CALCULADO : PAGADO }}>
-              {sinIva ? (conIva(ult.precioNeto * k) != null ? precio(conIva(ult.precioNeto * k)) : '—') : precio((ult.precioIva ?? ult.precio) * k)}
+              {sinIva ? (conIva(ult.precioNeto * k) != null ? precio(conIva(ult.precioNeto * k)) : <span style={{ color: T.txt3, fontWeight: 400 }}>—</span>) : precio((ult.precioIva ?? ult.precio) * k)}
             </span>
             {conDif && <span />}
           </div>
@@ -268,7 +271,7 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
                   </span>
                   {angosto && <span />}
                   <span style={{ ...celda, fontSize: 14, color: T.txt2 }}>{precio(o.neto)}</span>
-                  <span style={{ ...celda, fontSize: 14, fontWeight: 700, color: CALCULADO }}>{conIva(o.neto) != null ? precio(conIva(o.neto)) : '—'}</span>
+                  <span style={{ ...celda, fontSize: 14, fontWeight: 700, color: CALCULADO }}>{conIva(o.neto) != null ? precio(conIva(o.neto)) : <span style={{ color: T.txt3, fontWeight: 400 }}>—</span>}</span>
                   <span style={{ ...celda, fontSize: 12.5, fontWeight: 700, color: T.txt }}>{barato ? '▼' : '▲'} {pctTxt(o.dif)}</span>
                 </div>
               );
@@ -282,8 +285,8 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
       </div>
       {sinIva && (
         <div style={{ fontSize: 12, color: T.txt2, marginTop: 4 }}>
-          La última compra fue con {QUE_ES_LETRA[ult.letra] || 'un comprobante que no discrimina IVA'}: lo que pagaste es tu costo.{' '}
-          {alicuota > 0 ? 'El con IVA es lo que saldría con factura A, solo para comparar.' : 'Este insumo nunca vino con IVA: no hay alícuota para calcular el con IVA.'}
+          La última compra fue con {QUE_ES_LETRA[ult.letra] || 'un comprobante que no discrimina IVA'}. Lo que pagaste es tu costo.{' '}
+          {alicuota > 0 ? 'El con IVA es lo que saldría con factura A, solo para comparar.' : 'Como este insumo nunca vino con IVA, no hay alícuota para calcular el con IVA.'}
         </div>
       )}
     </div>
@@ -340,12 +343,12 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
   return (
     <div data-tour="com-ficha" style={enLinea ? {
       // Escritorio (Diego 14/12/2026): el detalle se despliega debajo de la fila, en la misma columna.
-      background: '#FBFDFE', borderBottom: `1px solid ${T.line}`, boxShadow: `inset 3px 0 0 ${T.celeste}`, padding: '6px 20px 18px', minWidth: 0,
+      background: '#FBFDFE', borderBottom: `1px solid ${T.line}`, boxShadow: `inset 3px 0 0 ${T.celeste}`, padding: celular ? '4px 12px 14px' : '6px 20px 18px', minWidth: 0,
     } : {
       background: '#fff', border: celular ? 'none' : `1px solid ${T.line}`, borderRadius: celular ? 0 : 12,
       padding: celular ? '4px 2px 24px' : '18px 20px', minWidth: 0,
     }}>
-      {celular && (
+      {celular && !enLinea && (
         <button type="button" onClick={onVolver} style={{
           height: 44, border: 'none', background: 'none', color: T.celesteDeep, fontSize: 15, fontWeight: 600,
           padding: 0, cursor: 'pointer', fontFamily: 'inherit',
@@ -361,7 +364,8 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
               <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>{ins.envase ? `Se compra por ${ins.envase.nombre} de ${cant(ins.envase.factor)} ${ins.unidad || 'u'}` : `Se compra por ${nombreUnidad(ins.unidad)}`}</div>
             </div>
           </div>
-          {ins.envase && <div style={{ marginTop: 10 }}><SelectorModo porEnvase={porEnvase} onCambiar={onModo} alto={celular ? 44 : 34} /></div>}
+          {/* Desplegado en la lista, el selector ya está arriba de la lista: no se repite. */}
+          {ins.envase && !enLinea && <div style={{ marginTop: 10 }}><SelectorModo porEnvase={porEnvase} onCambiar={onModo} alto={celular ? 44 : 34} /></div>}
 
           {aca?.ultima ? (
             <div style={{ marginTop: 14 }}>
@@ -609,23 +613,22 @@ export default function Compras() {
             <div style={{ padding: 16, color: T.txt2, fontSize: 14 }}>No encontramos «{qListo}» entre los insumos con compras del último año.</div>
           )}
           {lista.map((ins) => {
-            const abierto = !celular && ins.id === elegidoId;
+            const abierto = ins.id === elegidoId;
             return (
               <React.Fragment key={ins.id}>
                 <div id={`com-fila-${ins.id}`} style={{ scrollMarginTop: 72 }}>
                   <FilaInsumo ins={ins} porEnvase={porEnvase} orden={qListo ? null : orden}
                     onIgnorar={!qListo && orden === 'barato' ? ignorar : undefined}
                     onEquivalencia={!qListo && orden === 'barato' ? setEquivDe : undefined}
-                    elegido={abierto} abierto={celular ? undefined : abierto}
+                    elegido={abierto} abierto={abierto}
                     onClick={() => {
-                      if (celular) { setElegido(ins.id); return; }
                       const abrir = !abierto;
                       setElegido(abrir ? ins.id : null);
                       // Que la fila quede arriba y el detalle a la vista, sin tener que subir a buscarlo.
                       if (abrir) requestAnimationFrame(() => document.getElementById(`com-fila-${ins.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
                     }} />
                 </div>
-                {abierto && <Ficha insumoId={ins.id} porEnvase={porEnvase} onModo={setPorEnvase} enLinea />}
+                {abierto && <Ficha insumoId={ins.id} porEnvase={porEnvase} onModo={setPorEnvase} enLinea celular={celular} />}
               </React.Fragment>
             );
           })}
@@ -662,9 +665,10 @@ export default function Compras() {
 
   if (!bizId) return <div style={{ padding: 24, color: T.txt2 }}>Elegí un negocio para ver sus compras.</div>;
 
-  // Celular con un insumo elegido: la ficha ocupa la pantalla. El análisis de la lista sigue montado
+  // Celular desde «Analizar una lista»: la ficha ocupa la pantalla. El análisis de la lista sigue montado
   // (oculto) para que al volver de la ficha estén los mismos resultados.
-  if (celular && (elegido || analizando)) {
+  // En el celular también se despliega debajo de la fila (Diego 14/12/2026); a pantalla completa solo desde «Analizar».
+  if (celular && analizando) {
     return (
       <div style={{ padding: '0 14px', color: T.txt }}>
         {elegido && <Ficha insumoId={elegido} celular onVolver={() => setElegido(null)} porEnvase={porEnvase} onModo={setPorEnvase} />}
