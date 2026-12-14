@@ -12,6 +12,8 @@ import { showConfirm } from '@/servicios/appConfirm';
 import { showAlert } from '@/servicios/appAlert';
 import { downwardMenuProps } from '@/utils/menuProps';
 import HistorialLinea from './HistorialLinea';
+import SpotlightTour from '@/componentes/SpotlightTour';
+import { useRecorrido } from '@/hooks/useRecorrido';
 
 const fecha = (iso) => (iso ? new Date(String(iso).length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const fechaHora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
@@ -41,6 +43,8 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
   const [ocupado, setOcupado] = useState(false);
   const espera = useRef(null);
   const sincronizandoAntes = useRef(false);
+  const refCabecera = useRef(null);
+  const refCuerpo = useRef(null);
 
   const cargar = useCallback(async () => {
     if (!businessId) return;
@@ -129,9 +133,26 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
   const puedeConsultar = !!usuario.trim() && !!password && (!necesitaPartner || (!!clientId.trim() && !!clientSecret.trim()));
   const boton = { minHeight: 44, width: { xs: '100%', sm: 'auto' }, textTransform: 'none', fontWeight: 700, bgcolor: themeColor, '&:hover': { bgcolor: themeColor, filter: 'brightness(0.92)' } };
 
+  const pasosWaitry = [
+    {
+      k: 'cabecera',
+      ref: refCabecera,
+      t: <>Desde acá conectás tu local de <b>Waitry</b> (solo lectura: Lazarillo trae tus ventas, órdenes y artículos sin modificar nada en tu sistema).</>,
+    },
+    {
+      k: 'cuerpo',
+      ref: refCuerpo,
+      t: est?.conectado
+        ? <>Acá ves hasta qué fecha están al día los datos, el resumen de la última lectura y podés tocar <b>Traer ahora</b> si querés actualizar sin esperar a las 05:30 hs.</>
+        : <>Creá un usuario con perfil <b>interface</b> en tu panel de Waitry, ingresalo acá y tocá <b>Ver mis locales</b> para elegir el de este negocio. Después se actualiza solo todas las noches.</>,
+    },
+  ];
+  const recWaitry = useRecorrido('waitry_conexion', pasosWaitry.length, !enAlta && Boolean(est), { sinDatos: !est?.conectado });
+  const pasoWaitry = pasosWaitry[recWaitry.paso - 1];
+
   return (
     <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-      <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 2, py: 1.25, minHeight: 56, borderBottom: '1px solid', borderColor: 'divider', flexWrap: 'wrap', rowGap: 1 }}>
+      <Stack ref={refCabecera} direction="row" alignItems="center" spacing={1.25} sx={{ px: 2, py: 1.25, minHeight: 56, borderBottom: '1px solid', borderColor: 'divider', flexWrap: 'wrap', rowGap: 1 }}>
         <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>Waitry{est?.local ? ` · ${est.local}` : ''}</Typography>
         {est && (est.conectado
           ? <Chip size="small" label={est.ultimo_sync_error ? 'Con error' : 'Conectado'} sx={{ height: 22, fontWeight: 700, bgcolor: est.ultimo_sync_error ? '#f59e0b22' : '#1a9c6e1a', color: est.ultimo_sync_error ? '#b45309' : '#1a9c6e' }} />
@@ -157,7 +178,7 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
         )}
       </Stack>
 
-      <Box sx={{ px: 2, py: 1.5 }}>
+      <Box ref={refCuerpo} sx={{ px: 2, py: 1.5 }}>
         {!est && !error && <Typography variant="body2" color="text.secondary">Un segundo…</Typography>}
 
         {est && !est.conectado && (
@@ -275,6 +296,16 @@ export default function WaitryConexion({ businessId, themeColor = '#2492C8', enA
         )}
         {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
       </Box>
+      {recWaitry.visible && pasoWaitry && (
+        <SpotlightTour
+          key={pasoWaitry.k}
+          targetRef={pasoWaitry.ref}
+          pose={recWaitry.paso === 1 ? 'presenta' : 'senala'}
+          placement="bottom"
+          text={pasoWaitry.t}
+          {...recWaitry.props(recWaitry.paso)}
+        />
+      )}
     </Paper>
   );
 }

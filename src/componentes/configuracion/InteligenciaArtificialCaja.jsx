@@ -2,7 +2,7 @@
 // Configuración › Conexiones: Inteligencia Artificial (Google Gemini BYOK).
 // Cada cliente paga su cuenta de Google Gemini por separado y Lazarillo controla los topes diarios
 // por Organización -> Negocio -> Sucursal para que el presupuesto rinda todo el mes.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert, Box, Button, Chip, CircularProgress, Collapse, Divider, LinearProgress,
   MenuItem, Paper, Stack, Switch, TextField, Typography,
@@ -15,6 +15,8 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { IaAPI } from '@/servicios/apiIa';
 import { showConfirm } from '@/servicios/appConfirm';
 import { downwardMenuProps } from '@/utils/menuProps';
+import SpotlightTour from '@/componentes/SpotlightTour';
+import { useRecorrido } from '@/hooks/useRecorrido';
 
 const VERDE = '#059669';
 const AMBAR = '#d97706';
@@ -131,6 +133,29 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
   const [okMsg, setOkMsg] = useState(null);
   const [verGuia, setVerGuia] = useState(false);
   const [verSucursales, setVerSucursales] = useState(false);
+
+  const refClave = useRef(null);
+  const refTopes = useRef(null);
+  const refConsumo = useRef(null);
+  const pasosIa = [
+    {
+      k: 'clave',
+      ref: refClave,
+      t: <>Pegá acá tu <b>API Key de Google Gemini</b> (se crea gratis en Google AI Studio; pagás en Google solo lo que usás, sin abono fijo). Elegí si vale para <b>toda la organización</b> o <b>solo este negocio</b> y tocá <b>Probar conexión</b>.</>,
+    },
+    {
+      k: 'topes',
+      ref: refTopes,
+      t: <>Elegí un <b>perfil diario</b> (Básico, Estándar, Intensivo o Personalizado) para limitar los tokens y el máximo diario de <b>búsquedas web</b>, <b>fotos de recetas</b> y <b>facturas</b>. Los topes se reinician solos a las 00:00 hs.</>,
+    },
+    {
+      k: 'consumo',
+      ref: refConsumo,
+      t: <>Acá controlás el <b>consumo de hoy y del mes</b> en tiempo real (en tokens y USD estimados) y podés desplegar <b>Topes individuales por sucursal</b> si querés limitar o pausar un local puntual.</>,
+    },
+  ];
+  const recIa = useRecorrido('ia_cliente', pasosIa.length, !cargando && Boolean(data), { sinDatos: false });
+  const pasoIa = pasosIa[recIa.paso - 1];
 
   // Formulario principal
   const [alcance, setAlcance] = useState('organizacion');
@@ -380,7 +405,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
           )}
 
           {/* Bloque 1: Clave y alcance */}
-          <Stack spacing={1.5}>
+          <Stack ref={refClave} spacing={1.5}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <TextField
                 select size="small" label="Dónde se aplica esta clave y configuración"
@@ -442,7 +467,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
           <Divider />
 
           {/* Bloque 2: Tope diario anti-mal-uso */}
-          <Stack spacing={1.25}>
+          <Stack ref={refTopes} spacing={1.25}>
             <Box>
               <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>
                 Tope diario (para cuidar tu presupuesto del mes)
@@ -525,7 +550,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
           {data && (
             <>
               <Divider />
-              <Stack spacing={1.5}>
+              <Stack ref={refConsumo} spacing={1.5}>
                 <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>
                   Consumo de hoy y del mes ({data.negocio?.nombre})
                 </Typography>
@@ -627,6 +652,16 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
             </>
           )}
         </Stack>
+      )}
+      {recIa.visible && pasoIa && (
+        <SpotlightTour
+          key={pasoIa.k}
+          targetRef={pasoIa.ref}
+          pose={recIa.paso === 1 ? 'presenta' : 'senala'}
+          placement="top"
+          text={pasoIa.t}
+          {...recIa.props(recIa.paso)}
+        />
       )}
     </Paper>
   );

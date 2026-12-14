@@ -1426,7 +1426,7 @@ function ModalNuevaCarga(props) {
   };
 
   /* ── Recorrido de Anthony la primera vez que se abre la carga (10/11) ── */
-  const refsT = { tipo: useRef(null), periodo: useRef(null), cabecera: useRef(null), renglones: useRef(null), pagoF: useRef(null), pagoV: useRef(null) };
+  const refsT = { tipo: useRef(null), periodo: useRef(null), cabecera: useRef(null), renglones: useRef(null), pagoF: useRef(null), pagoV: useRef(null), iaFact: useRef(null) };
   const pasosT = [
     { k: "tipo", t: <>Elegí qué vas a cargar: una <b>factura</b> de un proveedor, un <b>gasto vario</b> (alquiler, servicios, algo sin factura) o un pago a <b>empleados</b> (sueldos y adelantos).</> },
     { k: "periodo", t: <>El <b>mes</b> en el que cuenta este gasto en la vista Económica. Sigue la fecha, pero lo podés cambiar.</> },
@@ -1440,6 +1440,12 @@ function ModalNuevaCarga(props) {
   ];
   const recCarga = useRecorrido("carga_gastos", pasosT.length, vista === "nueva" && !rde && !embebido && !fichaProvId);
   const pasoT = pasosT[recCarga.paso - 1];
+  const pasosIaFact = [
+    { k: "iaFact", t: <>Tocá <b>Leer foto / PDF (IA)</b> para subir una foto (o sacarla con la cámara) o un PDF de la factura. Google Gemini extrae proveedor, CUIT, tipo, número, fecha, renglones, IVA y percepciones.</> },
+    { k: "cabecera", t: <>Al tocar <b>Precargar en la factura</b>, los datos se completan solos acá arriba y en los renglones. Solo revisás que todo coincida con el comprobante y apretás <b>Guardar</b>.</> },
+  ];
+  const recIaFact = useRecorrido("ia_facturas", pasosIaFact.length, vista === "nueva" && !rde && modo === "factura" && !soloVer && !abrirIaFact, { sinDatos: false });
+  const pasoIaFact = pasosIaFact[recIaFact.paso - 1];
 
   const titulo = vista === "ver" ? `Factura ${ede ? ede.comp : ""}` : vista === "editar" ? `Editar factura ${ede ? ede.comp : ""}` : "Carga de factura";
   // Rediseño (Diego 05/11/2026): cabecera y pie fijos, lo único que scrollea es el cuerpo; bloques
@@ -1473,6 +1479,7 @@ function ModalNuevaCarga(props) {
             </>) : <h2 style={{ fontSize: 17, margin: 0 }}>{titulo}</h2>}
             {vista === "nueva" && !rde && modo === "factura" && !soloVer && (
               <button
+                ref={refsT.iaFact}
                 type="button"
                 tabIndex={-1}
                 data-tour="ia-leer-factura"
@@ -1508,6 +1515,10 @@ function ModalNuevaCarga(props) {
         {recCarga.visible && pasoT && (
           <SpotlightTour key={pasoT.k} targetRef={refsT[pasoT.k]} pose={recCarga.paso === 1 ? "presenta" : "senala"} placement="bottom"
             text={pasoT.t} {...recCarga.props(recCarga.paso)} />
+        )}
+        {recIaFact.visible && pasoIaFact && (
+          <SpotlightTour key={"ia_" + pasoIaFact.k} targetRef={refsT[pasoIaFact.k]} pose={recIaFact.paso === 1 ? "presenta" : "senala"} placement="bottom"
+            text={pasoIaFact.t} {...recIaFact.props(recIaFact.paso)} />
         )}
         {fichaProvId && <FichaProveedor id={fichaProvId} onCerrar={() => setFichaProvId(null)}
           onGuardado={(d) => {

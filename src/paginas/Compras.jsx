@@ -15,7 +15,7 @@ import { useBusiness } from '@/context/BusinessContext';
 import { api } from '@/servicios/apiBase';
 import { useCelular, EncabezadoPagina } from '@/componentes/base';
 import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasosHeader';
-import { useSectorGuia } from '@/componentes/asistente/guias';
+import { useSectorGuia, useAbrirGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import AnalizarLista from '@/componentes/compras/AnalizarLista';
@@ -456,6 +456,21 @@ function GuiaPasoCompras({ activo, sinDatos }) {
     placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
 }
 
+const PASOS_IA_WEB = [
+  {
+    k: 'com-proveedores-web',
+    t: <>Tocá <b>Buscar precios en internet (IA)</b> para que Google Gemini busque mayoristas y distribuidoras cerca tuyo. Podés ajustar <b>zona, presentación o marca</b> y verás el <b>mínimo, promedio y ahorro estimado</b> calculados contra tu última compra.</>,
+  },
+];
+function GuiaPasoIaPreciosWeb({ activo }) {
+  const presentes = usePasosPresentes(PASOS_IA_WEB, 'ia_precios_web', activo);
+  const rec = useRecorrido('ia_precios_web', presentes.length, activo && presentes.length > 0, { sinDatos: false });
+  const paso = presentes[rec.paso - 1];
+  if (!rec.visible || !paso) return null;
+  return <SpotlightTour key={paso.k} targetRef={paso.ref} pose="presenta"
+    placement="top" text={paso.t} {...rec.props(rec.paso)} />;
+}
+
 export default function Compras() {
   const celular = useCelular();
   const navigate = useNavigate();
@@ -494,6 +509,11 @@ export default function Compras() {
   const lista = estado.datos?.insumos || [];
   const sinCompras = !qListo && !estado.cargando && !estado.error && estado.datos && lista.length === 0 && orden !== 'barato';
   const elegidoId = elegido ?? (!celular ? lista[0]?.id : null);
+  useAbrirGuia('ia_precios_web', () => {
+    if (!lista.length) return false;
+    setAnalizando(false);
+    setElegido(lista[0].id);
+  }, !estado.cargando && lista.length > 0, 150);
 
   // «Ignorar este caso»: sale de la lista al instante; el servidor lo guarda y la lista se vuelve a pedir
   // (puede aparecer el siguiente negocio más barato). Se puede deshacer unos segundos.
@@ -628,6 +648,7 @@ export default function Compras() {
             <AnalizarLista celular onVolver={() => setAnalizando(false)} onVerInsumo={(id) => setElegido(id)} />
           </div>
         )}
+        <GuiaPasoIaPreciosWeb activo={Boolean(elegido)} />
       </div>
     );
   }
@@ -648,6 +669,7 @@ export default function Compras() {
         </div>
       )}
       <GuiaPasoCompras activo={!estado.cargando} sinDatos={sinCompras} />
+      <GuiaPasoIaPreciosWeb activo={!estado.cargando && Boolean(elegidoId) && !analizando} />
     </div>
   );
 }

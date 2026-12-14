@@ -320,7 +320,8 @@ Arriba tiene dos pestañas:
     id: 'inteligencia-artificial',
     grupo: 'Equipo y ajustes',
     titulo: 'Inteligencia Artificial (Google Gemini)',
-    resumen: 'Conectá tu propia clave de Google Gemini para usar IA en Lazarillo con topes diarios por negocio y sucursal, sin abono fijo mensual.',
+    resumen: 'Conectá tu propia clave de Google Gemini para mejorar fotos de recetas, leer fotos/PDF de facturas y buscar precios en internet en Compras con topes diarios por negocio y sucursal, sin abono fijo mensual.',
+    guia_id: 'ia_cliente',
     orden: 55,
     secciones: [
       {
@@ -333,13 +334,32 @@ Arriba tiene dos pestañas:
 - Elegí si la clave aplica a **toda la organización** (la comparten todos tus negocios) o **solo a este negocio** (si un local factura aparte), pegá la API Key y tocá **Probar conexión** y **Guardar configuración de IA**.`,
       },
       {
-        id: 'que-funciones-la-usan',
-        titulo: 'Qué funciones la usan y vista previa gratis',
-        texto: `Una misma clave de Google Gemini alimenta las herramientas de IA dentro de Lazarillo:
+        id: 'mejorar-fotos-recetas-ia',
+        titulo: 'Mejorar fotos de artículos en Recetas',
+        texto: `Desde cualquier **Modal de Receta** (al tocar la foto del artículo › **✨ Mejorar con IA**):
 
-- **Mejorar fotos de recetas:** desde el Modal de Receta (al tocar la foto del artículo › **Mejorar con IA**), podés elegir entre 3 estilos gastronómicos, ver el comparador **Antes / Después** manteniendo fielmente tu plato real, y guardar la foto mejorada en Cloudinary.
-- **Búsqueda web de precios y lectura de facturas:** asistencia con búsqueda web en Argentina y extracción automática de datos de comprobantes.
-- **Vista previa gratis:** si todavía no cargaste tu clave, podés probar hasta **2 vistas previas gratis** por herramienta para ver el resultado real antes de conectar tu cuenta de Google.`,
+- Elegí entre **3 estilos gastronómicos** (*Carta / Menú profesional*, *Fondo limpio para delivery* o *Editorial / Nocturno*) y sumá una indicación opcional si querés ajustar encuadre o fondo.
+- Lazarillo conserva fielmente tu plato real sin inventar ingredientes ni texto, te muestra el comparador **Antes / Después** y te deja **Reemplazar foto** o **Agregar como foto adicional** en Cloudinary.`,
+        tip: 'Si todavía no cargaste tu clave de Google Gemini, tenés hasta **2 vistas previas gratis** para ver el Antes / Después real antes de conectar tu cuenta.',
+      },
+      {
+        id: 'leer-facturas-ia',
+        titulo: 'Leer foto o PDF de factura para precargar gastos',
+        texto: `En el **Panel de Gestión**, al abrir **+ Cargar factura** tenés arriba el botón **✨ Leer foto / PDF (IA)** (disponible para **Dueño** y **Administración**):
+
+- Subí un **PDF** o una **foto** de la factura o ticket (también podés sacarla directo con la cámara desde el celular) y tocá **Leer datos de la factura**.
+- Google Gemini extrae **proveedor y CUIT**, **tipo** (FcA, FcB, FcC, Ticket o NC-A), **punto de venta y número**, **fecha**, **renglones** (con cantidad, unitario, neto e IVA), **percepciones** e **impuestos internos**.
+- El servidor recalcula las sumas de forma determinística, te avisa si el total leído difiere del desglose y sugiere coincidencias con tus **proveedores** e **insumos** existentes.
+- Al tocar **Precargar en la factura**, el formulario queda completo para que solo revises cada renglón y aprietes **Guardar** como siempre.`,
+      },
+      {
+        id: 'buscar-precios-web-ia',
+        titulo: 'Buscar precios en la web en Compras',
+        texto: `Dentro de **Compras**, al abrir la ficha de cualquier insumo encontrás **🔎 Buscar precios en internet (IA)** (para **Dueño** y **Administración**):
+
+- Podés buscar directo con la localidad y envase habitual de tu negocio, o desplegar **Ajustar zona, presentación o marca** para afinar la búsqueda antes de consultar.
+- Google Gemini busca proveedores mayoristas y distribuidoras reales en Argentina con **Google Search**, y el servidor de Lazarillo calcula de forma determinística el **precio neto por envase**, el **% de diferencia** contra tu última compra, el **ahorro estimado** y el resumen de mercado (**mínimo** y **promedio web**).
+- Los resultados con clave propia quedan en **caché 24 horas** (reabrir el mismo insumo no vuelve a consumir cupo ni tokens) y traen enlaces directos a **WhatsApp**, teléfono y **fuentes web** para pedir lista de precios.`,
       },
       {
         id: 'topes-diarios-y-sucursales',
@@ -355,8 +375,8 @@ Arriba tiene dos pestañas:
         titulo: 'Seguridad de tu clave y permisos',
         texto: `Tu clave se guarda **cifrada en el servidor** (AES-256-GCM) y nunca vuelve a enviarse al navegador: una vez guardada, en pantalla solo se muestran los **últimos 4 caracteres** (por ejemplo, ••••A9F2) para confirmar que está conectada.
 
-- **Quién puede configurarla:** únicamente **Dueño** y **Administración** ven la tarjeta de IA, el consumo estimado en USD y los topes diarios, y pueden cambiar o quitar la clave (cada cambio deja aviso en **Notificaciones**).
-- **Staff:** nunca ve la clave ni los montos en USD; solo ve cuántas acciones le quedan disponibles hoy cuando usa una herramienta habilitada.`,
+- **Quién puede configurarla:** únicamente **Dueño** y **Administración** ven la tarjeta de IA, el consumo estimado en USD, los topes diarios, la lectura de facturas y la búsqueda web de precios (cada cambio deja aviso en **Notificaciones**).
+- **Staff:** nunca ve la clave, montos en USD, facturas ni precios de compra; solo ve cuántas mejoras de foto le quedan disponibles hoy cuando edita una receta habilitada.`,
       },
     ],
   },

@@ -63,7 +63,7 @@ import '../css/theme-layout.css';
 import { downwardMenuProps } from '@/utils/menuProps';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { usePasosHeader } from '@/componentes/asistente/pasosHeader';
-import { useSectorGuia, pasosDelSector } from '@/componentes/asistente/guias';
+import { useSectorGuia, pasosDelSector, useAbrirGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 
 export { getRedondeoConfig, saveRedondeoConfig };
@@ -103,20 +103,25 @@ export default function ConfiguracionMain() {
     try { const v = Number(sessionStorage.getItem(`lz-config-${clave}`)); return Number.isFinite(v) && v >= 0 ? v : 0; }
     catch { return 0; }
   };
-  const [tab, setTab] = useState(() => {
-    const raw = searchParams.get('tab');
+  const tabDesdeParam = (raw) => {
+    if (raw === 'conexiones') return 7;
     const t = Number(raw);
-    if (raw != null && Number.isFinite(t) && t >= 0 && t <= 7) return t;
+    return raw != null && Number.isFinite(t) && t >= 0 && t <= 7 ? t : null;
+  };
+  const [tab, setTab] = useState(() => {
+    const t = tabDesdeParam(searchParams.get('tab'));
+    if (t != null) return t;
     const g = leerPantalla('tab');
     return g <= 7 ? g : 0;
   });
-  // Si ya está abierta y llega otro ?tab= (ej. desde un aviso de aprobación), cambia de pestaña
+  // Si ya está abierta y llega otro ?tab= (ej. desde un aviso de aprobación o IA), cambia de pestaña
   useEffect(() => {
-    const raw = searchParams.get('tab');
-    const t = Number(raw);
+    const t = tabDesdeParam(searchParams.get('tab'));
     // Sin ?tab= no se toca (Number(null) daba 0 y mandaba siempre a la primera pestaña)
-    if (raw != null && Number.isFinite(t) && t >= 0 && t <= 7) setTab(t);
+    if (t != null) setTab(t);
   }, [searchParams]);
+  useAbrirGuia('ia_cliente', () => { if (!verConexiones) return false; setTab(7); }, verConexiones);
+  useAbrirGuia('waitry_conexion', () => { if (!verConexiones) return false; setTab(7); }, verConexiones);
   const [subTabArt, setSubTabArt] = useState(() => leerPantalla('subArt'));
   const [subTabIns, setSubTabIns] = useState(() => leerPantalla('subIns'));
   useEffect(() => {

@@ -55,6 +55,7 @@ export default function CargarFactura({ pedido, onPedidoAtendido, etiqueta = 'Ca
   const [ctx, setCtx] = useState(null);
   // Guía «Cargar una factura o gasto» de Anthony: abre la carga vacía (Diego 14/11/2026).
   useAbrirGuia('carga_gastos', () => { setCtx(null); setAbierto(true); });
+  useAbrirGuia('ia_facturas', () => { setCtx(null); setAbierto(true); });
   const [aviso, setAviso] = useState(null);
   // Los maestros se piden al abrir el Panel: cuando se abre el modal ya están.
   const { data: maestros, isError } = useMaestrosFactura(true);
