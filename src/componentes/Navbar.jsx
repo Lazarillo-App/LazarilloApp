@@ -195,6 +195,14 @@ export default function Navbar() {
     if (p.startsWith('/clientes')) return 'Clientes';
     return null;
   })();
+  // Color del área del manual de marca (Diego 14/12/2026): una rayita sutil bajo el nombre del
+  // módulo, igual que la franja de su grupo en el menú ☰ (ModulosDrawer).
+  const colorArea = {
+    Resultados: '#3DBE8B', Recetas: '#3DBE8B',
+    RRHH: '#8C7CF0',
+    Tableros: '#F0785A', 'Producción': '#F0785A', Mantenimiento: '#F0785A',
+    'Movimientos bancarios': '#F5B83D', Clientes: '#F5B83D', 'Medios de pago': '#F5B83D',
+  }[nombreModulo];
 
 
   React.useEffect(() => {
@@ -585,6 +593,10 @@ export default function Navbar() {
                   <Box component="span" sx={{
                     position: 'absolute', left: 2, top: 'calc(100% + 1px)', fontFamily: "'Sora', 'Archivo', sans-serif", fontSize: 11, fontWeight: 700,
                     letterSpacing: '0.22em', lineHeight: 1, textTransform: 'uppercase', opacity: 0.8, whiteSpace: 'nowrap',
+                    ...(colorArea ? {
+                      paddingBottom: '5px',
+                      '&::after': { content: '""', position: 'absolute', left: 0, bottom: 0, width: 22, height: 3, borderRadius: 2, background: colorArea },
+                    } : {}),
                   }}>
                     {nombreModulo}
                   </Box>
