@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Drawer, Box, IconButton, Tooltip } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import logoLight from '@/assets/brand/logo-light.png';
@@ -25,7 +25,7 @@ const SECCION_DE_MODULO = {
 
 const GROUPS = [
   {
-    id: 'operacion', label: 'Operación',
+    id: 'operacion', label: 'Operación', color: '#F0785A',
     modules: [
       // Medios de pago salió del menú (Diego 10/11/2026): se gestionan desde el desplegable de cada pago.
       // Tableros = las plazas de despacho de cocina y barra (Diego 12/11/2026).
@@ -36,7 +36,7 @@ const GROUPS = [
   },
   {
     // RRHH es un área propia (Diego 01/12/2026): adentro, sus funciones.
-    id: 'rrhh', label: 'RRHH',
+    id: 'rrhh', label: 'RRHH', color: '#8C7CF0',
     modules: [
       { id: 'rrhh-cronogramas', label: 'Cronogramas', emoji: '📅', to: '/rrhh/cronogramas', claves: 'rrhh turnos horarios semana francos feriados calendario whatsapp personal' },
       { id: 'rrhh-nomina', label: 'Nómina', emoji: '🪪', to: '/rrhh/nomina', claves: 'rrhh empleados personal altas bajas equipo dni' },
@@ -45,7 +45,7 @@ const GROUPS = [
     ],
   },
   {
-    id: 'rentabilidad', label: 'Rentabilidad',
+    id: 'rentabilidad', label: 'Rentabilidad', color: '#3DBE8B',
     modules: [
       // Resultados pasa a Rentabilidad (Diego 15/11/2026; antes estaba en Administración).
       { id: 'resultados', label: 'Resultados', emoji: '📊', to: '/gestion', claves: 'panel gestion gastos compras ventas balance equilibrio facturas cargar pagos impagas proveedores sueldos' },
@@ -61,7 +61,7 @@ const GROUPS = [
     ],
   },
   {
-    id: 'administracion', label: 'Administración',
+    id: 'administracion', label: 'Administración', color: '#F5B83D',
     modules: [
       { id: 'conciliacion', label: 'Conciliación', emoji: '⚖️', to: '/conciliacion', claves: 'banco mercado pago tarjetas cupones extracto' },
       { id: 'movimientos-bancarios', label: 'Movimientos bancarios', emoji: '🏦', to: '/movimientos-bancarios', soloAdmin: true, claves: 'banco cuenta extracto mercado pago' },
@@ -94,6 +94,7 @@ const C = {
 
 export default function ModulosDrawer({ open, onClose }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [query, setQuery] = React.useState('');
   const { puedeVer } = useAccess() || {};
   // Ajuste a medida (13/11): módulos que el equipo ocultó para este cliente/negocio.
@@ -168,11 +169,15 @@ export default function ModulosDrawer({ open, onClose }) {
           )}
           {grupos.map((g) => (
             <Box key={g.id} sx={{ marginBottom: '12px' }}>
-              <Box sx={{ fontSize: 12, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: C.sidebarDim, padding: '0 4px 7px' }}>
+              {/* Color por área del manual de marca (Diego 14/12/2026, opción B): título en color
+                  y una franja a lo largo del grupo. */}
+              <Box sx={{ fontSize: 12, fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', color: g.color, padding: '0 4px 7px 14px' }}>
                 {g.label}
               </Box>
+              <Box sx={{ borderLeft: `3px solid ${g.color}`, paddingLeft: '4px', marginLeft: '2px' }}>
               {g.modules.map((m) => {
                 const disabled = !m.to;
+                const activo = !!m.to && (pathname === m.to || pathname.startsWith(`${m.to}/`));
                 return (
                   <Box
                     key={m.id}
@@ -183,7 +188,8 @@ export default function ModulosDrawer({ open, onClose }) {
                       fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 14.5,
                       color: disabled ? C.sidebarDim : C.sidebarText,
                       opacity: disabled ? 0.5 : 1,
-                      '&:hover': disabled ? {} : { background: C.hover },
+                      '&:hover': disabled ? {} : { background: `color-mix(in srgb, ${g.color} 14%, transparent)` },
+                      ...(activo ? { background: `color-mix(in srgb, ${g.color} 22%, transparent)`, color: '#fff' } : {}),
                     }}
                   >
                     <span style={{ fontSize: 18, width: 22, textAlign: 'center' }}>{m.emoji}</span>
@@ -192,6 +198,7 @@ export default function ModulosDrawer({ open, onClose }) {
                   </Box>
                 );
               })}
+              </Box>
             </Box>
           ))}
         </Box>
