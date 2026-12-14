@@ -55,24 +55,30 @@ nav .btn-sky{padding:11px 22px;font-size:15px;}
 .insight p{font-size:22px;font-weight:450;}
 .insight p b{font-weight:800;}
 .palanca{background:var(--navy);color:#fff;}
-.palanca .wrap{padding:64px 28px;max-width:880px;}
+.palanca .wrap{padding:64px 28px;max-width:1040px;}
 .palanca h2{font-family:'Sora',system-ui,sans-serif;font-size:36px;line-height:1.2;font-weight:800;margin:6px 0 12px;color:#fff;}
 .palanca h2 span{color:var(--sky);}
-.palanca .psub{color:rgba(255,255,255,.75);font-size:17px;line-height:1.5;margin:0 0 22px;max-width:680px;}
-.pej{display:grid;grid-template-columns:1fr 44px 1fr;align-items:stretch;gap:12px;}
-.pcol{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 20px;}
-.pcol.on{border-color:var(--sky);background:rgba(91,194,234,.08);}
-.ptit{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:14px;letter-spacing:.4px;color:rgba(255,255,255,.65);margin-bottom:10px;}
-.pcol.on .ptit{color:var(--sky);}
-.prow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;font-size:16px;color:rgba(255,255,255,.8);}
+.palanca .psub{color:rgba(255,255,255,.75);font-size:17px;line-height:1.5;margin:0 0 22px;max-width:760px;}
+.pej{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.pcol{border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;}
+.pcol.bien{border-color:var(--sky);background:rgba(91,194,234,.08);}
+.ptit{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:14px;color:rgba(255,255,255,.7);margin-bottom:8px;min-height:36px;}
+.pcol.bien .ptit{color:var(--sky);}
+.prow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;font-size:15px;color:rgba(255,255,255,.75);}
 .prow b{font-family:'Sora',system-ui,sans-serif;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.prow.pq{border-top:1px solid rgba(255,255,255,.14);margin-top:6px;padding-top:12px;font-weight:700;color:#fff;}
-.prow.pq b{font-size:22px;}
-.pcol.on .prow.pq b{color:var(--sky);}
-.prow em{font-style:normal;font-size:14px;background:var(--sky);color:var(--navy);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle;}
-.pflecha{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--sky);}
-.palanca .pcierre{font-size:19px;line-height:1.5;font-weight:600;margin:26px 0 0;color:#fff;max-width:720px;}
-@media(max-width:700px){.palanca .wrap{padding:44px 16px;}.palanca h2{font-size:26px;}.pej{grid-template-columns:1fr;}.pflecha{transform:rotate(90deg);height:28px;}.palanca .pcierre{font-size:17px;}}
+.pcosto{display:flex;align-items:center;gap:10px;min-height:64px;border-top:1px solid rgba(255,255,255,.14);margin-top:8px;padding-top:12px;}
+.pcosto b{font-family:'Sora',system-ui,sans-serif;font-size:30px;font-weight:800;color:#F08A8A;white-space:nowrap;}
+.pcol.bien .pcosto b{color:var(--sky);}
+.pcosto span{font-size:13.5px;color:rgba(255,255,255,.7);line-height:1.3;}
+.pgauge{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.1);margin-top:12px;}
+.pfranja{position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(31,168,102,.55);border-radius:2px;}
+.pmarca{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:#F08A8A;}
+.pcol.bien .pmarca{background:var(--sky);}
+.pejes{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.45);margin-top:6px;}
+.palanca .pnota{font-size:15.5px;line-height:1.5;color:rgba(255,255,255,.7);margin:22px 0 0;max-width:760px;}
+.palanca .pcierre{font-size:19px;line-height:1.5;font-weight:600;margin:14px 0 0;color:#fff;max-width:760px;}
+@media(max-width:900px){.pej{grid-template-columns:1fr;}.ptit{min-height:0;}}
+@media(max-width:700px){.palanca .wrap{padding:44px 16px;}.palanca h2{font-size:26px;}.palanca .pcierre{font-size:17px;}}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px;}
 .card .n{font-family:'Sora',system-ui,sans-serif;font-weight:700;font-size:32px;color:var(--sky);}
@@ -450,6 +456,12 @@ function BandaClientes() {
 // «Mirá cómo funciona» (Diego 15/11/2026): las guías de Anthony de la app, contadas como beneficio,
 // sobre capturas reales con números y nombres cambiados (no son datos de ningún cliente).
 // x / y = dónde va cada punto, en % de la imagen.
+// Sección «Ninguna eficiencia compensa un precio mal puesto».
+const PALANCA = [
+  { t: 'Hoy', precio: '$ 15.000', merca: '$ 5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
+  { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
+  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 26.9, txt: 'Adentro, con aire', tono: 'bien' },
+];
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
 // «Las noticias de tu negocio» (Diego 07–08/12/2026): Compras primero (lo que más le importa a un
@@ -963,30 +975,28 @@ export default function LazarilloLanding() {
         </div>
       </section>
 
-      {/* PALANCA: por qué empezamos por el precio (Diego 11/12/2026: «más breve y no tan técnico»;
-          la frase que le gusta es «ninguna eficiencia compensa un precio mal puesto»). Ejemplo en pesos
-          para que se entienda por qué un 1 % en el precio mueve tanto la ganancia. */}
+      {/* PALANCA: por qué empezamos por el precio (Diego 11–14/12/2026). Se mide con lo que el dueño
+          y Lazarillo sí conocen: el costo de mercadería del plato contra la franja sana del 20–30 %
+          (sin costos de estructura, que hoy no están en las recetas). */}
       <section className="palanca">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Por qué empezamos por el precio</div>
           <h2>Ninguna eficiencia compensa <span>un precio mal puesto.</span></h2>
-          <p className="psub">Un ejemplo: un plato que vendés a $&nbsp;10.000 y que, entre mercadería, sueldos y alquiler, te cuesta $&nbsp;9.000.</p>
+          <p className="psub">Para saber si un plato es rentable, primero tenés que conocer su costo y tenerlo actualizado todos los días. Sin esa información, el precio lo ponés a ojo y, por más eficiente que seas, podés perder mucho.</p>
           <div className="pej">
-            <div className="pcol">
-              <div className="ptit">Hoy</div>
-              <div className="prow"><span>Lo cobrás</span><b>$&nbsp;10.000</b></div>
-              <div className="prow"><span>Te cuesta</span><b>$&nbsp;9.000</b></div>
-              <div className="prow pq"><span>Te queda</span><b>$&nbsp;1.000</b></div>
-            </div>
-            <div className="pflecha">→</div>
-            <div className="pcol on">
-              <div className="ptit">Subís el precio un 1 %</div>
-              <div className="prow"><span>Lo cobrás</span><b>$&nbsp;10.100</b></div>
-              <div className="prow"><span>Te cuesta</span><b>$&nbsp;9.000</b></div>
-              <div className="prow pq"><span>Te queda</span><b>$&nbsp;1.100 <em>+10 %</em></b></div>
-            </div>
+            {PALANCA.map((c) => (
+              <div className={'pcol ' + c.tono} key={c.t}>
+                <div className="ptit">{c.t}</div>
+                <div className="prow"><span>Lo cobrás</span><b>{c.precio}</b></div>
+                <div className="prow"><span>Mercadería</span><b>{c.merca}</b></div>
+                <div className="pcosto"><b>{String(c.pct).replace('.', ',')} %</b><span>{c.txt}</span></div>
+                <div className="pgauge"><i className="pfranja" /><i className="pmarca" style={{ left: (c.pct / 50) * 100 + '%' }} /></div>
+                <div className="pejes"><span>0 %</span><span>20–30 %</span><span>50 %</span></div>
+              </div>
+            ))}
           </div>
-          <p className="pcierre">Ese 1 % va entero a tu bolsillo: los costos no se mueven. Por eso Lazarillo arranca por ahí: cuánto te cuesta cada plato y a cuánto te conviene venderlo.</p>
+          <p className="pnota">El precio nunca se mira solo: un plato que se vende mucho puede dejar menos margen y estar bien para tu propuesta. Lo que no se negocia es saber su costo.</p>
+          <p className="pcierre">Muchos no saben cuánto les cuesta cada plato, y el precio queda puesto por lo que cobra el mercado. Lazarillo te muestra el costo real de cada uno y a cuánto te conviene venderlo según tu realidad, no la del vecino.</p>
         </div>
       </section>
 
