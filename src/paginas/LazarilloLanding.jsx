@@ -75,7 +75,8 @@ nav .btn-sky{padding:11px 22px;font-size:15px;}
 .pmarca{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:#F08A8A;}
 .pcol.bien .pmarca{background:var(--sky);}
 .pejes{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.45);margin-top:6px;}
-.palanca .pcierre{font-size:19px;line-height:1.5;font-weight:600;margin:26px 0 0;color:#fff;max-width:760px;}
+.palanca .pnota{font-size:15.5px;line-height:1.5;color:rgba(255,255,255,.7);margin:22px 0 0;max-width:760px;}
+.palanca .pcierre{font-size:19px;line-height:1.5;font-weight:600;margin:14px 0 0;color:#fff;max-width:760px;}
 @media(max-width:900px){.pej{grid-template-columns:1fr;}.ptit{min-height:0;}}
 @media(max-width:700px){.palanca .wrap{padding:44px 16px;}.palanca h2{font-size:26px;}.palanca .pcierre{font-size:17px;}}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
@@ -457,9 +458,9 @@ function BandaClientes() {
 // x / y = dónde va cada punto, en % de la imagen.
 // Sección «Ninguna eficiencia compensa un precio mal puesto».
 const PALANCA = [
-  { t: 'Hoy', precio: '$ 15.000', merca: '$ 6.000', pct: 40, txt: 'Fuera de la franja', tono: 'mal' },
-  { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 5.400', pct: 36, txt: 'Mejora, pero sigue afuera', tono: 'mal' },
-  { t: 'Ponés bien el precio', precio: '$ 20.000', merca: '$ 6.000', pct: 30, txt: 'Adentro de la franja', tono: 'bien' },
+  { t: 'Hoy', precio: '$ 15.000', merca: '$ 5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
+  { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
+  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 27, txt: 'Adentro, con aire', tono: 'bien' },
 ];
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
@@ -981,19 +982,20 @@ export default function LazarilloLanding() {
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Por qué empezamos por el precio</div>
           <h2>Ninguna eficiencia compensa <span>un precio mal puesto.</span></h2>
-          <p className="psub">Un plato es rentable cuando la mercadería es entre el 20 y el 30 % de lo que cobrás. Ejemplo: un ojo de bife a $&nbsp;15.000 que te cuesta $&nbsp;6.000 de mercadería.</p>
+          <p className="psub">Un plato es rentable cuando la mercadería es entre el 20 y el 30&nbsp;% de lo que cobrás, y el 30&nbsp;% es el techo. Ejemplo: un ojo de bife a $&nbsp;15.000 que te cuesta $&nbsp;5.250 de mercadería.</p>
           <div className="pej">
             {PALANCA.map((c) => (
               <div className={'pcol ' + c.tono} key={c.t}>
                 <div className="ptit">{c.t}</div>
                 <div className="prow"><span>Lo cobrás</span><b>{c.precio}</b></div>
                 <div className="prow"><span>Mercadería</span><b>{c.merca}</b></div>
-                <div className="pcosto"><b>{c.pct} %</b><span>{c.txt}</span></div>
+                <div className="pcosto"><b>{String(c.pct).replace('.', ',')} %</b><span>{c.txt}</span></div>
                 <div className="pgauge"><i className="pfranja" /><i className="pmarca" style={{ left: (c.pct / 50) * 100 + '%' }} /></div>
                 <div className="pejes"><span>0 %</span><span>20–30 %</span><span>50 %</span></div>
               </div>
             ))}
           </div>
+          <p className="pnota">Y el precio no se mira solo: lo que te queda es margen por cantidad. Un plato que se vende mucho puede dejar menos margen y estar bien. Depende de cada negocio.</p>
           <p className="pcierre">Muchos no saben cuánto les cuesta cada plato, y el precio queda puesto a ojo. Lazarillo te muestra el costo real de cada uno y a cuánto te conviene venderlo.</p>
         </div>
       </section>
