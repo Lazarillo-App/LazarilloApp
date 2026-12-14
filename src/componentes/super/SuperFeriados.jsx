@@ -2,6 +2,7 @@
 // Panel super › Feriados (Diego 20/11/2026): el calendario ÚNICO de Lazarillo, por zona. Todos los
 // negocios heredan los nacionales + los de su provincia (sin copiar). Lo mantienen los super usuarios
 // cuando sale un decreto (trasladables, días turísticos, feriados extraordinarios).
+// Separados por país (Diego 14/12/2026): cada negocio hereda el nacional de su país + su provincia.
 import React, { useEffect, useMemo, useState } from 'react';
 import { SuperAPI } from '@/servicios/apiSoporte';
 import { showAlert } from '@/servicios/appAlert';
@@ -18,24 +19,33 @@ const boton = (primario, peligro) => ({
 const ddmm = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 const diaDe = (f) => DIAS[new Date(f + 'T12:00:00').getDay()];
 const VACIO = { fecha: '', nombre: '', tipo: 'inamovible', zona: 'AR', fuente: '' };
+const paisDe = (z) => String(z || 'AR').split('-')[0];
+const CLAVE_PAIS = 'lz.super.feriados.pais';
+const leerPais = () => { try { return localStorage.getItem(CLAVE_PAIS) || 'AR'; } catch { return 'AR'; } };
 
 export default function SuperFeriados() {
   useEffect(() => { cargarFuentes(); }, []);
   const [anio, setAnio] = useState(new Date().getFullYear());
-  const [datos, setDatos] = useState({ feriados: [], zonas: [], tipos: [] });
+  const [datos, setDatos] = useState({ feriados: [], zonas: [], paises: [], tipos: [] });
+  const [pais, setPaisEstado] = useState(leerPais);
+  const setPais = (p) => { setPaisEstado(p); setZona(''); try { localStorage.setItem(CLAVE_PAIS, p); } catch { /* sin storage */ } };
   const [zona, setZona] = useState('');
   const [ed, setEd] = useState(null); // { id?, fecha, nombre, tipo, zona, fuente }
   const [guardando, setGuardando] = useState(false);
 
   const cargar = async (a = anio) => {
-    try { const r = await SuperAPI.feriados(a); setDatos({ feriados: r.feriados || [], zonas: r.zonas || [], tipos: r.tipos || [] }); }
+    try { const r = await SuperAPI.feriados(a); setDatos({ feriados: r.feriados || [], zonas: r.zonas || [], paises: r.paises || [{ pais: 'AR', nombre: 'Argentina' }], tipos: r.tipos || [] }); }
     catch (e) { showAlert(e?.message || 'No se pudieron leer los feriados', 'error'); }
   };
   useEffect(() => { cargar(anio); }, [anio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nombreZona = (z) => (datos.zonas.find((x) => x.zona === z) || { nombre: z }).nombre;
-  const zonasUsadas = useMemo(() => [...new Set(datos.feriados.map((f) => f.zona))], [datos.feriados]);
-  const lista = datos.feriados.filter((f) => !zona || f.zona === zona);
+  const delPais = useMemo(() => datos.feriados.filter((f) => paisDe(f.zona) === pais), [datos.feriados, pais]);
+  const cuantosPais = (p) => datos.feriados.filter((f) => paisDe(f.zona) === p).length;
+  // Nacional primero, después las provincias con feriados cargados.
+  const zonasUsadas = useMemo(() => [...new Set(delPais.map((f) => f.zona))].sort((a, b) => (a === pais ? -1 : b === pais ? 1 : 0)), [delPais, pais]);
+  const lista = delPais.filter((f) => !zona || f.zona === zona);
+  const nombrePais = (p) => (datos.paises.find((x) => x.pais === p) || { nombre: p }).nombre;
 
   const guardar = async () => {
     if (!ed?.fecha || !ed?.nombre?.trim()) { showAlert('Fecha y nombre', 'error'); return; }
@@ -60,19 +70,22 @@ export default function SuperFeriados() {
   return (
     <div style={{ fontFamily: FB, color: T.text, maxWidth: 980 }}>
       <div style={{ fontSize: 13, color: T.text2, marginBottom: 12 }}>
-        Un solo calendario para todos los negocios: cada uno hereda los <b>nacionales</b> y los de <b>su provincia</b> (la elige en Cronogramas › 📅 › Fechas especiales). Cuando sale un decreto, se corrige acá y vale para todos.
+        Un solo calendario por país: cada negocio hereda los <b>nacionales de su país</b> y los de <b>su provincia</b> (la elige en Cronogramas › 📅 › Fechas especiales). Cuando sale un decreto, se corrige acá y vale para todos.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         <button style={boton(false)} onClick={() => setAnio((a) => a - 1)} title="Año anterior">‹</button>
         <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 16, minWidth: 54, textAlign: 'center' }}>{anio}</div>
         <button style={boton(false)} onClick={() => setAnio((a) => a + 1)} title="Año siguiente">›</button>
         <div style={{ width: 1, alignSelf: 'stretch', background: T.border2, margin: '0 4px' }} />
-        <button style={chip(!zona)} onClick={() => setZona('')}>Todas · {datos.feriados.length}</button>
+        <select value={pais} onChange={(e) => setPais(e.target.value)} title="País" style={{ ...campo, width: 170, fontWeight: 700 }}>
+          {datos.paises.map((p) => <option key={p.pais} value={p.pais}>{p.nombre} · {cuantosPais(p.pais)}</option>)}
+        </select>
+        <button style={chip(!zona)} onClick={() => setZona('')}>Todo · {delPais.length}</button>
         {zonasUsadas.map((z) => (
           <button key={z} style={chip(zona === z)} onClick={() => setZona(z)}>{nombreZona(z)} · {datos.feriados.filter((f) => f.zona === z).length}</button>
         ))}
         <div style={{ flex: 1 }} />
-        <button style={boton(true)} onClick={() => setEd({ ...VACIO, fecha: `${anio}-`, zona: zona || 'AR' })}>+ Agregar feriado</button>
+        <button style={boton(true)} onClick={() => setEd({ ...VACIO, fecha: `${anio}-`, zona: zona || pais })}>+ Agregar feriado</button>
       </div>
 
       {ed && (
@@ -80,7 +93,7 @@ export default function SuperFeriados() {
           {[['Fecha', <input key="f" type="date" value={/^\d{4}-\d{2}-\d{2}$/.test(ed.fecha) ? ed.fecha : ''} onChange={(e) => setEd({ ...ed, fecha: e.target.value })} style={{ ...campo, width: 150 }} />],
             ['Nombre', <input key="n" value={ed.nombre} onChange={(e) => setEd({ ...ed, nombre: e.target.value })} placeholder="Ej.: Soberanía Nacional" style={{ ...campo, width: 230 }} />],
             ['Tipo', <select key="t" value={ed.tipo} onChange={(e) => setEd({ ...ed, tipo: e.target.value })} style={{ ...campo, width: 150 }}>{datos.tipos.map((t) => <option key={t} value={t}>{TIPO_TXT[t] || t}</option>)}</select>],
-            ['Zona', <select key="z" value={ed.zona} onChange={(e) => setEd({ ...ed, zona: e.target.value })} style={{ ...campo, width: 200 }}>{datos.zonas.map((z) => <option key={z.zona} value={z.zona}>{z.nombre}</option>)}</select>],
+            ['Zona', <select key="z" value={ed.zona} onChange={(e) => setEd({ ...ed, zona: e.target.value })} style={{ ...campo, width: 200 }}>{datos.zonas.filter((z) => paisDe(z.zona) === paisDe(ed.zona)).map((z) => <option key={z.zona} value={z.zona}>{z.nombre}</option>)}</select>],
             ['Fuente', <input key="s" value={ed.fuente || ''} onChange={(e) => setEd({ ...ed, fuente: e.target.value })} placeholder="Decreto / ley" style={{ ...campo, width: 170 }} />],
           ].map(([t, c]) => (
             <label key={t} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: 0.4 }}>{t}{c}</label>
@@ -92,7 +105,7 @@ export default function SuperFeriados() {
       )}
 
       <div style={{ border: `1px solid ${T.border}`, borderRadius: 12, overflow: 'hidden', background: T.band }}>
-        {!lista.length && <div style={{ padding: 14, fontSize: 13, color: T.text3 }}>Sin feriados cargados para {anio}{zona ? ` en ${nombreZona(zona)}` : ''}.</div>}
+        {!lista.length && <div style={{ padding: 14, fontSize: 13, color: T.text3 }}>Sin feriados cargados para {anio} en {nombrePais(pais)}{zona && zona !== pais ? ` · ${nombreZona(zona)}` : ''}.</div>}
         {lista.map((f, i) => (
           <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', borderTop: i ? `1px solid ${T.border}` : 'none', fontSize: 13, flexWrap: 'wrap' }}>
             <span style={{ width: 44, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{ddmm(f.fecha)}</span>

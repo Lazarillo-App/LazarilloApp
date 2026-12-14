@@ -2,7 +2,7 @@
 // Bandeja de pedidos de los clientes (13/11/2026): lo que mandan desde el chat de Anthony, con su
 // captura. Se cambia el estado, el tipo, el alcance y a quién está asignado; se responde al cliente
 // (lo ve en el chat y le llega por mail) o se deja una nota interna; y se crean ajustes a medida.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Stack, Drawer, IconButton, CircularProgress, Alert } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -43,12 +43,31 @@ export const tituloPedido = (p) => {
 };
 const fecha = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 
+// Descartar de un toque (Diego 14/12/2026): el pedido pasa a «Descartado» y, si ya estaba en
+// Pendientes de desarrollo, ese pendiente se cierra con una nota. «Deshacer» vuelve todo atrás.
+async function descartarPedido(p) {
+  await SuperAPI.actualizarPedido(p.id, { estado: 'descartado' });
+  if (p.tarea_id) {
+    await SuperAPI.actualizarTarea(p.tarea_id, { estado: 'hecha' }).catch(() => {});
+    SuperAPI.notaTarea(p.tarea_id, `Descartado junto con el pedido #${p.id}.`).catch(() => {});
+  }
+}
+async function deshacerDescarte(p) {
+  await SuperAPI.actualizarPedido(p.id, { estado: p.estado });
+  if (p.tarea_id) {
+    await SuperAPI.actualizarTarea(p.tarea_id, { estado: 'pendiente' }).catch(() => {});
+    SuperAPI.notaTarea(p.tarea_id, `Se volvió a abrir el pedido #${p.id}.`).catch(() => {});
+  }
+}
+
 export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, catalogo = [] }) {
   const [filtro, setFiltro] = useState('abiertos');
   const [q, setQ] = useState('');
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState('');
   const [abiertoId, setAbiertoId] = useState(pedidoInicial);
+  const [deshacer, setDeshacer] = useState(null); // pedido recién descartado (como estaba antes)
+  const timerDeshacer = useRef(null);
 
   const cargar = useCallback(async () => {
     setError('');
@@ -60,6 +79,24 @@ export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, ca
 
   const abrir = (id) => { setAbiertoId(id); onPedidoAbierto?.(id); };
   const cerrar = () => { setAbiertoId(null); onPedidoAbierto?.(null); cargar(); };
+  const descartar = async (p) => {
+    const antes = datos;
+    // Se ve al instante: sale de la lista (salvo que se esté mirando «Todos»).
+    setDatos((d) => ({ ...d, pedidos: d.pedidos.flatMap((x) => (x.id !== p.id ? [x] : filtro === '' ? [{ ...x, estado: 'descartado' }] : [])) }));
+    clearTimeout(timerDeshacer.current);
+    setDeshacer(p);
+    timerDeshacer.current = setTimeout(() => setDeshacer(null), 7000);
+    try { await descartarPedido(p); cargar(); }
+    catch { setDatos(antes); setDeshacer(null); showAlert('No se pudo descartar.', 'error'); }
+  };
+  const volver = async () => {
+    const p = deshacer; if (!p) return;
+    clearTimeout(timerDeshacer.current); setDeshacer(null);
+    try { await deshacerDescarte(p); cargar(); showAlert(`Pedido #${p.id} vuelve a ${nombreDe(ESTADOS, p.estado)}.`, 'success'); }
+    catch { showAlert('No se pudo deshacer.', 'error'); }
+  };
+  useEffect(() => () => clearTimeout(timerDeshacer.current), []);
+
   const cuentas = datos?.cuentas || {};
   const abiertos = ESTADOS.filter(([k]) => !['resuelto', 'descartado'].includes(k)).reduce((s, [k]) => s + (cuentas[k] || 0), 0);
 
@@ -72,6 +109,7 @@ export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, ca
 
   return (
     <Box sx={{ fontFamily: FB, color: T.text }}>
+      <style>{`.lz-ped-row .lz-ped-desc{opacity:0;transition:opacity .12s}.lz-ped-row:hover .lz-ped-desc,.lz-ped-desc:focus-visible{opacity:1}@media (hover:none){.lz-ped-row .lz-ped-desc{opacity:1}}@media (max-width:600px){.lz-ped-row{flex-wrap:wrap}.lz-ped-row .lz-ped-txt{flex:1 1 calc(100% - 90px)!important}.lz-ped-row .lz-ped-neg{width:auto!important;text-align:left!important}.lz-ped-row .lz-ped-fecha{width:auto!important;flex:1;text-align:left!important}.lz-ped-row .lz-ped-acc{width:auto!important}}`}</style>
       {/* Barra en una fila, todo de 40 px (Diego 14/11/2026: depurar el diseño del panel) */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} title="Estado" style={{ ...campo, width: 230, cursor: 'pointer' }}>
@@ -98,7 +136,7 @@ export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, ca
       {!!datos?.pedidos?.length && (
         <div style={{ border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'hidden', boxShadow: T.sombraSuave }}>
           {datos.pedidos.map((p, i) => (
-            <div key={p.id} onClick={() => abrir(p.id)} style={{
+            <div key={p.id} className="lz-ped-row" onClick={() => abrir(p.id)} style={{
               display: 'flex', gap: 12, alignItems: 'center', padding: '10px 14px', cursor: 'pointer', background: T.band,
               borderTop: i ? `1px solid ${T.border}` : 'none', borderLeft: `3px solid ${p.estado === 'nuevo' ? T.accent : 'transparent'}`,
             }}
@@ -110,7 +148,7 @@ export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, ca
               {p.captura_url && (
                 <img src={p.captura_url} alt="" style={{ width: 64, height: 42, objectFit: 'cover', borderRadius: 8, border: `1px solid ${T.border}`, flexShrink: 0 }} />
               )}
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="lz-ped-txt" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={{ fontFamily: FT, fontSize: 12.5, fontWeight: 700, color: T.text3 }}>#{p.id}</span>
                   {chip(nombreDe(TIPOS, p.tipo), colorDe(TIPOS, p.tipo))}
@@ -133,20 +171,43 @@ export default function SuperPedidos({ pedidoInicial = null, onPedidoAbierto, ca
                   color: p.negocio ? T.accentTxt : T.text3, background: p.negocio ? `${T.accent}1c` : T.card,
                 }}>{p.negocio || 'Sin negocio'}</span>
               </div>
-              <div style={{ width: 118, flexShrink: 0, textAlign: 'right', fontSize: 11.5, color: T.text3, whiteSpace: 'nowrap' }}>{fecha(p.created_at)}</div>
+              <div className="lz-ped-fecha" style={{ width: 118, flexShrink: 0, textAlign: 'right', fontSize: 11.5, color: T.text3, whiteSpace: 'nowrap' }}>{fecha(p.created_at)}</div>
+              <div className="lz-ped-acc" style={{ width: 96, flexShrink: 0, display: 'flex', justifyContent: 'flex-end' }}>
+                {p.estado !== 'descartado' && (
+                  <button type="button" className="lz-ped-desc" title={p.tarea_id ? `Descartar el pedido y cerrar el pendiente #${p.tarea_id}` : 'Descartar el pedido'}
+                    onClick={(e) => { e.stopPropagation(); descartar(p); }}
+                    style={{ height: 32, padding: '0 10px', borderRadius: 8, border: `1px solid ${T.border2}`, background: T.band, color: T.text2,
+                      fontFamily: FB, fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                    ✕ Descartar
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
 
       <Drawer anchor="right" open={!!abiertoId} onClose={cerrar} PaperProps={{ sx: { width: { xs: '100%', md: 760 } } }}>
-        {abiertoId && <DetallePedido id={abiertoId} onCerrar={cerrar} catalogo={catalogo} />}
+        {abiertoId && <DetallePedido id={abiertoId} onCerrar={cerrar} catalogo={catalogo}
+          onDescartar={(p) => { setAbiertoId(null); onPedidoAbierto?.(null); descartar(p); }} />}
       </Drawer>
+
+      {deshacer && (
+        <div role="status" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 1400,
+          display: 'flex', alignItems: 'center', gap: 14, padding: '0 8px 0 16px', height: 48, borderRadius: 12,
+          background: T.ink || '#15213E', color: '#fff', fontFamily: FB, fontSize: 13.5, boxShadow: '0 8px 24px #15213E44', maxWidth: 'calc(100vw - 32px)' }}>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Pedido #{deshacer.id} descartado{deshacer.tarea_id ? ` · pendiente #${deshacer.tarea_id} cerrado` : ''}
+          </span>
+          <button type="button" onClick={volver} style={{ height: 36, padding: '0 12px', borderRadius: 8, border: 'none', background: 'transparent',
+            color: T.accent, fontFamily: FB, fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>Deshacer</button>
+        </div>
+      )}
     </Box>
   );
 }
 
-function DetallePedido({ id, onCerrar, catalogo }) {
+function DetallePedido({ id, onCerrar, catalogo, onDescartar }) {
   const [p, setP] = useState(null);
   const [error, setError] = useState('');
   const [texto, setTexto] = useState('');
@@ -248,6 +309,10 @@ function DetallePedido({ id, onCerrar, catalogo }) {
         {p.tarea_id
           ? <Link to={`/super?tab=tareas&tarea=${p.tarea_id}`} style={boton(false)}>📋 Ver pendiente #{p.tarea_id}</Link>
           : <button type="button" onClick={pasarAPendientes} style={boton(false)}>📋 Pasar a pendientes</button>}
+        {p.estado !== 'descartado' && (
+          <button type="button" onClick={() => onDescartar?.(p)} style={boton(false)}
+            title={p.tarea_id ? `Descartar el pedido y cerrar el pendiente #${p.tarea_id}` : 'Descartar el pedido'}>✕ Descartar</button>
+        )}
         <IconButton onClick={onCerrar} size="small"><CloseIcon /></IconButton>
       </div>
 
