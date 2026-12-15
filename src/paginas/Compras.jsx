@@ -112,13 +112,14 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, 
             <b style={{ color: T.txt }}>{entero(ins.gasto90)}</b> en 90 días{ins.peso != null ? ` · ${pctTxt(ins.peso)} de tus compras` : ''}
           </div>
         )}
-        {ins.masBarato && (
+        {/* Abierta, esto ya lo muestra la ficha (Diego 14/12/2026: «hay datos que se repiten»). */}
+        {ins.masBarato && !abierto && (
           <div style={{ fontSize: 12, color: T.baja, fontWeight: 700, marginTop: 3 }}>
             {ins.masBarato.negocio} lo paga {precio(ins.masBarato.precioNeto / k)} neto · {pctTxt(ins.masBarato.diferencia)} menos (vos {precio(ins.masBarato.miNeto / k)} neto)
           </div>
         )}
         {/* Con qué insumo del otro cliente se compara (Diego 11/12/2026: «estás comparando peras con manzanas»). */}
-        {ins.masBarato?.insumoOtro && (
+        {ins.masBarato?.insumoOtro && !abierto && (
           <div style={{ fontSize: 12, color: T.txt2, marginTop: 2 }}>
             Su insumo: <b style={{ color: T.txt }}>{ins.masBarato.insumoOtro}</b>{ins.masBarato.elegido ? ' · elegido por vos' : ''}
           </div>
@@ -146,14 +147,14 @@ function FilaInsumo({ ins: original, elegido, onClick, porEnvase = true, orden, 
         )}
         {!sinAca && ins.variacion != null && orden !== 'barato' && <div style={{ marginTop: 4 }}><Variacion v={ins.variacion} chico /></div>}
       </div>
-      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+      {!abierto && <div style={{ textAlign: 'right', flexShrink: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: sinAca ? T.txt3 : T.txt }}>
           {sinAca ? precio(ins.otros?.precio) : precio(ins.precioIva ?? ins.precio)}
         </div>
         <div style={{ marginTop: 2, fontSize: 12, color: T.txt3, fontVariantNumeric: 'tabular-nums' }}>
           {sinAca ? 'otro negocio' : netoTxt(ins)}
         </div>
-      </div>
+      </div>}
       {abierto != null && (
         <span aria-hidden style={{ color: T.txt3, fontSize: 16, flexShrink: 0, transform: abierto ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>
       )}
@@ -338,7 +339,7 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               {!enLinea && <div style={{ fontFamily: "'Sora', sans-serif", fontSize: 19, fontWeight: 600, color: T.txt, lineHeight: 1.25 }}>{ins.nombre}</div>}
-              <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>{ins.envase ? `Se compra por ${ins.envase.nombre} de ${cant(ins.envase.factor)} ${ins.unidad || 'u'}` : `Se compra por ${nombreUnidad(ins.unidad)}`}</div>
+              {!enLinea && <div style={{ fontSize: 13, color: T.txt3, marginTop: 2 }}>{ins.envase ? `Se compra por ${ins.envase.nombre} de ${cant(ins.envase.factor)} ${ins.unidad || 'u'}` : `Se compra por ${nombreUnidad(ins.unidad)}`}</div>}
             </div>
           </div>
           {/* Desplegado en la lista, el selector ya está arriba de la lista: no se repite. */}
@@ -354,10 +355,11 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
                   ...(d.otrosClientes || []).map((o) => ({ nombre: o.negocio, neto: o.precioNeto, det: [o.insumo && `«${o.insumo}»`, fechaCorta(o.fecha), o.proveedor] })),
                 ]}
               />
-              <div style={{ fontSize: 13, color: T.txt2, marginTop: 8 }}>
+              {/* Desplegada en la lista, la última compra ya está en «Últimas compras». */}
+              {!enLinea && <div style={{ fontSize: 13, color: T.txt2, marginTop: 8 }}>
                 Última compra {fechaCorta(aca.ultima.fecha)} · {cant(aca.ultima.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt} · {entero(aca.ultima.importe)}
                 {aca.ultima.proveedor ? ` · ${aca.ultima.proveedor}` : ''}
-              </div>
+              </div>}
             </div>
           ) : (
             <div style={{ marginTop: 14, padding: 12, background: T.fondo, borderRadius: 10, fontSize: 13.5, color: T.txt2 }}>
@@ -378,34 +380,43 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
               return (
                 <Plegable id="compras" titulo="Últimas compras"
                   resumen={secciones.length > 1 ? `${secciones.length} negocios` : `${Math.min(secciones[0].compras.length, 8)} compras`}>
-                  {secciones.map((sec, j) => (
-                    <div key={j} style={{ marginTop: j ? 12 : 0 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 700, color: T.txt2, padding: '4px 0', textTransform: 'uppercase' }}>
-                        {sec.nombre}{sec.insumo && <span style={{ fontWeight: 400, textTransform: 'none', color: T.txt3 }}> · «{sec.insumo}»</span>}
-                      </div>
-                      {sec.compras.slice(0, 8).map((c, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
-                          <span style={{ width: 46, color: T.txt2, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{fechaCorta(c.fecha)}</span>
-                          <span style={{ flex: 1, minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
-                          </span>
-                          <span style={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                            {sec.mio ? (
-                              <>
-                                <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioIva ?? c.precio)}</span>
-                                <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>{netoTxt(c)}</span>
-                              </>
-                            ) : (
-                              <>
-                                <span style={{ display: 'block', fontWeight: 600 }}>{precio(c.precioNeto)}</span>
-                                <span style={{ display: 'block', fontSize: 11.5, color: T.txt3 }}>neto</span>
-                              </>
-                            )}
-                          </span>
+                  {/* Todas con el mismo concepto de precio (Diego 14/12/2026: «no puede mostrar uno con IVA y el otro neto,
+                      marea»): NETO y CON IVA en columnas; verde lo pagado, rojo lo calculado (neto + alícuota de acá). */}
+                  {(() => {
+                    const alic = d.alicuota || 0;
+                    const colW = 'clamp(76px, 22vw, 112px)';
+                    const fila = { display: 'grid', gridTemplateColumns: `42px minmax(0, 1fr) ${colW} ${colW}`, alignItems: 'center', columnGap: 8 };
+                    const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontSize: 13.5 };
+                    const raya = <span style={{ color: T.txt3, fontWeight: 400 }}>—</span>;
+                    return (
+                      <>
+                        <div style={{ ...fila, fontSize: 11.5, fontWeight: 700, color: T.txt2, padding: '2px 0 4px' }}>
+                          <span /><span /><span style={{ textAlign: 'right' }}>NETO</span><span style={{ textAlign: 'right' }}>CON IVA</span>
                         </div>
-                      ))}
-                    </div>
-                  ))}
+                        {secciones.map((sec, j) => (
+                          <div key={j} style={{ marginTop: j ? 10 : 0 }}>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: T.txt2, padding: '4px 0', textTransform: 'uppercase' }}>
+                              {sec.nombre}{sec.insumo && <span style={{ fontWeight: 400, textTransform: 'none', color: T.txt3 }}> · «{sec.insumo}»</span>}
+                            </div>
+                            {sec.compras.slice(0, 8).map((c, i) => {
+                              const z = sec.mio && sinIvaDe(c);
+                              const iva = sec.mio && !z ? (c.precioIva ?? c.precio) : (alic > 0 ? c.precioNeto * (1 + alic) : null);
+                              return (
+                                <div key={i} style={{ ...fila, minHeight: 44, borderTop: `1px solid ${T.line2}`, fontSize: 13.5 }}>
+                                  <span style={{ color: T.txt2, fontVariantNumeric: 'tabular-nums' }}>{fechaCorta(c.fecha)}</span>
+                                  <span style={{ minWidth: 0, color: T.txt2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {cant(c.cantidad / k)} {ins.envase ? ins.envase.nombre : unidadTxt}{c.proveedor ? ` · ${c.proveedor}` : ''}
+                                  </span>
+                                  <span style={{ ...num, fontWeight: z ? 700 : 400, color: z ? PAGADO : T.txt2 }}>{precio(c.precioNeto)}</span>
+                                  <span style={{ ...num, fontWeight: 700, color: sec.mio && !z ? PAGADO : CALCULADO }}>{iva != null ? precio(iva) : raya}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </>
+                    );
+                  })()}
                 </Plegable>
               );
             })()}
