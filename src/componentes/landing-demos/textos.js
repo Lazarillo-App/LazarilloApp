@@ -4,10 +4,37 @@
 
 // Funcionalidades al estilo del menú de Yurest (Diego 15/11/2026). «pronto» = próximamente.
 export const funcionalidades = [
-  { g: 'Rentabilidad', it: [['📊', 'Food cost y costo mix'], ['🍽️', 'Ingeniería de menú'], ['🧾', 'Recetas y costos'], ['🏷️', 'Política de precios'], ['🧺', 'Tu canasta (inflación propia)'], ['📈', 'Resultados y proyección']] },
-  { g: 'Administración', it: [['🛒', 'Compras y gastos'], ['📦', 'Proveedores y cuenta corriente'], ['📝', 'Notas de pedido', 1], ['🚚', 'Recepción de mercadería', 1], ['🏦', 'Conciliación bancaria'], ['🤖', 'Escáner IA de facturas', 1]] },
-  { g: 'Operación y calidad', it: [['📺', 'Tableros de cocina'], ['📖', 'Menú y fichas de receta'], ['🍳', 'Carga de producción', 1], ['🏷', 'Trazabilidad y etiquetado', 1], ['🛠️', 'Bienes de uso y mantenimiento', 1]] },
-  { g: 'RRHH', it: [['🗓️', 'Cronogramas y turnos'], ['💵', 'Liquidación de sueldos', 1], ['👥', 'Equipo y permisos'], ['⏱️', 'Fichajes', 1], ['🌴', 'Gestión de vacaciones', 1]] },
+  // [ícono, nombre, próximamente, qué resuelve] — la frase la lee el dueño y la leen los buscadores (Diego 15/12/2026).
+  { g: 'Rentabilidad', it: [
+    ['📊', 'Food cost y costo mix', 0, 'Cuánto se te va en mercadería sobre lo que vendés, con tus compras reales, por mes y por sucursal.'],
+    ['🍽️', 'Ingeniería de menú', 0, 'Qué platos venden y dejan margen, cuáles empujar y cuáles revisar o sacar de la carta.'],
+    ['🧾', 'Recetas y costos', 0, 'El costo de cada plato con el último precio de compra y la merma de cada insumo. Se actualiza solo.'],
+    ['🏷️', 'Política de precios', 0, 'A cuánto vender cada plato para quedar en tu objetivo de food cost, con el redondeo de tu carta.'],
+    ['🧺', 'Tu canasta (inflación propia)', 0, 'Cuánto subieron tus costos de verdad, con tus compras, tus sueldos y tus gastos, no con el IPC.'],
+    ['📈', 'Resultados y proyección', 0, 'Ventas, gastos y lo que te queda cada mes, con la proyección del mes en curso y el punto de equilibrio.'],
+  ] },
+  { g: 'Administración', it: [
+    ['🛒', 'Compras y gastos', 0, 'Cargás cada factura una vez y queda en tus costos, tus recetas y tus resultados.'],
+    ['📦', 'Proveedores y cuenta corriente', 0, 'Cuánto le debés a cada proveedor, qué facturas están impagas y cuándo vencen.'],
+    ['📝', 'Notas de pedido', 1, 'Pedidos a proveedores armados con lo que consumís.'],
+    ['🚚', 'Recepción de mercadería', 1, 'Controlá que llegue lo que pediste, al precio acordado.'],
+    ['🏦', 'Conciliación bancaria', 0, 'Las ventas del POS cruzadas con lo que entró al banco y a Mercado Pago, con comisiones y retenciones.'],
+    ['🤖', 'Escáner IA de facturas', 1, 'Le sacás una foto a la factura y se carga sola.'],
+  ] },
+  { g: 'Operación y calidad', it: [
+    ['📺', 'Tableros de cocina', 0, 'Cómo se arma cada plato, con ingredientes y cantidades, en la TV de la cocina y de la barra.'],
+    ['📖', 'Menú y fichas de receta', 0, 'La carta con la foto y la receta estándar de cada plato, para que salga siempre igual.'],
+    ['🍳', 'Carga de producción', 1, 'Qué se produjo en cada turno y cuánto rindió.'],
+    ['🏷', 'Trazabilidad y etiquetado', 1, 'Etiquetas con fecha de elaboración y vencimiento de cada preparación.'],
+    ['🛠️', 'Bienes de uso y mantenimiento', 1, 'Equipos, mantenimientos y fallas, para que la cocina no se pare.'],
+  ] },
+  { g: 'RRHH', it: [
+    ['🗓️', 'Cronogramas y turnos', 0, 'La semana armada según la demanda, con lo que te cuesta abrir cada jornada, directo al WhatsApp del equipo.'],
+    ['💵', 'Liquidación de sueldos', 1, 'Sueldos, jornales y adelantos calculados con las horas trabajadas.'],
+    ['👥', 'Equipo y permisos', 0, 'Cada persona ve solo lo que necesita: dueño, encargado, cocina o salón.'],
+    ['⏱️', 'Fichajes', 1, 'Entradas y salidas desde el celular, conectadas al cronograma.'],
+    ['🌴', 'Gestión de vacaciones', 1, 'Pedidos y saldos de vacaciones de cada empleado.'],
+  ] },
 ];
 
 // Integraciones: con qué se conecta. Estados a confirmar.
@@ -60,8 +87,8 @@ export const COMANDAS = {
 // Mismas frases que la página (LazarilloLanding.jsx): el prerender avisa si alguna ya no está ahí.
 export const SEO = {
   sistema: {
-    title: 'Lazarillo · ERP gastronómico: costo real por plato y precios que rinden',
-    desc: 'Lazarillo es un ERP gastronómico argentino, hecho por gastronómicos: se conecta con el POS que ya usás y te muestra el costo real de cada plato, a cuánto te conviene vender y qué te queda.',
+    title: 'Lazarillo | ERP gastronómico: costo por plato y precios',
+    desc: 'ERP gastronómico argentino: se conecta con tu POS y te muestra el costo real de cada plato, a cuánto venderlo y qué te queda. Hecho por gastronómicos.',
     h1: 'Tu POS te dice cuánto vendiste. Lazarillo hace que te rinda.',
     p: [
       'Se apoya en el sistema que ya tenés y convierte los números de tu negocio en decisiones claras que todo tu equipo ve, entiende y ejecuta —todos los días.',
@@ -74,14 +101,14 @@ export const SEO = {
     ],
   },
   funcionalidades: {
-    title: 'Funcionalidades · Lazarillo, ERP gastronómico',
-    desc: 'Rentabilidad, administración, operación y RRHH en un solo lugar: food cost, recetas y costos, política de precios, compras, conciliación, tableros de cocina y cronogramas.',
+    title: 'Funcionalidades: food cost, ingeniería de menú y recetas',
+    desc: 'Food cost, ingeniería de menú, recetas con costo real, precios, compras, conciliación, tableros de cocina y turnos, conectados entre sí en Lazarillo.',
     h1: 'Todo tu restaurante, en un solo lugar.',
     p: ['De gastronómicos para gastronómicos: cada módulo nace de un problema que tuvimos en nuestro propio restaurante.'],
   },
   asesoria: {
-    title: 'Asesoría gastronómica · Lazarillo',
-    desc: 'Asesores gastronómicos que te acompañan: diagnóstico, plan de trabajo orientado a resultados y, después, seguís solo con tu Lazarillo.',
+    title: 'Asesoría gastronómica para restaurantes | Lazarillo',
+    desc: 'Asesores gastronómicos que van a tu local: diagnóstico, plan de trabajo orientado a resultados y, después, seguís solo con tu Lazarillo.',
     h1: 'Software hay mucho. Lo que nos diferencia es quién te acompaña.',
     p: ['Nos respalda un método, un software y años de oficio: te acompañamos en el proceso, encontramos juntos dónde está tu dolor y lo resolvemos.'],
   },
@@ -126,7 +153,7 @@ export const RECURSOS = {
       slug: 'cuanto-aumentar', ic: '📈',
       t: '¿Cuánto tengo que aumentar?',
       d: 'Contá cuánto subieron tu mercadería, tus sueldos y tus gastos fijos, y te dice cuánto subir la carta para que te siga quedando lo mismo.',
-      title: 'Calculadora: cuánto aumentar los precios de tu restaurante · Lazarillo',
+      title: 'Cuánto aumentar los precios de tu restaurante · Lazarillo',
       desc: 'Calculá gratis cuánto subir la carta para mantener tu margen, según cuánto subieron tu mercadería, tus sueldos y tus gastos fijos.',
       explica: [
         'Cada peso que vendés se reparte entre mercadería, sueldos, gastos fijos (alquiler, servicios, impuestos) y lo que te queda. Cuando suben los costos, cada parte sube distinto, y el aumento que necesitás depende de cuánto pesa cada una en tu negocio.',

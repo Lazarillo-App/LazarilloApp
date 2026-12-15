@@ -45,7 +45,7 @@ const cuerpo = {
   funcionalidades: () => {
     const v = SEO.funcionalidades;
     return `<h1>${esc(v.h1)}</h1>${v.p.map((x) => `<p>${esc(x)}</p>`).join('')}`
-      + funcionalidades.map((c) => `<h2>${esc(c.g)}</h2>${li(c.it.map((x) => x[1] + (x[2] ? ' (próximamente)' : '')))}`).join('');
+      + funcionalidades.map((c) => `<h2>${esc(c.g)}</h2>${li(c.it.map((x) => x[1] + (x[2] ? ' (próximamente)' : '') + (x[3] ? `: ${x[3]}` : '')))}`).join('');
   },
   asesoria: () => {
     const v = SEO.asesoria;
@@ -62,7 +62,8 @@ const ORG = {
   logo: `${SITIO}/og-lazarillo.png`, sameAs: ['https://www.instagram.com/lazarillo.erp/', 'https://www.linkedin.com/company/lazarillo-erp/'],
   brand: { '@type': 'Brand', name: 'Lazarillo', logo: `${SITIO}/og-lazarillo.png` },
   founder: { '@type': 'Person', name: MARCA.titular },
-  contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: 'https://wa.me/5491163989934', areaServed: 'AR', availableLanguage: 'es' },
+  telephone: '+54 9 11 6398-9934',
+  contactPoint: { '@type': 'ContactPoint', contactType: 'sales', telephone: '+54 9 11 6398-9934', url: 'https://wa.me/5491163989934', areaServed: 'AR', availableLanguage: 'es' },
 };
 const SOFTWARE = {
   '@type': 'SoftwareApplication', name: 'Lazarillo', applicationCategory: 'BusinessApplication',
