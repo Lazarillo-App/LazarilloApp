@@ -31,7 +31,7 @@ for (const [k, v] of Object.entries(SEO)) {
 }
 
 const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/recursos">Recursos</a> · <a href="/asesoria">Asesoría</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
-const contacto = `<p>Contacto: <a href="https://wa.me/5491163989934">WhatsApp</a> · <a href="https://www.instagram.com/lazarillo.erp/">Instagram</a></p><p>${esc(MARCA.texto)}</p>`;
+const contacto = `<p>Contacto: <a href="https://wa.me/5491163989934">WhatsApp</a> · <a href="https://www.instagram.com/lazarillo.erp/">Instagram</a> · <a href="https://www.linkedin.com/company/lazarillo-erp/">LinkedIn</a></p><p>${esc(MARCA.texto)}</p>`;
 
 const cuerpo = {
   sistema: () => {
@@ -59,7 +59,7 @@ const cuerpo = {
 // frecuentes van solo en Asesoría, que es donde se ven.
 const ORG = {
   '@type': 'Organization', '@id': `${SITIO}/#org`, name: 'Lazarillo', url: `${SITIO}/`,
-  logo: `${SITIO}/og-lazarillo.png`, sameAs: ['https://www.instagram.com/lazarillo.erp/'],
+  logo: `${SITIO}/og-lazarillo.png`, sameAs: ['https://www.instagram.com/lazarillo.erp/', 'https://www.linkedin.com/company/lazarillo-erp/'],
   brand: { '@type': 'Brand', name: 'Lazarillo', logo: `${SITIO}/og-lazarillo.png` },
   founder: { '@type': 'Person', name: MARCA.titular },
   contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: 'https://wa.me/5491163989934', areaServed: 'AR', availableLanguage: 'es' },
