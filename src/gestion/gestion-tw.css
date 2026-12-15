@@ -244,6 +244,9 @@
 .gestion-tw [hidden]:where(:not([hidden='until-found'])) {
     display: none !important;
   }
+.gestion-tw .\@container {
+    container-type: inline-size;
+  }
 .gestion-tw .pointer-events-none {
     pointer-events: none;
   }
@@ -2536,26 +2539,11 @@
     .gestion-tw .sm\:grid-cols-\[4\.5rem_minmax\(0\,1fr\)_minmax\(0\,9rem\)\] {
       grid-template-columns: 4.5rem minmax(0,1fr) minmax(0,9rem);
     }
-    .gestion-tw .sm\:grid-cols-\[auto_auto_auto\] {
-      grid-template-columns: auto auto auto;
-    }
-    .gestion-tw .sm\:flex-col {
-      flex-direction: column;
-    }
-    .gestion-tw .sm\:flex-row {
-      flex-direction: row;
-    }
     .gestion-tw .sm\:flex-nowrap {
       flex-wrap: nowrap;
     }
     .gestion-tw .sm\:items-end {
       align-items: flex-end;
-    }
-    .gestion-tw .sm\:items-start {
-      align-items: flex-start;
-    }
-    .gestion-tw .sm\:gap-4 {
-      gap: calc(var(--spacing) * 4);
     }
     .gestion-tw .sm\:gap-x-3 {
       column-gap: calc(var(--spacing) * 3);
@@ -2585,6 +2573,30 @@
     }
     .gestion-tw .lg\:grid-cols-\[1\.25fr_1fr\] {
       grid-template-columns: 1.25fr 1fr;
+    }
+  }
+@container (width >= 34rem) {
+    .gestion-tw .\@\[34rem\]\:grid-cols-\[auto_auto\] {
+      grid-template-columns: auto auto;
+    }
+  }
+@container (width >= 48rem) {
+    .gestion-tw .\@\[48rem\]\:flex-col {
+      flex-direction: column;
+    }
+    .gestion-tw .\@\[48rem\]\:flex-row {
+      flex-direction: row;
+    }
+    .gestion-tw .\@\[48rem\]\:items-start {
+      align-items: flex-start;
+    }
+    .gestion-tw .\@\[48rem\]\:gap-4 {
+      gap: calc(var(--spacing) * 4);
+    }
+  }
+@container (width >= 60rem) {
+    .gestion-tw .\@\[60rem\]\:grid-cols-\[auto_auto_auto\] {
+      grid-template-columns: auto auto auto;
     }
   }
 .gestion-tw :where(.dark\:divide-zinc-800:is(.dark *) > :not(:last-child)) {

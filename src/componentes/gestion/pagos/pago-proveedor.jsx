@@ -251,15 +251,17 @@ export function FormPagoProveedor({ modo, proveedor, proveedorCuit, pdvs, pdvDef
     const difComp = !editando && modo.tipo === "facturas" && importeLeido > 0 ? importeLeido - modo.saldo : 0;
     return (<div onDragOver={(e) => { if (!usado) { e.preventDefault(); setArrastrando(true); } }} onDragLeave={() => setArrastrando(false)}
         onDrop={(e) => { e.preventDefault(); setArrastrando(false); if (!usado) void adjuntar(editando ? [e.dataTransfer.files?.[0]] : e.dataTransfer.files); }}
-        className={cn("border-t border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950 px-6 py-3 shadow-[0_-4px_10px_rgba(0,0,0,0.06)] shrink-0 -mx-6 max-h-[70vh] overflow-y-auto", arrastrando && "outline-2 outline-dashed outline-[#5BC2EA] -outline-offset-4")}>
-      <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4">
+        className={cn("@container border-t border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950 px-6 py-3 shadow-[0_-4px_10px_rgba(0,0,0,0.06)] shrink-0 -mx-6 max-h-[70vh] overflow-y-auto", arrastrando && "outline-2 outline-dashed outline-[#5BC2EA] -outline-offset-4")}>
+      {/* Se acomoda al ancho de la barra, no al de la pantalla (Diego 15/12/2026: en la cuenta corriente,
+          que es más angosta, los campos se pisaban con Confirmar). */}
+      <div className="flex flex-col @[48rem]:flex-row @[48rem]:items-start gap-3 @[48rem]:gap-4">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
             <b className="whitespace-nowrap">{titulo}</b>
             {modo.tipo === "facturas" && <span className="tabular-nums text-muted-foreground whitespace-nowrap">Saldo {fmtPesos(modo.saldo)}</span>}
             {extras.length > 0 && !usado && <span className="tabular-nums font-semibold whitespace-nowrap">· {extras.length + 1} pagos por {fmtPesos(totalPagos)}</span>}
           </div>
-          <div className="grid w-full sm:w-fit grid-cols-1 sm:grid-cols-[auto_auto_auto] items-center gap-x-5 gap-y-2 text-sm">
+          <div className="grid w-full sm:w-fit grid-cols-1 @[34rem]:grid-cols-[auto_auto] @[60rem]:grid-cols-[auto_auto_auto] items-center gap-x-5 gap-y-2 text-sm">
             <label className="flex items-center gap-1.5"><span className={cn(etiqueta, enCuotas && "w-auto whitespace-nowrap")} title={enCuotas ? "1ª cuota (se paga hoy)" : undefined}>{enCuotas ? "1ª cuota" : "Importe"}</span>
               <ImporteInput value={importe} onChange={setImporte} className={cn(input, "sm:w-40 text-right tabular-nums")}/>
             </label>
@@ -362,7 +364,7 @@ export function FormPagoProveedor({ modo, proveedor, proveedorCuit, pdvs, pdvDef
                     </span>}
                     <button type="button" onClick={() => quitarExtra(i)} className="ml-auto font-normal text-zinc-400 hover:text-red-600" title="Sacar este pago">quitar</button>
                   </div>
-                  <div className="grid w-full sm:w-fit grid-cols-1 sm:grid-cols-[auto_auto_auto] items-center gap-x-5 gap-y-2 text-sm">
+                  <div className="grid w-full sm:w-fit grid-cols-1 @[34rem]:grid-cols-[auto_auto] @[60rem]:grid-cols-[auto_auto_auto] items-center gap-x-5 gap-y-2 text-sm">
                     <label className="flex items-center gap-1.5"><span className={etiqueta}>Importe</span>
                       <ImporteInput value={x.importe} onChange={(v) => cambiarExtra(i, { importe: v })} className={cn(input, "sm:w-40 text-right tabular-nums")}/>
                     </label>
@@ -405,7 +407,7 @@ export function FormPagoProveedor({ modo, proveedor, proveedorCuit, pdvs, pdvDef
             </button>)}
           {error && <div className="mt-1.5 text-xs text-destructive">{error}</div>}
         </div>
-        <div className="flex shrink-0 flex-row flex-wrap sm:flex-col gap-1.5">
+        <div className="flex shrink-0 flex-row flex-wrap @[48rem]:flex-col gap-1.5">
           <button type="button" disabled={guardando} onClick={() => void confirmar()} className="h-11 sm:h-8 flex-1 sm:flex-none min-w-28 px-3 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-sm disabled:opacity-40">
             {usado ? `Aplicar ${numeroPago(usado.id)}` : editando ? "Guardar" : "Confirmar"}
           </button>
