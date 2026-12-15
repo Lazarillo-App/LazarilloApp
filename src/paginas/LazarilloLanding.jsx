@@ -478,10 +478,12 @@ function BandaClientes() {
 // sobre capturas reales con números y nombres cambiados (no son datos de ningún cliente).
 // x / y = dónde va cada punto, en % de la imagen.
 // Sección «Ninguna eficiencia compensa un precio mal puesto».
+// Espacio duro entre $ y el número (para que no se corte en dos renglones).
+const NB = String.fromCharCode(160);
 const PALANCA = [
-  { t: 'Hoy', precio: '$ 15.000', merca: '$ 5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
-  { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
-  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 26.9, txt: 'Adentro, con aire', tono: 'bien' },
+  { t: 'Hoy', precio: '$' + NB + '15.000', merca: '$' + NB + '5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
+  { t: 'Conseguís la carne 10 % más barata', precio: '$' + NB + '15.000', merca: '$' + NB + '4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
+  { t: 'Ponés bien el precio', precio: '$' + NB + '19.500', merca: '$' + NB + '5.250', pct: 26.9, txt: 'Adentro, con aire', tono: 'bien' },
 ];
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
