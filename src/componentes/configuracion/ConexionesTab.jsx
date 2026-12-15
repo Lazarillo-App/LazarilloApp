@@ -81,7 +81,8 @@ function Caja({ titulo, chip, accion, children, gris = false }) {
   );
 }
 
-export default function ConexionesTab({ businessId, themeColor = '#2492C8' }) {
+// soloPos (15/12/2026): solo «Tu sistema de cobro», para el último paso de «Nuevo local».
+export default function ConexionesTab({ businessId, themeColor = '#2492C8', soloPos = false }) {
   const [pcs, setPcs] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(null);
@@ -336,6 +337,7 @@ export default function ConexionesTab({ businessId, themeColor = '#2492C8' }) {
       </Box>
       </>)}
 
+      {!soloPos && (<>
       {/* Billeteras y bancos (14/11): Mercado Pago, para la conciliación */}
       <MercadoPagoCaja businessId={businessId} themeColor={themeColor} />
       <MercadoLibreCaja businessId={businessId} themeColor={themeColor} />
@@ -343,6 +345,7 @@ export default function ConexionesTab({ businessId, themeColor = '#2492C8' }) {
       <ArcaCaja businessId={businessId} />
       {/* Inteligencia Artificial BYOK (10/12): Google Gemini con clave propia y topes diarios */}
       <InteligenciaArtificialCaja businessId={businessId} themeColor={themeColor} />
+      </>)}
     </Stack>
   );
 }
