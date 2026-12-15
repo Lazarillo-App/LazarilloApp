@@ -86,3 +86,65 @@ export const SEO = {
     p: ['Nos respalda un método, un software y años de oficio: te acompañamos en el proceso, encontramos juntos dónde está tu dolor y lo resolvemos.'],
   },
 };
+
+// Recursos (Diego 15/12/2026): herramientas gratis y guías para el dueño gastronómico. Lo usan la
+// página (src/paginas/landing/Recursos.jsx), el prerender y el sitemap. Cada herramienta y guía
+// tiene su propia dirección: /recursos/<slug>.
+export const RECURSOS = {
+  titulo: 'Recursos para dueños gastronómicos',
+  bajada: 'Herramientas gratis para saber cuánto te cuesta cada plato, a cuánto venderlo y cuánto aumentar, y guías cortas para entender las cuentas.',
+  herramientas: [
+    {
+      slug: 'precio-de-un-plato', ic: '🍽️',
+      t: '¿A cuánto vendo este plato?',
+      d: 'Cargá los ingredientes y te dice cuánto te cuesta el plato y a cuánto venderlo para quedar entre el 20 y el 30 % de food cost.',
+      title: 'Calculadora de costo y precio de un plato · Lazarillo',
+      desc: 'Calculá gratis cuánto te cuesta un plato y a cuánto venderlo para quedar entre el 20 y el 30 % de food cost, con la merma de cada ingrediente.',
+      explica: [
+        'El food cost de un plato es lo que te cuesta la mercadería dividido el precio al que lo vendés. En gastronomía, un plato sano queda entre el 20 y el 30 %: por debajo del 20 % es un plato estrella si se vende; por arriba del 30 %, el precio quedó corto o la receta se encareció.',
+        'Para cada ingrediente necesitás el precio al que lo comprás (por kilo, litro o unidad), cuánto usás en el plato y la merma: lo que se pierde al limpiarlo o cocinarlo. Sin la merma, el costo te da más bajo de lo que es.',
+        'Ejemplo: una hamburguesa con 180 g de carne a $ 14.000 el kilo, pan de $ 600, 40 g de cheddar a $ 16.000 el kilo y 250 g de papas a $ 1.500 el kilo con 20 % de merma cuesta $ 4.229. Vendida a $ 15.000, el food cost es 28,2 %: adentro de la franja.',
+        'Usá precios con IVA en las compras y en la venta, o sin IVA en los dos: lo importante es que sea igual.',
+      ],
+      cierre: 'Esto es un plato y con los precios que cargaste hoy. Lazarillo lo hace con todo tu menú, toma el último precio de cada compra y te avisa qué platos se salieron de la franja.',
+    },
+    {
+      slug: 'costo-con-merma', ic: '🔪',
+      t: '¿Cuánto me sale con merma?',
+      d: 'Con el peso antes y después de limpiar (o el % de merma), te dice cuánto te cuesta de verdad cada kilo que usás.',
+      title: 'Calculadora de merma: costo real de un insumo · Lazarillo',
+      desc: 'Calculá gratis la merma de un insumo con el peso antes y después de limpiarlo, y cuánto te cuesta de verdad el kilo que llega al plato.',
+      explica: [
+        'La merma es lo que se pierde de un insumo entre que lo comprás y lo usás: grasa, huesos, cáscaras, recortes, lo que se reduce al cocinar. Lo pagás igual, así que el kilo que llega al plato te sale más caro que el de la factura.',
+        'Se calcula pesando antes y después: merma % = (peso inicial − peso final) ÷ peso inicial. El costo real del kilo aprovechable es el precio de compra dividido lo que rinde: precio ÷ (1 − merma).',
+        'Ejemplo: comprás 10 kg de vacío a $ 12.000 el kilo y después de limpiarlo te quedan 7,5 kg. La merma es 25 % y el kilo que usás te sale $ 16.000: un 33 % más de lo que dice la factura.',
+        'Si en tus recetas cargás el precio de la factura sin la merma, todos tus costos dan bajos y el precio queda mal puesto.',
+      ],
+      cierre: 'En Lazarillo la merma queda guardada en cada insumo: cada vez que comprás, el costo de las recetas que lo usan se recalcula solo.',
+    },
+    {
+      slug: 'cuanto-aumentar', ic: '📈',
+      t: '¿Cuánto tengo que aumentar?',
+      d: 'Contá cuánto subieron tu mercadería, tus sueldos y tus gastos fijos, y te dice cuánto subir la carta para que te siga quedando lo mismo.',
+      title: 'Calculadora: cuánto aumentar los precios de tu restaurante · Lazarillo',
+      desc: 'Calculá gratis cuánto subir la carta para mantener tu margen, según cuánto subieron tu mercadería, tus sueldos y tus gastos fijos.',
+      explica: [
+        'Cada peso que vendés se reparte entre mercadería, sueldos, gastos fijos (alquiler, servicios, impuestos) y lo que te queda. Cuando suben los costos, cada parte sube distinto, y el aumento que necesitás depende de cuánto pesa cada una en tu negocio.',
+        'La cuenta: el aumento de la carta es el promedio de los aumentos de cada costo, pesado por cuánto representa en tus ventas, y llevado a que te siga quedando el mismo porcentaje.',
+        'Ejemplo: si de cada $ 100 que vendés se van $ 30 en mercadería, $ 30 en sueldos y $ 25 en gastos fijos, te quedan $ 15. Si la mercadería subió 8 %, los sueldos 5 % y los gastos fijos 3 %, para que te sigan quedando $ 15 de cada $ 100 tenés que subir la carta 5,5 %. Si no aumentás, te quedan $ 10,35.',
+        'No es la inflación del INDEC: es la de tu negocio, con tus pesos.',
+      ],
+      cierre: 'Lazarillo mide tu propia canasta de costos todos los meses con tus compras, tus sueldos y tus gastos, y te muestra cuánto subir y qué platos ajustar primero.',
+    },
+  ],
+  // Guías: se escriben en una tanda aparte. Hasta entonces se listan como próximamente.
+  guias: [
+    ['¿Cómo ser más rentable en mi restaurante?'],
+    ['¿Cómo bajar mis costos?'],
+    ['¿Cómo aumentar mis ventas?'],
+    ['Cómo calcular el costo de un plato', 'precio-de-un-plato'],
+    ['Qué es el food cost y cuánto debería dar', 'precio-de-un-plato'],
+    ['Merma: qué es y cómo medirla', 'costo-con-merma'],
+    ['Ingeniería de menú: qué platos empujar y cuáles revisar'],
+  ],
+};
