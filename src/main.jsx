@@ -1,45 +1,17 @@
 // src/main.jsx
-import { bootApplySavedPalette } from './tema/paletteBoot';
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { queryClient } from './lib/reactQueryClient';
-import { SearchProvider } from './servicios/searchContext.jsx';
-import { APP_BASENAME } from './servicios/apiBase';
-import App from './App.jsx';
+// Dos entradas (Diego 14/12/2026, SEO: la home tiene que cargar rápido en el celular):
+// · Página pública sin sesión (/, /funcionalidades, /asesoria) → solo la landing (LandingSola.jsx).
+// · Todo lo demás → la app completa (AppCompleta.jsx). Si desde la landing se va a otra ruta
+//   (Ingresar, Registrarme…), LandingSola recarga la página y entra por acá a la app completa.
 import './index.css';
+import { APP_BASENAME } from './servicios/apiBase';
 
-// Contextos
-import { AuthProvider }         from './context/AuthContext.jsx';
-import { BusinessProvider }     from './context/BusinessContext.jsx';
-import { BranchProvider }       from './context/BranchContext.jsx';
-import { OrganizationProvider } from './context/OrganizationContext.jsx';
-import { AccessProvider }       from './context/AccessContext.jsx';
-import { ConfigProvider }       from './context/ConfigContext.jsx';
+const PUBLICAS = ['/', '/funcionalidades', '/asesoria'];
+const base = APP_BASENAME === '/' ? '' : APP_BASENAME;
+const ruta = (location.pathname.startsWith(base) ? location.pathname.slice(base.length) : location.pathname).replace(/\/+$/, '') || '/';
+let conSesion = false;
+try { conSesion = !!localStorage.getItem('token'); } catch { /* sin acceso a localStorage: se trata como sin sesión */ }
 
-bootApplySavedPalette();
-
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BusinessProvider>
-          <BranchProvider>
-            <OrganizationProvider>
-              <AccessProvider>
-                <ConfigProvider>
-                  <BrowserRouter basename={APP_BASENAME}>
-                    <SearchProvider>
-                      <App />
-                    </SearchProvider>
-                  </BrowserRouter>
-                </ConfigProvider>
-              </AccessProvider>
-            </OrganizationProvider>
-          </BranchProvider>
-        </BusinessProvider>
-      </AuthProvider>
-    </QueryClientProvider>
-  </React.StrictMode>
-);
+const root = document.getElementById('root');
+if (PUBLICAS.includes(ruta) && !conSesion) import('./paginas/LandingSola.jsx').then((m) => m.montar(root));
+else import('./AppCompleta.jsx').then((m) => m.montar(root));
