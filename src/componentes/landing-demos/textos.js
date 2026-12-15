@@ -148,3 +148,11 @@ export const RECURSOS = {
     ['Ingeniería de menú: qué platos empujar y cuáles revisar'],
   ],
 };
+
+// Marca registrada (Diego 15/12/2026): título del INPI, marca mixta LAZARILLO, clase 9 de Niza,
+// concedida el 01/04/2025, vence el 01/04/2035. Va en el pie de la web, en los datos para Google y en llms.txt.
+export const MARCA = {
+  titular: 'Diego Sebastián Albo',
+  registro: '3.667.919',
+  texto: 'Lazarillo® es marca registrada de Diego Sebastián Albo (INPI, registro N.º 3.667.919).',
+};
