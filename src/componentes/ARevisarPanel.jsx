@@ -27,6 +27,7 @@ export default function ARevisarPanel({ datos }) {
         <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Nada para revisar. 👌</div>
       ) : (
         <>
+          {porMotivo.sinVentas > 0 && fila(porMotivo.sinVentas, `${MOTIVOS_A_REVISAR.sinVentas.toLowerCase()}: para discontinuar`, '#64748b')}
           {porMotivo.supera > 0 && fila(porMotivo.supera, MOTIVOS_A_REVISAR.supera.toLowerCase(), '#d64545')}
           {porMotivo.alto > 0 && fila(porMotivo.alto, MOTIVOS_A_REVISAR.alto.toLowerCase(), '#c2410c')}
           {porMotivo.sinCosto > 0 && fila(porMotivo.sinCosto, 'venden en el período y no tienen costo')}
