@@ -11,6 +11,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import CheckIcon from '@mui/icons-material/Check';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import SettingsIcon from '@mui/icons-material/Settings';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { IaAPI } from '@/servicios/apiIa';
 import { useAccess } from '@/context/AccessContext';
 import { PRIMARY, ON_PRIMARY } from './helpers';
@@ -52,6 +53,8 @@ export default function MejorarFotoIaModal({
 
   const funcImg = estadoIa?.funciones?.mejorar_imagen;
   const esModoPreview = estadoIa ? !estadoIa.tiene_clave : false;
+  const previewFotoDisponible = Boolean(funcImg?.preview_disponible);
+  const requiereConectarParaFotos = Boolean(estadoIa && !estadoIa.tiene_clave && !previewFotoDisponible);
 
   const generar = async () => {
     if (!businessId || !fotoSrc) return;
@@ -120,7 +123,7 @@ export default function MejorarFotoIaModal({
         />
       );
     }
-    if (estadoIa.preview_disponible) {
+    if (previewFotoDisponible) {
       return (
         <Chip
           size="small"
@@ -133,8 +136,9 @@ export default function MejorarFotoIaModal({
   };
 
   const muestraCtaConfig = !isStaff && (
+    requiereConectarParaFotos ||
     resultado?.es_preview ||
-    ['sin_clave_cliente', 'preview_agotado', 'ia_pausada', 'ia_clave_invalida'].includes(error?.code)
+    ['sin_clave_cliente', 'preview_agotado', 'ia_pausada', 'ia_clave_invalida', 'ia_cuota_google_agotada'].includes(error?.code)
   );
 
   return (
@@ -274,11 +278,25 @@ export default function MejorarFotoIaModal({
           )}
 
           {!resultado && esModoPreview && !error && (
-            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-              {estadoIa?.preview_disponible
-                ? `Podés probar la vista previa gratis antes de conectar tu cuenta de Google Gemini (${funcImg?.preview_restantes ?? 0} pruebas disponibles).`
-                : 'Para usar esta herramienta necesitás conectar tu cuenta de Google Gemini en Configuración › Conexiones.'}
-            </Typography>
+            requiereConectarParaFotos ? (
+              <Alert severity="info" sx={{ '& .MuiAlert-message': { width: '100%' } }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 0.4 }}>
+                  Activá la mejora de fotos con tu cuenta de Google Gemini
+                </Typography>
+                <Typography sx={{ fontSize: 12.5, lineHeight: 1.45 }}>
+                  Google exige facturación activa para editar imágenes. Es <strong>pago por uso directo en Google</strong> (~USD 0,035 por foto, sin abono fijo mensual ni recargo de Lazarillo) y vos fijás el tope diario en <strong>Configuración › Conexiones</strong>.
+                </Typography>
+                {isStaff && (
+                  <Typography sx={{ fontSize: 12, mt: 0.5, color: 'text.secondary' }}>
+                    Pedile al dueño o administrador que conecte Google Gemini en Configuración › Conexiones.
+                  </Typography>
+                )}
+              </Alert>
+            ) : (
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                Podés probar la vista previa gratis antes de conectar tu cuenta de Google Gemini ({funcImg?.preview_restantes ?? 0} pruebas disponibles).
+              </Typography>
+            )
           )}
         </Stack>
 
@@ -295,34 +313,57 @@ export default function MejorarFotoIaModal({
           </Button>
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            {requiereConectarParaFotos && !isStaff && (
+              <Button
+                component="a"
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noreferrer"
+                size="small"
+                variant="outlined"
+                endIcon={<OpenInNewIcon sx={{ fontSize: 15 }} />}
+                sx={{ textTransform: 'none', fontWeight: 700, minHeight: { xs: 44, sm: 36 }, borderColor: PRIMARY, color: PRIMARY }}
+              >
+                Abrir Google AI Studio
+              </Button>
+            )}
+
             {muestraCtaConfig && (
               <Button
                 size="small"
-                variant="outlined"
+                variant={requiereConectarParaFotos ? 'contained' : 'outlined'}
                 startIcon={<SettingsIcon />}
                 onClick={abrirConfigConexiones}
-                sx={{ textTransform: 'none', fontWeight: 700, borderColor: PRIMARY, color: PRIMARY }}
+                sx={{
+                  textTransform: 'none', fontWeight: 700, minHeight: { xs: 44, sm: 36 },
+                  ...(requiereConectarParaFotos
+                    ? { bgcolor: PRIMARY, color: ON_PRIMARY, '&:hover': { bgcolor: PRIMARY, filter: 'brightness(0.92)' } }
+                    : { borderColor: PRIMARY, color: PRIMARY }),
+                }}
               >
                 Conectar Google Gemini
               </Button>
             )}
 
-            <Button
-              size="small"
-              variant={resultado?.puede_guardar ? 'outlined' : 'contained'}
-              startIcon={procesando ? <CircularProgress size={14} color="inherit" /> : <AutoAwesomeIcon />}
-              onClick={generar}
-              disabled={procesando || guardando}
-              sx={{
-                textTransform: 'none',
-                fontWeight: 700,
-                ...(resultado?.puede_guardar
-                  ? { borderColor: PRIMARY, color: PRIMARY }
-                  : { bgcolor: PRIMARY, color: ON_PRIMARY, '&:hover': { bgcolor: PRIMARY, filter: 'brightness(0.92)' } }),
-              }}
-            >
-              {procesando ? 'Mejorando…' : resultado ? 'Probar otra vez' : 'Generar vista previa'}
-            </Button>
+            {!requiereConectarParaFotos && (
+              <Button
+                size="small"
+                variant={resultado?.puede_guardar ? 'outlined' : 'contained'}
+                startIcon={procesando ? <CircularProgress size={14} color="inherit" /> : <AutoAwesomeIcon />}
+                onClick={generar}
+                disabled={procesando || guardando}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  minHeight: { xs: 44, sm: 36 },
+                  ...(resultado?.puede_guardar
+                    ? { borderColor: PRIMARY, color: PRIMARY }
+                    : { bgcolor: PRIMARY, color: ON_PRIMARY, '&:hover': { bgcolor: PRIMARY, filter: 'brightness(0.92)' } }),
+                }}
+              >
+                {procesando ? 'Mejorando…' : resultado ? 'Probar otra vez' : 'Generar vista previa'}
+              </Button>
+            )}
 
             {resultado?.puede_guardar && puedeAgregarOtra && (
               <Button

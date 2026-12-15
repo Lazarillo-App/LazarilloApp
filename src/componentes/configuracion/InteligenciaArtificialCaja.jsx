@@ -193,6 +193,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
       const r = await IaAPI.config(businessId);
       setData(r);
       hidratarForm(r);
+      setVerGuia(!r?.tiene_clave);
     } catch (e) {
       setError(mensajeError(e, 'No se pudo cargar la configuración de IA.'));
     } finally {
@@ -354,25 +355,36 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
           </Typography>
 
           <Collapse in={verGuia}>
-            <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: `${themeColor}0c`, border: '1px dashed', borderColor: `${themeColor}55` }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 0.75 }}>
-                Paso a paso (2 minutos · con tu cuenta de Gmail)
-              </Typography>
+            <Box sx={{ p: 1.75, borderRadius: 1.5, bgcolor: `${themeColor}0c`, border: '1px dashed', borderColor: `${themeColor}55` }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between" spacing={1} sx={{ mb: 1 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>
+                  Cómo activar tu IA en 2 minutos (con tu cuenta de Gmail)
+                </Typography>
+                <Button
+                  component="a"
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  size="small"
+                  variant="contained"
+                  endIcon={<OpenInNewIcon sx={{ fontSize: 15 }} />}
+                  sx={{
+                    textTransform: 'none', fontWeight: 700, borderRadius: 2, minHeight: { xs: 44, sm: 34 },
+                    width: { xs: '100%', sm: 'auto' }, bgcolor: themeColor, '&:hover': { bgcolor: themeColor, filter: 'brightness(0.92)' },
+                  }}
+                >
+                  Ir a Google AI Studio
+                </Button>
+              </Stack>
               <Stack spacing={0.75} sx={{ fontSize: 12.5, color: 'text.primary' }}>
                 <Typography sx={{ fontSize: 12.5 }}>
-                  <strong>1.</strong> Entrá a{' '}
-                  <Box component="a" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"
-                    sx={{ color: themeColor, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 0.3 }}>
-                    Google AI Studio (API Keys) <OpenInNewIcon sx={{ fontSize: 13 }} />
-                  </Box>{' '}
-                  y creá una clave nueva.
+                  <strong>1. Creá tu API Key:</strong> en Google AI Studio tocá <strong>Crear clave de API</strong> y copiala (empieza con <code>AIzaSy...</code>).
                 </Typography>
                 <Typography sx={{ fontSize: 12.5 }}>
-                  <strong>2.</strong> Activá la facturación con tu tarjeta en Google Cloud y creá una alerta mensual (ej. USD 5 o USD 10) en{' '}
-                  <em>Facturación › Presupuestos y alertas</em>.
+                  <strong>2. Activá el pago por uso en Google:</strong> tocá <strong>Configurar la facturación</strong> para asociar tu tarjeta (sin abono fijo: pagás solo lo que usás — ej. ~USD 0,003 por factura, ~USD 0,016 por búsqueda web, ~USD 0,035 por foto). Recomendamos crear una alerta mensual de USD 5 o USD 10 en Google Cloud.
                 </Typography>
                 <Typography sx={{ fontSize: 12.5 }}>
-                  <strong>3.</strong> Pegá la clave acá abajo, tocá <strong>Probar conexión</strong> y elegí el tope diario para este negocio o toda tu organización.
+                  <strong>3. Conectala acá abajo:</strong> pegá la clave, tocá <strong>Probar conexión</strong>, elegí tu tope diario y apretá <strong>Guardar configuración de IA</strong>.
                 </Typography>
               </Stack>
             </Box>
@@ -391,7 +403,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
               </Typography>
               {data.preview_disponible && (
                 <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
-                  {Object.values(data.funciones || {}).map((f) => (
+                  {Object.values(data.funciones || {}).filter((f) => f.preview_disponible).map((f) => (
                     <Chip
                       key={f.id}
                       size="small"
@@ -531,7 +543,7 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
               />
             </Stack>
 
-            <Stack direction="row" justifyContent="flex-end">
+            <Stack direction="row" justifyContent="flex-start">
               <Button
                 variant="contained"
                 onClick={guardar}
