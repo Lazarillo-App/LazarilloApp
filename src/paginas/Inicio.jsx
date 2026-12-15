@@ -24,6 +24,8 @@ const GROUPS = [
       // Tableros = las plazas de despacho de cocina y barra (Diego 12/11/2026).
       { id: 'tableros', label: 'Tableros', emoji: '📋', desc: 'La lámina de armado de cada plaza.', to: '/tableros' },
       // Tareas operativas: la producción de elaborados de la cocina (usuaria 21/11/2026).
+      // Qué recomendar (Diego 15/12/2026): estrategia de venta para mozos y redes.
+      { id: 'recomendar', label: 'Qué recomendar', emoji: '⭐', desc: 'Qué ofrecer en la mesa y mostrar en las redes.', to: '/recomendar' },
       { id: 'produccion', label: 'Producción', emoji: '🍳', desc: 'Programá, delegá y medí la producción de la cocina.', to: '/produccion' },
       { id: 'mantenimiento', label: 'Mantenimiento', emoji: '🧰', desc: 'Equipos, preventivos, fallas y registros del día.', to: '/mantenimiento' },
     ],
@@ -80,7 +82,7 @@ function getUserName() {
 
 // Módulo → sección de los roles a medida.
 const SECCION_DE_MODULO = {
-  resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas', compras: 'recetas',
+  resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh', recetas: 'recetas', tableros: 'recetas', recomendar: 'recetas', compras: 'recetas',
   'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
 };
 
