@@ -108,6 +108,7 @@ export default function Navbar() {
   const veMenuDiseno = !isStaff || staffPuede('ver_menu');
   const funcionesOcultas = useFuncionesOcultas();
   const produccionOculta = estaOculta(funcionesOcultas, 'produccion');
+  const recomendarOculto = estaOculta(funcionesOcultas, 'recomendar');
   const mantenimientoOculto = estaOculta(funcionesOcultas, 'mantenimiento');
 
   const { activeBusinessId, items: negocios } = useBusiness() || {};
@@ -189,6 +190,7 @@ export default function Navbar() {
     if (p.startsWith('/menu') || p.startsWith('/insumos') || p.startsWith('/agrupacioneslist')) return 'Recetas';
     if (p.startsWith('/rrhh')) return 'RRHH';
     if (p.startsWith('/tableros')) return 'Tableros';
+    if (p.startsWith('/recomendar')) return 'Qué recomendar';
     if (p.startsWith('/produccion')) return 'Producción';
     if (p.startsWith('/mantenimiento')) return 'Mantenimiento';
     if (p.startsWith('/movimientos-bancarios')) return 'Movimientos bancarios';
@@ -204,7 +206,7 @@ export default function Navbar() {
   const colorArea = {
     Resultados: '#3DBE8B', Recetas: '#3DBE8B', Compras: '#3DBE8B', Presupuestador: '#3DBE8B',
     RRHH: '#8C7CF0',
-    Tableros: '#F0785A', 'Producción': '#F0785A', Mantenimiento: '#F0785A',
+    Tableros: '#F0785A', 'Qué recomendar': '#F0785A', 'Producción': '#F0785A', Mantenimiento: '#F0785A',
     'Movimientos bancarios': '#F5B83D', Clientes: '#F5B83D', 'Conciliación': '#F5B83D', 'Medios de pago': '#F5B83D',
   }[nombreModulo];
 
@@ -473,6 +475,12 @@ export default function Navbar() {
                               <Button color="inherit" component={NavLink} to="/tableros" sx={{ color: 'inherit', position: 'relative' }}>
                                 Tableros
                               </Button>
+                              {/* Qué recomendar (Diego 15/12/2026): para los mozos y quien arma las redes. */}
+                              {!recomendarOculto && (
+                                <Button color="inherit" component={NavLink} to="/recomendar" sx={{ color: 'inherit', position: 'relative' }}>
+                                  Qué recomendar
+                                </Button>
+                              )}
                               {/* Producción y Mantenimiento: solo para los subroles de cocina (usuaria 25/11/2026). */}
                               {esCocina && !produccionOculta && (
                                 <Button color="inherit" component={NavLink} to="/produccion" sx={{ color: 'inherit', position: 'relative' }}>
@@ -667,6 +675,7 @@ export default function Navbar() {
                     veMenuDiseno && puedeVer('recetas') && <MenuItem key="st-menu" onClick={() => { setNavEl(null); navigate('/menu?vista=diseno'); }} sx={{ minHeight: 44 }}>Menú</MenuItem>,
                     <Divider key="st-div" sx={{ borderColor: 'color-mix(in srgb, var(--on-primary) 25%, transparent)' }} />,
                     <MenuItem key="st-tab" component={NavLink} to="/tableros" onClick={() => setNavEl(null)} sx={{ minHeight: 44 }}>Tableros</MenuItem>,
+                    !recomendarOculto && <MenuItem key="st-rec" component={NavLink} to="/recomendar" onClick={() => setNavEl(null)} sx={{ minHeight: 44 }}>Qué recomendar</MenuItem>,
                     esCocina && !produccionOculta && <MenuItem key="st-prod" component={NavLink} to="/produccion" onClick={() => setNavEl(null)} sx={{ minHeight: 44 }}>Producción</MenuItem>,
                     esCocina && !mantenimientoOculto && <MenuItem key="st-mant" component={NavLink} to="/mantenimiento" onClick={() => setNavEl(null)} sx={{ minHeight: 44 }}>Mantenimiento</MenuItem>,
                   ] : null}
