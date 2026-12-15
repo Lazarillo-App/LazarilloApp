@@ -164,15 +164,97 @@ export const RECURSOS = {
       cierre: 'Lazarillo mide tu propia canasta de costos todos los meses con tus compras, tus sueldos y tus gastos, y te muestra cuánto subir y qué platos ajustar primero.',
     },
   ],
-  // Guías: se escriben en una tanda aparte. Hasta entonces se listan como próximamente.
+  // Guías (Diego 15/12/2026): una por búsqueda real del dueño gastronómico. Las que todavía no tienen
+  // slug se listan como «Próximamente». Cada una lleva a su calculadora y muestra con qué áreas conecta.
   guias: [
-    ['¿Cómo ser más rentable en mi restaurante?'],
-    ['¿Cómo bajar mis costos?'],
-    ['¿Cómo aumentar mis ventas?'],
-    ['Cómo calcular el costo de un plato', 'precio-de-un-plato'],
-    ['Qué es el food cost y cuánto debería dar', 'precio-de-un-plato'],
-    ['Merma: qué es y cómo medirla', 'costo-con-merma'],
-    ['Ingeniería de menú: qué platos empujar y cuáles revisar'],
+    {
+      slug: 'como-ser-mas-rentable', t: '¿Cómo ser más rentable en mi restaurante?',
+      title: 'Cómo ser más rentable en tu restaurante: 6 pasos · Lazarillo',
+      desc: 'Seis pasos para que tu restaurante gane más sin vender más: costo real de cada plato, precio bien puesto, menú ordenado, personal y cobros bajo control.',
+      intro: 'Ser rentable no es vender más: es que te quede más de lo que vendés. Estos son los seis pasos que más mueven el resultado de un restaurante, en el orden en que conviene hacerlos.',
+      calc: 'precio-de-un-plato',
+      secciones: [
+        ['Primero, mirá qué te queda', [
+          'De cada $ 100 que vendés, una parte se va en mercadería, otra en sueldos, otra en gastos fijos (alquiler, servicios, impuestos) y lo que sobra es tu resultado. Por ejemplo, si se van 30 en mercadería, 30 en sueldos y 25 en gastos fijos, te quedan 15. Si no sabés tus números, ese es el primer trabajo.',
+        ]],
+        ['1. Conocé el costo real de cada plato', [
+          'Sin el costo de cada plato, el precio lo ponés a ojo. El costo sale de la receta: cuánto usás de cada ingrediente, a qué precio lo compraste la última vez y cuánto perdés en la limpieza o la cocción (la merma). Si cargás el precio de la factura sin la merma, el costo te da más bajo de lo que es.',
+        ]],
+        ['2. Poné bien el precio', [
+          'Un plato sano deja la mercadería entre el 20 y el 30 % de su precio de venta (el food cost). Por arriba del 30 %, el precio quedó corto o la receta se encareció. El precio se calcula desde tu costo, no copiando lo que cobra el vecino: él tiene otros costos.',
+          'Ninguna eficiencia compensa un precio mal puesto: podés ahorrar en todo lo demás y perderlo en cada plato que vendés.',
+        ]],
+        ['3. Ordená el menú', [
+          'Cruzá lo que más se vende con lo que más margen deja (ingeniería de menú). Los platos que se venden y dejan margen se muestran primero; los que se venden mucho y dejan poco se revisan (precio, porción o receta); los que dejan margen y se venden poco se empujan; y los que no hacen ninguna de las dos cosas, se sacan.',
+        ]],
+        ['4. Medí tu inflación, no la del INDEC', [
+          'Tus costos no suben como el índice general: suben según lo que vos comprás, tus sueldos y tus gastos. Medí cuánto subieron de verdad y ajustá la carta con ese número, no con el que sale en las noticias.',
+        ]],
+        ['5. Armá los turnos según la demanda', [
+          'El personal es el otro gran costo. Armá los cronogramas mirando qué días y en qué horarios vendés más, y sabé cuánto te cuesta abrir cada jornada. Un turno de más un día flojo se come el margen de toda la noche.',
+        ]],
+        ['6. Controlá que lo vendido llegue', [
+          'Entre las comisiones, las retenciones y los cobros que no se acreditan, una parte de lo que vendiste nunca llega a tu cuenta. Cruzá cada venta del POS con lo que entró al banco y a Mercado Pago, aunque sea una vez por semana.',
+        ]],
+      ],
+      cierre: 'Cada uno de estos pasos se apoya en el otro: el costo del plato sale de tus compras, el precio de tu costo, los turnos de tus ventas. En Lazarillo están conectados, y cuando algo se mueve —sube un insumo, cae un día— lo ves en el plato y en el resultado.',
+    },
+    {
+      slug: 'como-bajar-costos', t: '¿Cómo bajar mis costos?',
+      title: 'Cómo bajar los costos de tu restaurante · Lazarillo',
+      desc: 'Dónde se van los costos de un restaurante y cómo bajarlos sin tocar la calidad: compras, merma, porciones, turnos, abonos y comisiones de cobro.',
+      intro: 'Bajar costos no es comprar lo más barato ni achicar las porciones: es dejar de perder plata donde no se ve. Primero se mide, después se corta.',
+      calc: 'costo-con-merma',
+      secciones: [
+        ['No se baja lo que no se mide', [
+          'Los tres grandes costos de un restaurante son la mercadería, el personal y los gastos fijos. Antes de cortar, sabé cuánto pesa cada uno sobre lo que vendés y cómo viene cambiando mes a mes. Así sabés por dónde empezar.',
+        ]],
+        ['Mercadería: compras, merma y porciones', [
+          'Compará el precio de cada insumo entre proveedores y contra tu última compra: las subas chicas y seguidas son las que más se escapan.',
+          'Medí la merma: pesá el insumo como llega y otra vez listo para usar. Si de 10 kg de carne te quedan 7,5, cada kilo que usás te cuesta un 33 % más que lo que dice la factura. Entrenar al equipo en la limpieza baja ese número.',
+          'Estandarizá las porciones con fichas de receta: un plato que sale con 20 gramos de más todos los días es una fuga que nadie ve.',
+        ]],
+        ['Personal: turnos según la demanda', [
+          'Armá los turnos mirando las ventas de cada día y horario. Las horas extra y los turnos de más los días flojos son el costo de personal más fácil de bajar, y no tocan la calidad del servicio.',
+        ]],
+        ['Gastos fijos: abonos y comisiones', [
+          'Revisá uno por uno los abonos y servicios: sistemas, seguros, alarmas, mantenimientos. Muchos se renuevan solos con aumento.',
+          'Mirá lo que te cuesta cobrar: las comisiones y retenciones de Mercado Pago, las tarjetas y las apps de delivery son un costo más, y cambian según el medio de cobro y el plazo de acreditación.',
+        ]],
+        ['Lo que no conviene tocar', [
+          'Achicar porciones o cambiar a un insumo peor baja el costo un mes y las ventas para siempre. Lo que conviene bajar es el desperdicio, no lo que el cliente ve en el plato.',
+        ]],
+      ],
+      cierre: 'En Lazarillo las compras actualizan solas el costo de cada receta, la merma queda guardada en cada insumo, los turnos se arman con las ventas y la conciliación te muestra lo que te cuesta cobrar. Cuando un costo se mueve, ves qué platos toca.',
+    },
+    {
+      slug: 'como-aumentar-ventas', t: '¿Cómo aumentar mis ventas?',
+      title: 'Cómo aumentar las ventas de tu restaurante · Lazarillo',
+      desc: 'Más clientes, ticket promedio más alto y que vuelvan: cómo aumentar las ventas de tu restaurante sin regalar el margen en promociones.',
+      intro: 'Las ventas de un restaurante son tres números multiplicados: cuántos clientes vienen, cuánto gasta cada uno y cada cuánto vuelven. Mover cualquiera de los tres sube la venta; mover los tres, mucho más.',
+      calc: 'precio-de-un-plato',
+      secciones: [
+        ['Más clientes: llenar los días flojos', [
+          'Mirá tus ventas por día y por horario: casi siempre hay franjas vacías. Ahí conviene una propuesta puntual (un menú del día, un evento, una promo de ese horario) antes que una promoción para todos los días.',
+          'Que te encuentren: el perfil de Google con fotos y horarios al día, y redes con lo que de verdad más se vende. El delivery suma clientes, pero calculá la comisión de cada app antes de sumarte a sus promociones.',
+        ]],
+        ['Más por cliente: el ticket promedio', [
+          'Un menú ordenado vende más: los platos que más margen dejan, primero y bien mostrados. Los combos con bebida o postre suben el ticket si están armados con platos de buen margen.',
+          'El equipo vende: una sugerencia de bebida o de postre en el momento justo sube el ticket sin bajar ningún precio.',
+        ]],
+        ['Que vuelvan: la misma calidad siempre', [
+          'El cliente vuelve cuando el plato sale igual que la vez anterior. Recetas estándar, fichas a la vista en la cocina y tiempos controlados hacen más por las ventas que cualquier promoción.',
+        ]],
+        ['Ojo con las promociones', [
+          'Vender más no siempre es ganar más. Un 2x1 sobre un plato con 30 % de food cost lo lleva al 60 %: tenés que vender mucho más para quedarte con lo mismo. Antes de lanzar una promo, calculá el costo del plato y lo que te deja.',
+        ]],
+      ],
+      cierre: 'En Lazarillo las ventas del POS se cruzan con el costo de cada plato: ves qué se vende, qué deja margen y qué días están flojos, y los turnos se arman con esa misma demanda. Vender más y ganar más pasan a ser lo mismo.',
+    },
+    { t: 'Cómo calcular el costo de un plato', calc: 'precio-de-un-plato' },
+    { t: 'Qué es el food cost y cuánto debería dar', calc: 'precio-de-un-plato' },
+    { t: 'Merma: qué es y cómo medirla', calc: 'costo-con-merma' },
+    { t: 'Ingeniería de menú: qué platos empujar y cuáles revisar' },
   ],
 };
 
