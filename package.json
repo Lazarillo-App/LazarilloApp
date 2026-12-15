@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "build": "vite build",
     "build:gh": "cross-env VITE_BASE=/LazarilloApp/ vite build",
-    "postbuild": "node -e \"require('fs').copyFileSync('dist/index.html','dist/404.html')\"",
+    "postbuild": "node -e \"require('fs').copyFileSync('dist/index.html','dist/404.html')\" && node scripts/prerender-landing.mjs",
     "deploy": "npm run build:gh && gh-pages -d dist"
   },
   "dependencies": {
