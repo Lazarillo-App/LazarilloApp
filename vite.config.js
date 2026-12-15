@@ -40,8 +40,7 @@ function versionFilePlugin() {
 // (192, 512 y 512 «maskable», que usa manifest.webmanifest). Los PNG viven como texto base64 en
 // src/assets/brand/<nombre>.png.b64 (así se pueden subir por la API de GitHub, que solo acepta
 // texto) y el build los escribe en dist/<nombre>.png. En `npm run dev` los sirve el middleware.
-// og-lazarillo: la imagen que muestran WhatsApp, LinkedIn y Google al compartir el link (1200×630, Diego 14/12/2026).
-const ICONOS = ['apple-touch-icon', 'icon-192', 'icon-512', 'icon-maskable-512', 'og-lazarillo']
+const ICONOS = ['apple-touch-icon', 'icon-192', 'icon-512', 'icon-maskable-512']
 const leerIcono = (n) => Buffer.from(readFileSync(path.resolve(__dirname, `src/assets/brand/${n}.png.b64`), 'utf8').trim(), 'base64')
 function iconoCelularPlugin() {
   return {
