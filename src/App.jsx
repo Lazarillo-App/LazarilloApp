@@ -53,6 +53,7 @@ const MovimientosBancarios = lazy(() => import('./paginas/MovimientosBancarios')
 const Clientes = lazy(() => import('./paginas/Clientes'));
 const Presupuestador = lazy(() => import('./paginas/Presupuestador'));
 const Compras = lazy(() => import('./paginas/Compras'));
+const QueRecomendar = lazy(() => import('./paginas/QueRecomendar'));
 const GuiaCompras = lazy(() => import('./paginas/GuiaCompras'));
 const GuiaApp = lazy(() => import('./paginas/GuiaApp'));
 import MercadoPagoVuelta from './paginas/MercadoPagoVuelta';
@@ -364,6 +365,9 @@ export default function App() {
                 </Route>
                 {/* Operación › Tableros (Diego 12/11/2026): una pestaña por plaza de despacho, con su lámina
                     de armado. /plaza/:id queda como atajo viejo. */}
+                {/* Operación › Qué recomendar (Diego 15/12/2026): estrategia de venta para mozos y redes. El Staff
+                    también entra (ve cuadrantes e ingredientes, sin importes: lo resuelve el servidor). */}
+                <Route path="/recomendar" element={<FuncionVisible id="recomendar"><RequireSeccion seccion="recetas"><Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><QueRecomendar /></Suspense></RequireSeccion></FuncionVisible>} />
                 <Route path="/tableros" element={<FuncionVisible id="tableros"><RequireSeccion seccion="recetas"><TablerosInicio /></RequireSeccion></FuncionVisible>} />
                 <Route path="/tableros/todos" element={<FuncionVisible id="tableros"><RequireSeccion seccion="recetas"><TablerosTodos /></RequireSeccion></FuncionVisible>} />
                 <Route path="/tableros/sector/:sid" element={<FuncionVisible id="tableros"><RequireSeccion seccion="recetas"><TablerosSector /></RequireSeccion></FuncionVisible>} />
