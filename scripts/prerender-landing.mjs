@@ -91,6 +91,7 @@ for (const h of RECURSOS.herramientas) {
     + `<h2>Otras herramientas</h2><ul>${RECURSOS.herramientas.filter((x) => x !== h).map((x) => `<li><a href="/recursos/${x.slug}">${esc(x.t)}</a></li>`).join('')}</ul>`;
   LD[k] = [ORG, { '@type': 'WebApplication', name: h.t, url: `${SITIO}/${k}`, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'es-AR', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'ARS' }, description: h.desc, publisher: { '@id': `${SITIO}/#org` } }];
 }
+
 for (const g of RECURSOS.guias.filter((x) => x.slug)) {
   const k = `recursos/${g.slug}`;
   SEO[k] = { title: g.title, desc: g.desc, h1: g.t, p: [g.intro] };
