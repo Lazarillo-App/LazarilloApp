@@ -43,6 +43,13 @@ Dueños de negocios gastronómicos que quieren saber dónde están parados: cuá
 - Instagram: https://www.instagram.com/lazarillo.erp/
 - LinkedIn: https://www.linkedin.com/company/lazarillo-erp/
 
+## Integraciones (una página por sistema)
+
+- MaxiRest: https://www.lazarillo.com.ar/integraciones/maxirest
+- Fudo: https://www.lazarillo.com.ar/integraciones/fudo
+- Cucina Go: https://www.lazarillo.com.ar/integraciones/cucina-go
+- Mercado Pago: https://www.lazarillo.com.ar/integraciones/mercado-pago
+
 ## Recursos gratis
 
 - Calculadora: ¿a cuánto vendo este plato? https://www.lazarillo.com.ar/recursos/precio-de-un-plato
