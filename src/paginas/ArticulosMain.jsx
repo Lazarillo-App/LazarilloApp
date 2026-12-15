@@ -1868,6 +1868,8 @@ export default function ArticulosMain(props) {
     return m;
   }, [metaById, effectiveDiscIds, recetasCostosVista, preciosSucursal, ventasMap, ventas90]);
   const aRevisarIds = useMemo(() => new Set(aRevisar.keys()), [aRevisar]);
+  // Celular, «A revisar»: motivo elegido en el desplegable (null = todos). Diego 15/12/2026.
+  const [motivoRevisar, setMotivoRevisar] = useState(null);
   const resumenARevisar = useMemo(() => {
     const porMotivo = { sinVentas: 0, supera: 0, alto: 0, sinCosto: 0 };
     let montoSinCosto = 0;
@@ -2254,6 +2256,8 @@ export default function ArticulosMain(props) {
     }
 
     if (esARevisarGroup(sel)) {
+      // Celular: si eligió un motivo, solo esos.
+      if (motivoRevisar) return new Set([...aRevisar].filter(([, m]) => m === motivoRevisar).map(([id]) => id));
       return aRevisarIds;
     }
 
@@ -2302,7 +2306,7 @@ export default function ArticulosMain(props) {
       s.add(id);
     }
     return s;
-  }, [agrupacionSeleccionada, agrupaciones, todoInfo, todoIdsFromTree, discIds, top20Ids, vendenPocoIds, aRevisarIds, nuevosIds, promoIdsResumen, isStaff]);
+  }, [agrupacionSeleccionada, agrupaciones, todoInfo, todoIdsFromTree, discIds, top20Ids, vendenPocoIds, aRevisarIds, aRevisar, motivoRevisar, nuevosIds, promoIdsResumen, isStaff]);
 
   // Si hay lista activa en el sidebar → usar esos IDs como filtro
   const effectiveVisibleIds = useMemo(() => {
@@ -3461,6 +3465,8 @@ export default function ArticulosMain(props) {
             resumenTop20={resumenTop20}
             resumenVendenPoco={resumenVendenPoco}
             resumenARevisar={resumenARevisar}
+            motivoRevisar={motivoRevisar}
+            onMotivoRevisar={setMotivoRevisar}
             resumenNuevos={resumenNuevos}
             staff={!!isStaff}
             businessId={activeBizId}

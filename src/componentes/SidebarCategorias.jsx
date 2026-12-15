@@ -3,7 +3,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useMemo, useCallback, useState } from 'react';
 import { nombreAgrupacionVisible, estiloAgrupacion } from '@/utils/agrupacionNombre';
-import { grupoVendenPoco, esVendenPocoGroup, VENDEN_POCO_ID, grupoARevisar, esARevisarGroup, A_REVISAR_ID, grupoNuevos, esNuevosGroup, NUEVOS_ID } from '@/utils/articuloGruposEspeciales';
+import { grupoVendenPoco, esVendenPocoGroup, VENDEN_POCO_ID, grupoARevisar, esARevisarGroup, A_REVISAR_ID, grupoNuevos, esNuevosGroup, NUEVOS_ID, MOTIVOS_A_REVISAR } from '@/utils/articuloGruposEspeciales';
 import Top20Panel from './Top20Panel';
 import VendenPocoPanel from './VendenPocoPanel';
 import ARevisarPanel from './ARevisarPanel';
@@ -122,6 +122,9 @@ function SidebarCategorias({
   resumenTop20 = null,
   resumenVendenPoco = null,
   resumenARevisar = null,
+  // Celular, «A revisar» (Diego 15/12/2026): qué motivo se ve (null = todos).
+  motivoRevisar = null,
+  onMotivoRevisar = null,
   resumenNuevos = null,
   categorias = [],
   setCategoriaSeleccionada,
@@ -609,6 +612,23 @@ function SidebarCategorias({
               <MenuItem value="" sx={{ minHeight: 44 }}>Todos</MenuItem>
               {rubros.map((sub) => (
                 <MenuItem key={String(sub.subrubro ?? '')} value={String(sub.subrubro ?? '')} sx={{ minHeight: 44 }}>{nombreRubro(sub)}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
+        {/* «A revisar» en el celular (Diego 15/12/2026: «¿dónde está?»): en la compu cada motivo es un bloque
+            con su título; acá se elige el motivo en lugar del rubro, con cuántos hay de cada uno. */}
+        {esARevisarGroup(agrupacionSeleccionada) && onMotivoRevisar && (
+          <FormControl size="small" sx={{ flex: '0 0 46%', minWidth: 0 }}>
+            <InputLabel shrink sx={etiqueta}>Motivo</InputLabel>
+            <Select label="Motivo" notched displayEmpty sx={campo}
+              value={motivoRevisar || ''}
+              onChange={(e) => onMotivoRevisar(e.target.value || null)}
+              renderValue={(v) => (v ? MOTIVOS_A_REVISAR[v] : `Todos (${resumenARevisar?.n || 0})`)}
+              MenuProps={downwardMenuProps()}>
+              <MenuItem value="" sx={{ minHeight: 44 }}>Todos ({resumenARevisar?.n || 0})</MenuItem>
+              {Object.keys(MOTIVOS_A_REVISAR).filter((k) => (resumenARevisar?.porMotivo?.[k] || 0) > 0).map((k) => (
+                <MenuItem key={k} value={k} sx={{ minHeight: 44 }}>{MOTIVOS_A_REVISAR[k]} ({resumenARevisar.porMotivo[k]})</MenuItem>
               ))}
             </Select>
           </FormControl>
