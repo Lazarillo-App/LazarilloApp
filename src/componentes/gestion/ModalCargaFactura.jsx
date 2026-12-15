@@ -1454,14 +1454,9 @@ function ModalNuevaCarga(props) {
   const revisados = lineas.filter((l) => l.desdePre && !l.precargada && !l.editando).length;
   const deEstructura = lineas.filter((l) => l.desdePre).length;
   return (
+    <Fragment>
     <div style={embebido ? { display: "contents" } : { position: "fixed", inset: 0, background: "rgba(40,40,40,.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1300 }} onClick={embebido ? undefined : onCerrar}>
       {abmMedios.dialogo}
-      {abrirIaFact && (
-        <LeerFacturaIaModal
-          onAplicar={aplicarFacturaIA}
-          onClose={() => setAbrirIaFact(false)}
-        />
-      )}
       {/* El modal vive dentro de #root, que tiene zoom 0.9: «98vw» quedaba en el 88 % de la pantalla y a
           1100 px los renglones (mínimo 1100) se iban de costado (tablero #19). Dividido por el zoom = 98 % real. */}
       <div style={{ ...(embebido ? { maxHeight: "86vh" } : { ...card, width: "min(1320px, calc(98vw / 0.9))", maxHeight: "94vh" }), display: "flex", flexDirection: "column", overflow: "hidden" }} onClick={(e) => e.stopPropagation()} onKeyDown={enterAvanza} data-card="1">
@@ -2372,6 +2367,13 @@ function ModalNuevaCarga(props) {
         )}
       </div>
     </div>
+    {abrirIaFact && (
+      <LeerFacturaIaModal
+        onAplicar={aplicarFacturaIA}
+        onClose={() => setAbrirIaFact(false)}
+      />
+    )}
+    </Fragment>
   );
 }
 

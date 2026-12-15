@@ -196,8 +196,9 @@ export default function LeerFacturaIaModal({
   const requiereConfig = ['sin_clave_cliente', 'preview_agotado', 'ia_pausada', 'ia_clave_invalida'].includes(error?.code);
 
   return (
-    <Modal open onClose={leyendo ? undefined : onClose} sx={{ zIndex: 1450 }}>
+    <Modal open onClose={leyendo ? undefined : onClose} onClick={(e) => e.stopPropagation()} sx={{ zIndex: 1450 }}>
       <Box
+        onClick={(e) => e.stopPropagation()}
         sx={{
           position: 'fixed',
           top: '50%',
