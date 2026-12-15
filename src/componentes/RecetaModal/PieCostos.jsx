@@ -75,6 +75,8 @@ export default function PieCostos({
   onObjetivoMovido = null,
   // Para cuántos comensales es el plato (Diego 20/11/2026): «te queda» por comensal. onComensales null = solo lectura.
   comensales = 1,
+  // Sugerido por el precio (Diego 15/12/2026): se ve como «sugerido» hasta que alguien lo cambie.
+  comensalesSugerido = false,
   // Servicio (Diego 23/11/2026): sin «Para N comensales» ni «te queda por comensal».
   esServicio = false,
   onComensales = null,
@@ -138,16 +140,16 @@ export default function PieCostos({
         const queda = Number(precioActual) > 0 ? Number(precioActual) - Number(costoXRendimiento || 0) : null;
         const selectorComensales = esServicio ? null : onComensales ? (
           <TextField select size="small" value={nCom} onChange={(e) => onComensales(Number(e.target.value))}
-            title="Para cuántos comensales es el plato"
-            SelectProps={{ renderValue: (v) => `Para ${v} comensal${v > 1 ? 'es' : ''}` }}
-            sx={{ justifySelf: 'end', minWidth: 150, bgcolor: 'background.paper', '& .MuiOutlinedInput-root': { height: 32, fontSize: '0.8rem', fontWeight: 600 } }}>
+            title={comensalesSugerido ? 'Sugerido por el precio del plato: elegí para cuántos rinde de verdad' : 'Para cuántos comensales es el plato'}
+            SelectProps={{ renderValue: (v) => (comensalesSugerido ? `Para ${v} · sugerido` : `Para ${v} comensal${v > 1 ? 'es' : ''}`) }}
+            sx={{ justifySelf: 'end', minWidth: 150, bgcolor: 'background.paper', '& .MuiOutlinedInput-root': { height: 32, fontSize: '0.8rem', fontWeight: 600, ...(comensalesSugerido ? { color: 'text.secondary', fontStyle: 'italic' } : {}) } }}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <MenuItem key={n} value={n}>{`${n} comensal${n > 1 ? 'es' : ''}`}</MenuItem>
             ))}
           </TextField>
         ) : (
           <Typography variant="caption" sx={{ justifySelf: 'end', fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary' }}>
-            {`Para ${nCom} comensal${nCom > 1 ? 'es' : ''}`}
+            {comensalesSugerido ? `Para ${nCom} · sugerido` : `Para ${nCom} comensal${nCom > 1 ? 'es' : ''}`}
           </Typography>
         );
         if (!modoInsumo) {

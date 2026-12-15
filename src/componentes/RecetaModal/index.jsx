@@ -290,6 +290,11 @@ export default function RecetaModal({
   const [promoRegla, setPromoRegla] = useState('margen');
   // Para cuántos comensales es el plato (Diego 20/11/2026): «te queda» se mide por comensal.
   const [comensales, setComensales] = useState(1);
+  // Para cuántos rinde SUGERIDO (Diego 15/12/2026: «sugerencia, y en la receta hasta tanto se corrija»): si
+  // no está cargado y es un plato para compartir, el servidor sugiere por precio. Se muestra como
+  // sugerido y no se guarda hasta que alguien lo cambie.
+  const [comensalesSugerido, setComensalesSugerido] = useState(false);
+  const cambiarComensales = (n) => { setComensales(n); setComensalesSugerido(false); };
   const [promoOffPct, setPromoOffPct] = useState('');
   const [promoLlevas, setPromoLlevas] = useState('');
   const [promoPagas, setPromoPagas] = useState('');
@@ -1128,7 +1133,11 @@ export default function RecetaModal({
           setAlmacenamientoFreezer(rec.almacenamiento_freezer || '');
           setAlmacenamientoHeladera(rec.almacenamiento_heladera || '');
           setPromoRegla(['off', 'nxm'].includes(rec.promo_regla) ? rec.promo_regla : 'margen');
-          setComensales(Math.min(10, Math.max(1, Number(rec.comensales) || 1)));
+          {
+            const sug = Number(rec.comensales) > 1 ? 0 : Number(rec.comensales_sugerido) || 0;
+            setComensales(Math.min(10, Math.max(1, sug || Number(rec.comensales) || 1)));
+            setComensalesSugerido(sug > 1);
+          }
           setPreciosArticuloPromo({});
           setPromoOffPct(rec.promo_off_pct != null ? String(Number(rec.promo_off_pct)) : '');
           setPromoLlevas(rec.promo_llevas != null ? String(rec.promo_llevas) : '');
@@ -1543,7 +1552,8 @@ export default function RecetaModal({
     almacenamientoFreezer: almacenamientoFreezer || '',
     almacenamientoHeladera: almacenamientoHeladera || '',
     pctCostoIdeal,
-    comensales,
+    // El sugerido no cuenta como cambio: no se guarda hasta que alguien lo toque (Diego 15/12/2026).
+    comensales: comensalesSugerido ? 1 : comensales,
     items: items
       .filter(it => it.supplyId || it.articleRefId)
       .map(it => ({
@@ -1559,7 +1569,7 @@ export default function RecetaModal({
         observaciones: it.observaciones || '',
         fotosUrls: Array.isArray(it.fotosUrls) ? it.fotosUrls : [],
       })),
-  }), [nombre, rendimiento, rendimientoUnidad, rendimientoPeso, unidadPeso, notas, notasUpdatedAt, foto, fotos, metodoCoccion, temperatura, tiempoMin, pasos, almacenamientoFreezer, almacenamientoHeladera, pctCostoIdeal, comensales, items]);
+  }), [nombre, rendimiento, rendimientoUnidad, rendimientoPeso, unidadPeso, notas, notasUpdatedAt, foto, fotos, metodoCoccion, temperatura, tiempoMin, pasos, almacenamientoFreezer, almacenamientoHeladera, pctCostoIdeal, comensales, comensalesSugerido, items]);
 
   const pristineSnapshotRef = useRef(null);
   // Lo último que se autoguardó sin cerrar (keepOpen: cambio de pestaña, flechas, cascada).
@@ -1861,7 +1871,7 @@ export default function RecetaModal({
             componentes: comps,
             insumos: insus,
             porcentajeVenta: pctCostoIdeal,
-            comensales,
+            comensales: comensalesSugerido ? 1 : comensales,
           }),
         });
         if (!res.ok) {
@@ -1965,7 +1975,7 @@ export default function RecetaModal({
       pasos,
       almacenamientoFreezer,
       almacenamientoHeladera,
-      ...(!modoInsumo ? { comensales } : {}),
+      ...(!modoInsumo ? { comensales: comensalesSugerido ? 1 : comensales } : {}),
       ...(promoMode ? {
         promoRegla,
         promoOffPct: promoRegla === 'off' ? Number(promoOffPct) || null : null,
@@ -2900,8 +2910,8 @@ export default function RecetaModal({
               }))}
               costoTotal={costoTotal} costoPorcion={costoXRendimiento}
               precioActual={precioActual} pctCostoActual={pctCostoActual} pctObjetivo={Number(pctCostoIdeal) || 0}
-              precioObjetivo={precioSugerido} promo={promoMode} ventaSinPromo={ventaSinPromo} comensales={comensales}
-              onComensales={isStaff || modoInsumo ? null : (n) => { setComensales(n); setGuardarCelTick(t => t + 1); }}
+              precioObjetivo={precioSugerido} promo={promoMode} ventaSinPromo={ventaSinPromo} comensales={comensales} comensalesSugerido={comensalesSugerido}
+              onComensales={isStaff || modoInsumo ? null : (n) => { cambiarComensales(n); setGuardarCelTick(t => t + 1); }}
               canNavigate={canNavigate} onNavigate={onNavigate} onClose={handleClose}
               onAgregar={isStaff ? null : () => setAgregarCelOpen(true)}
               conFicha={conPestanasArt} onFicha={() => setTabArt('ficha')} onReceta={() => setTabArt('receta')}
@@ -3640,7 +3650,8 @@ export default function RecetaModal({
               estaPorDebajo={estaPorDebajo}
               pctCostoActual={pctCostoActual}
               comensales={comensales}
-              onComensales={isStaff ? null : setComensales}
+              comensalesSugerido={comensalesSugerido}
+              onComensales={isStaff ? null : cambiarComensales}
               acciones={verFicha ? (
                 <BotonesReceta enPie receta={!!fichaCtl?.puedeBorrar} saving={!!fichaCtl?.guardando} deleting={false} loading={!fichaCtl}
                   hasDuplicates={!fichaCtl || fichaCtl.faltan || !fichaCtl.sucio}

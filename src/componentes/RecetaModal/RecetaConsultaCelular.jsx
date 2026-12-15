@@ -83,7 +83,7 @@ export default function RecetaConsultaCelular({
   tipo = 'RECETA', id, nombre, loading,
   items = [], costoTotal = 0, costoPorcion = 0,
   precioActual = 0, pctCostoActual = null, pctObjetivo = 0, precioObjetivo = 0,
-  promo = false, ventaSinPromo = 0, comensales = 1,
+  promo = false, ventaSinPromo = 0, comensales = 1, comensalesSugerido = false,
   // Lo único que se edita en el celular (Diego 30/11/2026): para cuántos comensales es el plato.
   onComensales = null,
   // Elaborado (Diego 30/11/2026): { costoLote, porUnidad, rinde, unidad } — sin precio de venta.
@@ -186,7 +186,10 @@ export default function RecetaConsultaCelular({
             </Box>
             {onComensales && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.25 }}>
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 600, flex: 1 }}>Para cuántos comensales</Typography>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 600, flex: 1 }}>
+                  Para cuántos comensales
+                  {comensalesSugerido && <Box component="span" sx={{ display: 'block', fontSize: 12, fontWeight: 500, fontStyle: 'italic' }}>Sugerido por el precio: corregilo si rinde otra cantidad</Box>}
+                </Typography>
                 {[['−', -1], [null, 0], ['+', 1]].map(([t, d]) => d === 0 ? (
                   <Typography key="n" sx={{ minWidth: 28, textAlign: 'center', fontSize: 18, fontWeight: 700, ...NUM }}>{nCom}</Typography>
                 ) : (
