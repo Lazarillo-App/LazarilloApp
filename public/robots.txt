@@ -8,6 +8,7 @@ Allow: /$
 Allow: /asesoria$
 Allow: /funcionalidades$
 Allow: /recursos
+Allow: /integraciones
 Allow: /assets/
 Allow: /favicon.png
 Allow: /og-lazarillo.png
