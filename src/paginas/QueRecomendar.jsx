@@ -4,8 +4,8 @@
 // Diego: «esto aplica para mozos también, es estrategia de venta del restaurante, no solo para
 // marketing». Los platos nuevos no entran.
 //
-// Cada plato cae en un cuadrante según lo que se vende y lo que deja (ingeniería de menú), dentro de
-// su rubro del POS: Recomendá (deja mucho, se pide poco), Estrellas (se pide y deja), Salen solos (se
+// Cada plato cae en un cuadrante según lo que se vende y lo que deja POR PERSONA (ingeniería de menú),
+// contra los de su tipo (principales, para compartir, picoteo…; bebidas y tragos por rubro, Diego 15/12): Recomendá (deja mucho, se pide poco), Estrellas (se pide y deja), Salen solos (se
 // pide pero deja poco) y No ofrecer. El cálculo vive en el servidor (services/queRecomendar.js del
 // back). El Staff (mozos, CM) ve los cuadrantes y los ingredientes; nunca precios ni costos (el
 // servidor ni se los manda). Dueño y admin ven además la matriz y cuánto deja cada plato.
@@ -88,11 +88,18 @@ function Matriz({ rubro }) {
   const ux = x(rubro.umbralUnidades); const uy = y(rubro.umbralDeja);
   // Nombre solo en los 3 que más mueven de Recomendá y de Estrellas (el resto, al pasar el mouse):
   // abajo los puntos se amontonan y los nombres se pisaban.
-  const conNombre = new Set();
-  for (const id of ['empujar', 'estrella']) ps.filter((p) => p.cuadrante === id).slice(0, 3).forEach((p) => conNombre.add(p.articleId));
+  // Un nombre que pisaría a otro ya puesto no se pone (puntos muy cerca).
+  const conNombre = new Set(); const puestos = [];
+  for (const id of ['empujar', 'estrella']) {
+    for (const p of ps.filter((q) => q.cuadrante === id).slice(0, 3)) {
+      const px = x(p.unidades); const py = y(p.deja);
+      if (puestos.some(([qx, qy]) => Math.abs(qy - py) < 16 && Math.abs(qx - px) < 190)) continue;
+      puestos.push([px, py]); conNombre.add(p.articleId);
+    }
+  }
   return (
     <div data-tour="qr-matriz" style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', padding: '10px 10px 4px' }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Platos de ${rubro.nombre} según lo que se venden y lo que dejan`} style={{ display: 'block' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Platos de ${rubro.nombre} según lo que se venden y lo que dejan por persona`} style={{ display: 'block' }}>
         <rect x={ux} y={TOP} width={W - R - ux} height={uy - TOP} fill={T.verdeBg} />
         <rect x={L} y={TOP} width={ux - L} height={uy - TOP} fill={T.celesteBg} />
         <line x1={ux} y1={TOP} x2={ux} y2={H - B} stroke={T.line} strokeDasharray="4 4" />
@@ -106,7 +113,7 @@ function Matriz({ rubro }) {
         {ps.map((p) => (
           <g key={p.articleId}>
             <circle cx={x(p.unidades)} cy={y(p.deja)} r={conNombre.has(p.articleId) ? 5.5 : 4} fill={DE[p.cuadrante].color} fillOpacity={p.cuadrante === 'no_mostrar' ? 0.45 : 0.85}>
-              <title>{`${lindo(p.nombre)} · ${unidades(p.unidades)} · deja ${plata(p.deja)} por plato`}</title>
+              <title>{`${lindo(p.nombre)} · ${unidades(p.unidades)} · deja ${plata(p.deja)} por persona${p.comensales > 1 ? ` (rinde para ${p.comensales})` : ''}`}</title>
             </circle>
             {conNombre.has(p.articleId) && (
               <text x={x(p.unidades) + (x(p.unidades) > W * 0.7 ? -8 : 8)} y={y(p.deja) + 4} textAnchor={x(p.unidades) > W * 0.7 ? 'end' : 'start'}
@@ -115,7 +122,7 @@ function Matriz({ rubro }) {
           </g>
         ))}
         <text x={(L + W - R) / 2} y={H - 8} fontSize="11" fill={T.txt3} textAnchor="middle">Unidades vendidas →</text>
-        <text x={L} y={14} fontSize="11" fill={T.txt3}>↑ Deja por plato</text>
+        <text x={L} y={14} fontSize="11" fill={T.txt3}>↑ Deja por persona</text>
         <text x={ux} y={H - B + 13} fontSize="10.5" fill={T.txt3} textAnchor="middle">{Math.round(rubro.umbralUnidades)} u</text>
         <text x={L - 4} y={uy + 4} fontSize="10.5" fill={T.txt3} textAnchor="end">{plata(rubro.umbralDeja).replace(' mil', 'k')}</text>
       </svg>
@@ -153,9 +160,13 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera }) {
                     display: 'flex', alignItems: 'center', gap: 10, cursor: ejemplo ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left',
                   }}>
                   <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(p.nombre)}</span>
-                  <span style={{ fontSize: 12, color: T.txt3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{unidades(p.unidades)}</span>
+                  <span style={{ fontSize: 12, color: T.txt3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                    {unidades(p.unidades)}
+                    {p.comensales > 1 && <span title={p.comensalesSugerido ? 'Para cuántos rinde, sugerido por el precio: se corrige en la receta' : 'Para cuántos rinde, cargado en la receta'}
+                      style={{ fontStyle: p.comensalesSugerido ? 'italic' : 'normal' }}>{` · para ${p.comensales}`}</span>}
+                  </span>
                   {conImportes && (
-                    <span title="Lo que deja cada plato: precio cobrado menos el costo de la receta" style={{ fontSize: 12, fontWeight: 700, color: p.deja < 0 ? '#c2410c' : T.txt2, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <span title="Lo que deja por persona: precio cobrado menos el costo de la receta, dividido por para cuántos rinde" style={{ fontSize: 12, fontWeight: 700, color: p.deja < 0 ? '#c2410c' : T.txt2, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {plata(p.deja)}
                     </span>
                   )}
@@ -181,9 +192,9 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera }) {
 }
 
 const PASOS_GUIA = [
-  { k: 'qr-titulo', t: <><b>Qué recomendar</b> te dice qué conviene ofrecer en la mesa y mostrar en las redes. Cruza lo que se vende de cada plato con lo que deja, en los últimos 30 días. Lo pueden ver los mozos y quien arma el contenido, sin precios ni costos.</> },
-  { k: 'qr-rubros', t: <>Cada plato se compara con los de su <b>rubro</b>: comida con comida, tragos con tragos. Elegí el rubro acá.</> },
-  { k: 'qr-matriz', t: <>Cada punto es un plato: más a la derecha, más se vende; más arriba, más deja. Las líneas cortan en el plato del medio del rubro: la mitad vende más y la otra mitad, menos. Pasá el mouse por un punto para ver cuánto deja.</> },
+  { k: 'qr-titulo', t: <><b>Qué recomendar</b> te dice qué conviene ofrecer en la mesa y mostrar en las redes. Cruza lo que se vende de cada plato con lo que deja por persona, en los últimos 30 días. Lo pueden ver los mozos y quien arma el contenido, sin precios ni costos.</> },
+  { k: 'qr-rubros', t: <>Cada plato se compara con los de su <b>tipo</b>: principales con principales, platos para compartir entre sí, picoteos entre sí; bebidas y tragos por rubro. Elegilo acá.</> },
+  { k: 'qr-matriz', t: <>Cada punto es un plato: más a la derecha, más se vende; más arriba, más deja por persona (un plato para 3 se divide por 3). Las líneas cortan en el plato del medio del rubro: la mitad vende más y la otra mitad, menos. Pasá el mouse por un punto para ver cuánto deja.</> },
   { k: 'qr-recomenda', t: <><b>Recomendá</b> es lo que más suma empujar: dejan mucho y se piden poco. <b>Estrellas</b>, la cara del lugar. <b>Salen solos</b> no necesitan ayuda, y <b>No ofrecer</b>, mejor ni mostrarlos. Tocá un plato para ver lo que lleva.</> },
 ];
 function GuiaPaso({ activo, sinDatos }) {
@@ -283,8 +294,8 @@ export default function QueRecomendar() {
 
           {!vacio && (
             <div style={{ fontSize: 12, color: T.txt3, marginTop: 12, lineHeight: 1.5 }}>
-              Cada plato se compara con los de su rubro: «se pide mucho» es vender más que el plato del medio del rubro, y «deja mucho», dejar más que él
-              {datos.conImportes ? ' (precio cobrado menos el costo de la receta)' : ''}. Entran los platos con receta que se vendieron 4 veces o más; los adicionales y los nuevos, no.
+              Cada plato se compara con los de su tipo (principales, para compartir, picoteo…; bebidas y tragos por rubro): «se pide mucho» es vender más que el plato del medio, y «deja mucho», dejar por persona más que él
+              {datos.conImportes ? ' (precio cobrado menos el costo de la receta, dividido por para cuántos rinde)' : ''}. Para cuántos rinde sale de la receta; si no está cargado, un plato para compartir usa el sugerido por su precio (en cursiva). Entran los platos con receta que se vendieron 4 veces o más; los adicionales y los nuevos, no.
             </div>
           )}
         </div>
