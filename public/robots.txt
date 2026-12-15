@@ -9,6 +9,7 @@ Allow: /asesoria$
 Allow: /funcionalidades$
 Allow: /assets/
 Allow: /favicon.png
+Allow: /og-lazarillo.png
 Allow: /llms.txt
 Allow: /sitemap.xml
 Disallow: /

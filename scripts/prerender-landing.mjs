@@ -55,6 +55,26 @@ const cuerpo = {
   },
 };
 
+// Datos estructurados (JSON-LD): le dicen a Google en su idioma qué es Lazarillo. Las preguntas
+// frecuentes van solo en Asesoría, que es donde se ven.
+const ORG = {
+  '@type': 'Organization', '@id': `${SITIO}/#org`, name: 'Lazarillo', url: `${SITIO}/`,
+  logo: `${SITIO}/og-lazarillo.png`, sameAs: ['https://www.instagram.com/lazarillo.erp/'],
+  contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: 'https://wa.me/5491163989934', areaServed: 'AR', availableLanguage: 'es' },
+};
+const SOFTWARE = {
+  '@type': 'SoftwareApplication', name: 'Lazarillo', applicationCategory: 'BusinessApplication',
+  applicationSubCategory: 'ERP gastronómico', operatingSystem: 'Web', inLanguage: 'es-AR', url: `${SITIO}/`,
+  description: SEO.sistema.desc, publisher: { '@id': `${SITIO}/#org` },
+  featureList: funcionalidades.flatMap((c) => c.it.filter((x) => !x[2]).map((x) => x[1])).join(', '),
+};
+const FAQ = {
+  '@type': 'FAQPage',
+  mainEntity: preguntas.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })),
+};
+const LD = { sistema: [ORG, SOFTWARE], funcionalidades: [ORG, SOFTWARE], asesoria: [ORG, FAQ] };
+const ldScript = (k) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': LD[k] }).replace(/</g, String.fromCharCode(92) + 'u003c')}</script>`;
+
 const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html']];
 for (const [k, url, archivo] of RUTAS) {
   const v = SEO[k];
@@ -62,7 +82,7 @@ for (const [k, url, archivo] of RUTAS) {
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(v.title)}</title>`);
   html = html.replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${esc(v.desc)}" />`);
   html = html.replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${SITIO}${url}" />`);
-  html = html.replace('</head>', `<link rel="canonical" href="${SITIO}${url}" />\n<script>document.documentElement.classList.add('js')</script>\n<style>.js #prerender{display:none}</style>\n</head>`);
+  html = html.replace('</head>', `<link rel="canonical" href="${SITIO}${url}" />\n<script>document.documentElement.classList.add('js')</script>\n<style>.js #prerender{display:none}</style>\n${ldScript(k)}\n</head>`);
   const root = html.match(/<div id="root">[\s\S]*?<\/div>(?=\s*<\/body>)/);
   if (!root) throw new Error('[prerender] no encontré <div id="root"> en dist/index.html');
   html = html.replace(root[0], `<div id="root"><main id="prerender">${nav}${cuerpo[k]()}${contacto}</main></div>`);
