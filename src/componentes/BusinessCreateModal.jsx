@@ -31,6 +31,21 @@ const LBL = { fontWeight: 600, color: "#12111F", fontSize: 13.5, margin: "0 0 6p
 const INP = { width: "100%", border: "1px solid rgba(21,33,62,.12)", borderRadius: 10, padding: "10px 13px", fontSize: 14, color: "#15213E", background: "#F2F4F7", fontFamily: "inherit", boxSizing: "border-box" };
 const AYUDA = { fontSize: 12, color: "#66707E", marginTop: 5, lineHeight: 1.45 };
 
+// Cualquier imagen (data URL) → PNG de hasta 800 px, con el canvas del navegador.
+const aPng = (src) => new Promise((ok, no) => {
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 800 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round((img.naturalWidth || 1) * k));
+    c.height = Math.max(1, Math.round((img.naturalHeight || 1) * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob((b) => (b ? ok(b) : no(new Error("png"))), "image/png");
+  };
+  img.onerror = () => no(new Error("imagen_ilegible"));
+  img.src = src;
+});
+
 const brandingToPalette = (br) => ({
   name: "Custom",
   primary: br.primary,
@@ -53,11 +68,12 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
   const [sucursal, setSucursal] = useState(null);  // null = todavía sigue a la ciudad
   const [zonaFeriados, setZonaFeriados] = useState("");
   const [abierta, setAbierta] = useState(0);      // remonta el formulario en cada apertura
+  const [avisoLogo, setAvisoLogo] = useState("");  // el logo no se pudo guardar: se avisa, no se pierde en silencio
   const avisado = useRef(false);
 
   useEffect(() => {
     if (open) { setAbierta((n) => n + 1); return; }
-    setCreado(null); setCreando(false); setErr(""); setSucursal(null); setZonaFeriados(""); avisado.current = false;
+    setCreado(null); setCreando(false); setErr(""); setAvisoLogo(""); setSucursal(null); setZonaFeriados(""); avisado.current = false;
   }, [open]);
 
   const sucursalDe = (d) => (sucursal ?? d?.ciudad ?? "").trim();
@@ -106,10 +122,15 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
       let logoFinal = logoEsUrl ? d.logo : null;
       if (d.logo && !logoEsUrl && d.logo.startsWith("data:")) {
         try {
-          const blob = await (await fetch(d.logo)).blob();
-          const up = await BusinessesAPI.uploadLogo(biz.id, new File([blob], "logo.png", { type: blob.type || "image/png" }));
+          // Siempre PNG: un logo copiado de Google puede venir en AVIF/WEBP y el servidor lo rechaza.
+          const blob = await aPng(d.logo);
+          const up = await BusinessesAPI.uploadLogo(biz.id, new File([blob], "logo.png", { type: "image/png" }));
           logoFinal = up?.url || up?.logo_url || up?.secure_url || null;
-        } catch (e) { console.warn("[nuevo local] no se pudo subir el logo:", e?.message); }
+          if (!logoFinal) throw new Error("sin_url");
+        } catch (e) {
+          console.warn("[nuevo local] no se pudo subir el logo:", e?.message);
+          setAvisoLogo("No se pudo guardar el logo. Cargalo desde Configuración › Editar del local.");
+        }
       }
       const full = { ...biz, props: { ...(biz.props || {}), branding: { ...branding, logo_url: logoFinal } } };
 
@@ -173,6 +194,7 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
             </Suspense>
           ) : (
             <div>
+              {avisoLogo && <p className="nl-aviso">{avisoLogo}</p>}
               <p className="nl-ok">✓ Local creado. Contanos con qué sistema cobra para traer sus ventas y artículos solos. Si no lo tenés a mano, lo conectás después desde <b>Configuración › Conexiones</b>.</p>
               <ConexionesTab businessId={creado.id} themeColor={color} soloPos />
             </div>
@@ -186,14 +208,17 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
         )}
         <style>{`
           .nl-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:10000}
+          /* Mientras el modal está abierto, los desplegables de MUI (selector de POS) van por encima de él */
+          .MuiPopover-root,.MuiMenu-root,.MuiAutocomplete-popper{z-index:10001 !important}
           .nl-modal{width:min(880px,96vw);max-height:92vh;background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.25)}
           .nl-header{height:56px;flex:none;display:grid;place-items:center;border-bottom:1px solid #e5e7eb;position:relative;padding:0 56px}
-          .nl-header h3{margin:0;font-size:1.05rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+          .nl-header h3{margin:0;font-size:1.05rem;font-weight:800;color:#15213E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
           .nl-x{position:absolute;right:10px;top:6px;width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:#64748b;cursor:pointer;border-radius:10px}
           .nl-x:hover{background:#f1f5f9}
           .nl-body{padding:16px;overflow-y:auto;flex:1}
           .nl-cargando{padding:60px 0;text-align:center;color:#64748b}
           .nl-extra{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+          .nl-aviso{margin:0 0 10px;font-size:13.5px;color:#b45309;line-height:1.5}
           .nl-ok{margin:0 0 14px;font-size:14px;color:#15803d;line-height:1.5}
           .nl-footer{flex:none;display:flex;gap:10px;justify-content:flex-end;padding:12px 16px 16px;border-top:1px solid #eef2f7}
           .nl-btn{height:44px;padding:0 18px;border:0;border-radius:10px;font-weight:700;font-size:14px;color:#fff;cursor:pointer;font-family:inherit}
