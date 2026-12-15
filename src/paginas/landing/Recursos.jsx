@@ -28,6 +28,21 @@ const CSS = `
 .rguias{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line);border-radius:18px;}
 .rguias li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 22px;border-top:1px solid var(--line);font-size:16px;color:var(--ink);font-weight:600;}
 .rguias li:first-child{border-top:none;}
+.rguias a{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;color:var(--ink);text-decoration:none;}
+.rguias a:hover{color:var(--skydeep);}
+.rguias a span{font-weight:700;color:var(--skydeep);white-space:nowrap;font-size:15px;}
+.rguias li.prox{color:#8a93a6;}
+.rart{max-width:760px;}
+.rart h2{font-family:'Sora',system-ui,sans-serif;font-size:24px;color:var(--ink);margin:36px 0 12px;letter-spacing:-.2px;}
+.rart h2:first-child{margin-top:0;}
+.rart p{font-size:17px;line-height:1.65;color:var(--body);margin:0 0 14px;}
+.rcalcl{display:flex;align-items:center;gap:16px;margin:30px 0 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;text-decoration:none;color:var(--ink);}
+.rcalcl:hover{box-shadow:0 10px 24px rgba(21,33,62,.08);}
+.rcalcl .ric{font-size:28px;}
+.rcalcl b{font-family:'Sora',system-ui,sans-serif;font-size:17px;display:block;}
+.rcalcl small{font-size:14px;color:var(--body);}
+.rcalcl span.rir{margin-left:auto;font-weight:700;color:var(--skydeep);white-space:nowrap;}
+@media(max-width:600px){.rcalcl{flex-wrap:wrap;} .rcalcl span.rir{margin-left:0;} .rart p{font-size:16px;}}
 .rguias em{font-style:normal;font-size:11.5px;letter-spacing:.5px;text-transform:uppercase;font-weight:700;color:#8a93a6;background:var(--paper);border-radius:99px;padding:4px 10px;white-space:nowrap;}
 .rcalc{background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;box-shadow:0 10px 30px rgba(21,33,62,.06);}
 .rcalc.una{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
@@ -273,6 +288,16 @@ function Aumentar() {
   );
 }
 
+function Guias({ sin }) {
+  return (
+    <ul className="rguias">
+      {RECURSOS.guias.filter((g) => g.slug !== sin || !sin).map((g) => (g.slug
+        ? <li key={g.t}><Link to={`/recursos/${g.slug}`}>{g.t}<span>Leer →</span></Link></li>
+        : <li key={g.t} className="prox">{g.t}<em>Próximamente</em></li>))}
+    </ul>
+  );
+}
+
 const CALCULADORA = { 'precio-de-un-plato': PrecioPlato, 'costo-con-merma': Merma, 'cuanto-aumentar': Aumentar };
 
 function Tarjeta({ h }) {
@@ -286,16 +311,18 @@ function Tarjeta({ h }) {
 export default function Recursos({ pathname, onDemo }) {
   const slug = pathname.replace(/^\/recursos\/?/, '').replace(/\/+$/, '');
   const h = RECURSOS.herramientas.find((x) => x.slug === slug);
+  const guia = !h && RECURSOS.guias.find((x) => x.slug && x.slug === slug);
   const Calc = h && CALCULADORA[h.slug];
-  React.useEffect(() => { document.title = h ? h.title : `${RECURSOS.titulo} · Lazarillo`; }, [h]);
+  const calcGuia = guia && RECURSOS.herramientas.find((x) => x.slug === guia.calc);
+  React.useEffect(() => { document.title = h ? h.title : guia ? guia.title : `${RECURSOS.titulo} · Lazarillo`; }, [h, guia]);
   return (
     <>
       <style>{CSS}</style>
       <section className="asesores ases-top funcs-top">
         <div className="wrap">
-          <div className="kick" style={{ color: 'var(--sky)' }}>{h ? <><Link to="/recursos" style={{ color: 'inherit', textDecoration: 'none' }}>Recursos</Link> · Herramienta gratis</> : 'Recursos'}</div>
-          <h1>{h ? h.t : <>Hacé las cuentas<br /><span>que mueven tu resultado.</span></>}</h1>
-          <p className="sub">{h ? h.d : RECURSOS.bajada}</p>
+          <div className="kick" style={{ color: 'var(--sky)' }}>{h || guia ? <><Link to="/recursos" style={{ color: 'inherit', textDecoration: 'none' }}>Recursos</Link> · {h ? 'Herramienta gratis' : 'Guía'}</> : 'Recursos'}</div>
+          <h1>{h ? h.t : guia ? guia.t : <>Hacé las cuentas<br /><span>que mueven tu resultado.</span></>}</h1>
+          <p className="sub">{h ? h.d : guia ? guia.intro : RECURSOS.bajada}</p>
         </div>
       </section>
       <section className="rec">
@@ -316,14 +343,35 @@ export default function Recursos({ pathname, onDemo }) {
                 <div className="rgrid3">{RECURSOS.herramientas.filter((x) => x.slug !== h.slug).map((x) => <Tarjeta key={x.slug} h={x} />)}</div>
               </div>
             </>
+          ) : guia ? (
+            <>
+              <article className="rart">
+                {guia.secciones.map(([t, ps]) => (
+                  <React.Fragment key={t}><h2>{t}</h2>{ps.map((p) => <p key={p.slice(0, 24)}>{p}</p>)}</React.Fragment>
+                ))}
+                {calcGuia && (
+                  <Link className="rcalcl" to={`/recursos/${calcGuia.slug}`}>
+                    <span className="ric">{calcGuia.ic}</span>
+                    <div><b>{calcGuia.t}</b><small>Hacé la cuenta con tus números, gratis.</small></div>
+                    <span className="rir">Usar →</span>
+                  </Link>
+                )}
+                <div className="rcierre">
+                  <p>{guia.cierre}</p>
+                  <button type="button" className="btn btn-sky" onClick={onDemo} style={{ whiteSpace: 'nowrap' }}>Pedí una demo</button>
+                </div>
+              </article>
+              <div className="rotras">
+                <h2 className="rt">Otras guías</h2>
+                <Guias sin={guia.slug} />
+              </div>
+            </>
           ) : (
             <>
               <h2 className="rt">Herramientas gratis</h2>
               <div className="rgrid3">{RECURSOS.herramientas.map((x) => <Tarjeta key={x.slug} h={x} />)}</div>
               <h2 className="rt">Guías</h2>
-              <ul className="rguias">
-                {RECURSOS.guias.map(([t]) => <li key={t}>{t}<em>Próximamente</em></li>)}
-              </ul>
+              <Guias />
             </>
           )}
         </div>
