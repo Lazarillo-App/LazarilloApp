@@ -82,7 +82,7 @@ const ldScript = (k) => `<script type="application/ld+json">${JSON.stringify({ '
 SEO.recursos = { title: `${RECURSOS.titulo} · Lazarillo`, desc: RECURSOS.bajada, h1: RECURSOS.titulo, p: [RECURSOS.bajada] };
 cuerpo.recursos = () => `<h1>${esc(RECURSOS.titulo)}</h1><p>${esc(RECURSOS.bajada)}</p><h2>Herramientas gratis</h2><ul>`
   + RECURSOS.herramientas.map((h) => `<li><a href="/recursos/${h.slug}">${esc(h.t)}</a>: ${esc(h.d)}</li>`).join('')
-  + `</ul><h2>Guías</h2>${li(RECURSOS.guias.map(([t]) => `${t} (próximamente)`))}`;
+  + `</ul><h2>Guías</h2><ul>${RECURSOS.guias.map((g) => (g.slug ? `<li><a href="/recursos/${g.slug}">${esc(g.t)}</a></li>` : `<li>${esc(g.t)} (próximamente)</li>`)).join('')}</ul>`;
 LD.recursos = [ORG];
 for (const h of RECURSOS.herramientas) {
   const k = `recursos/${h.slug}`;
@@ -91,9 +91,16 @@ for (const h of RECURSOS.herramientas) {
     + `<h2>Otras herramientas</h2><ul>${RECURSOS.herramientas.filter((x) => x !== h).map((x) => `<li><a href="/recursos/${x.slug}">${esc(x.t)}</a></li>`).join('')}</ul>`;
   LD[k] = [ORG, { '@type': 'WebApplication', name: h.t, url: `${SITIO}/${k}`, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'es-AR', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'ARS' }, description: h.desc, publisher: { '@id': `${SITIO}/#org` } }];
 }
+for (const g of RECURSOS.guias.filter((x) => x.slug)) {
+  const k = `recursos/${g.slug}`;
+  SEO[k] = { title: g.title, desc: g.desc, h1: g.t, p: [g.intro] };
+  cuerpo[k] = () => `<article><h1>${esc(g.t)}</h1><p>${esc(g.intro)}</p>${g.secciones.map(([t, ps]) => `<h2>${esc(t)}</h2>${ps.map((x) => `<p>${esc(x)}</p>`).join('')}`).join('')}<p>${esc(g.cierre)}</p>`
+    + (g.calc ? `<p><a href="/recursos/${g.calc}">Calculadora gratis: ${esc(RECURSOS.herramientas.find((x) => x.slug === g.calc).t)}</a></p>` : '') + '</article>';
+  LD[k] = [ORG, { '@type': 'Article', headline: g.t, description: g.desc, inLanguage: 'es-AR', mainEntityOfPage: `${SITIO}/${k}`, image: `${SITIO}/og-lazarillo.png`, author: { '@id': `${SITIO}/#org` }, publisher: { '@id': `${SITIO}/#org` } }];
+}
 
 const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html'],
-  ['recursos', '/recursos', 'recursos.html'], ...RECURSOS.herramientas.map((h) => [`recursos/${h.slug}`, `/recursos/${h.slug}`, `recursos/${h.slug}.html`])];
+  ['recursos', '/recursos', 'recursos.html'], ...[...RECURSOS.herramientas, ...RECURSOS.guias.filter((g) => g.slug)].map((h) => [`recursos/${h.slug}`, `/recursos/${h.slug}`, `recursos/${h.slug}.html`])];
 for (const [k, url, archivo] of RUTAS) {
   const v = SEO[k];
   let html = base;
