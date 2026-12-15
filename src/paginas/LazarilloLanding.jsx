@@ -2,30 +2,36 @@
 // Botón "Ingresar" navega a /login
 // Botones de contacto abren un modal funcional
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 
 import LOGO from '@/assets/brand/logo.png';
 import { BASE } from '@/servicios/apiBase';
 import DOG from '@/assets/brand/anthony.png';
-import { DEMO_COSTOS } from '@/componentes/landing-demos/costos';
-import { DEMO_MOVIL } from '@/componentes/landing-demos/movil';
-import { DEMO_CLIENTES } from '@/componentes/landing-demos/clientes';
-import { DEMO_COBROS } from '@/componentes/landing-demos/cobros';
-import { DEMO_COCINA } from '@/componentes/landing-demos/cocina';
-import { DEMO_CONCILIACION } from '@/componentes/landing-demos/conciliacion';
-import { DEMO_EQUIPO } from '@/componentes/landing-demos/equipo';
-import { DEMO_RESULTADOS } from '@/componentes/landing-demos/resultados';
-import { DEMO_RECETA, DEMO_RECETA_FOTO } from '@/componentes/landing-demos/receta';
-import { DEMO_MOVIL_MES } from '@/componentes/landing-demos/movilmes';
-import { DEMO_MOVIL_NOV } from '@/componentes/landing-demos/movilnov';
-import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
 import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA, SEO, INTEGRACIONES_PAG } from '@/componentes/landing-demos/textos';
 import Recursos from '@/paginas/landing/Recursos';
 import Integraciones from '@/paginas/landing/Integraciones';
+
+// Capturas de «Mirá cómo funciona»: pesan ~420 KB en base64, así que se piden
+// recién cuando la sección se acerca a la pantalla y solo la pestaña que se ve.
+// [cargar, ancho, alto] — el ancho/alto reserva el lugar mientras carga.
+const DEMOS_IMG = {
+  costos: [() => import('@/componentes/landing-demos/costos').then((m) => m.DEMO_COSTOS), 1000, 515],
+  movil: [() => import('@/componentes/landing-demos/movil').then((m) => m.DEMO_MOVIL), 480, 972],
+  clientes: [() => import('@/componentes/landing-demos/clientes').then((m) => m.DEMO_CLIENTES), 900, 446],
+  cobros: [() => import('@/componentes/landing-demos/cobros').then((m) => m.DEMO_COBROS), 900, 480],
+  cocina: [() => import('@/componentes/landing-demos/cocina').then((m) => m.DEMO_COCINA), 900, 296],
+  conciliacion: [() => import('@/componentes/landing-demos/conciliacion').then((m) => m.DEMO_CONCILIACION), 900, 587],
+  equipo: [() => import('@/componentes/landing-demos/equipo').then((m) => m.DEMO_EQUIPO), 1000, 443],
+  resultados: [() => import('@/componentes/landing-demos/resultados').then((m) => m.DEMO_RESULTADOS), 900, 431],
+  receta: [() => import('@/componentes/landing-demos/receta').then((m) => m.DEMO_RECETA), 1100, 716],
+  movilmes: [() => import('@/componentes/landing-demos/movilmes').then((m) => m.DEMO_MOVIL_MES), 480, 652],
+  movilnov: [() => import('@/componentes/landing-demos/movilnov').then((m) => m.DEMO_MOVIL_NOV), 480, 738],
+  movilanual: [() => import('@/componentes/landing-demos/movilanual').then((m) => m.DEMO_MOVIL_ANUAL), 480, 652],
+};
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -254,6 +260,8 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .dbody{display:grid;grid-template-columns:1fr 330px;gap:28px;align-items:start;}
 .dshot{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(21,33,62,.18);border:1px solid var(--line);background:#fff;}
 .dshot img{display:block;width:100%;height:auto;}
+.dshot .dcarga{width:100%;background:linear-gradient(100deg,#f3f6f9 30%,#e9eff4 50%,#f3f6f9 70%);background-size:200% 100%;animation:dcarga 1.2s linear infinite;}
+@keyframes dcarga{to{background-position:-200% 0;}}
 .dshot img.dfoto{position:absolute;object-fit:cover;border-radius:6%;box-shadow:0 2px 8px rgba(21,33,62,.18);}
 .ncaja{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 18px 50px rgba(21,33,62,.12);}
 .ntit{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px;}
@@ -471,9 +479,9 @@ function BandaClientes() {
 // x / y = dónde va cada punto, en % de la imagen.
 // Sección «Ninguna eficiencia compensa un precio mal puesto».
 const PALANCA = [
-  { t: 'Hoy', precio: '$ 15.000', merca: '$ 5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
-  { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
-  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 26.9, txt: 'Adentro, con aire', tono: 'bien' },
+  { t: 'Hoy', precio: '$ 15.000', merca: '$ 5.250', pct: 35, txt: 'Pasado del límite', tono: 'mal' },
+  { t: 'Conseguís la carne 10 % más barata', precio: '$ 15.000', merca: '$ 4.725', pct: 31.5, txt: 'Mejora, pero sigue arriba', tono: 'mal' },
+  { t: 'Ponés bien el precio', precio: '$ 19.500', merca: '$ 5.250', pct: 26.9, txt: 'Adentro, con aire', tono: 'bien' },
 ];
 // «Las noticias de tu negocio» (Diego 07/12/2026): las del Inicio de la app, con fotos de ejemplo.
 // Números cambiados; fotos de platos de un negocio cliente, sin su nombre.
@@ -553,20 +561,20 @@ const demos = [
       { t: 'Solo con datos reales', d: 'Una suba sale de la mediana de tus compras, no de una sola factura. Sin historia suficiente, no avisa.' },
       { t: 'Por sector, con una acción', d: 'Compras, ventas, recetas: cada noticia te lleva directo a lo que tenés que mirar.' },
     ] },
-  { id: 'costos', tab: 'Costos y precios', img: DEMO_COSTOS, alt: 'Tabla de artículos con costo, precio y costo % contra el objetivo',
+  { id: 'costos', tab: 'Costos y precios', img: 'costos', alt: 'Tabla de artículos con costo, precio y costo % contra el objetivo',
     pasos: [
       { x: 48.5, y: 8, t: 'Cuánto te cuesta cada plato', d: 'Sale de su receta y se actualiza con cada compra. Debajo, el precio que necesitás para llegar a tu objetivo.' },
       { x: 70.0, y: 7, t: 'Qué parte del precio se va en mercadería', d: 'Contra tu objetivo, plato por plato. En rojo, lo que se pasó.' },
       { x: 85.5, y: 3.5, t: 'El precio nuevo, de un toque', d: 'Sugerencias de actualización de precios que podés tomar con un clic. También podés subir un % a todo un rubro, agrupación o menú.' },
     ] },
-  { id: 'receta', tab: 'Recetas', img: DEMO_RECETA, foto: DEMO_RECETA_FOTO, alt: 'Modal de receta con foto, ingredientes, costo, % de costo y precio sugerido',
+  { id: 'receta', tab: 'Recetas', img: 'receta', foto: { src: 'https://res.cloudinary.com/dswq8sjxr/image/upload/w_320,h_320,c_fill,q_auto,f_auto/v1796313561/lazarillo/recetas/475/receta_1839_1796313560796_0.jpg', left: 1.94, top: 1.73, width: 10.6, height: 16.29 }, alt: 'Modal de receta con foto, ingredientes, costo, % de costo y precio sugerido',
     pasos: [
       { x: 2, y: 37, t: 'Cada ingrediente con su costo', d: 'Se actualiza solo con la última compra de cada insumo, también los elaborados.' },
       { x: 2, y: 88, t: 'Cuánto te cuesta el plato', d: 'El costo total y qué parte del precio se va en mercadería, contra tu objetivo.' },
       { x: 41, y: 88, t: 'El precio que necesitás', d: 'El sugerido para llegar a tu objetivo, y lo que te queda por comensal.' },
       { x: 77, y: 19.5, t: 'Producto, promoción o servicio', d: 'Cada artículo con su receta, su ficha y su foto, en un solo lugar.' },
     ] },
-  { id: 'resultados', tab: 'Resultados', img: DEMO_RESULTADOS, alt: 'Estado de resultados con mix, canasta, proyección y gastos por rubro',
+  { id: 'resultados', tab: 'Resultados', img: 'resultados', alt: 'Estado de resultados con mix, canasta, proyección y gastos por rubro',
     pasos: [
       { x: 1.5, y: 9, t: 'Cómo cerraste el mes', d: 'Food cost, personal y el mix de los dos, contra el mes anterior.' },
       { x: 22, y: 9, t: 'Tu canasta, tu inflación', d: 'Cuánto subieron tus costos de verdad, no los del INDEC.' },
@@ -574,26 +582,26 @@ const demos = [
       { x: 1.5, y: 52, t: 'Cada gasto, contra lo de siempre', d: 'El estado de resultados por rubro y por mes: lo que se dispara se ve en color.' },
     ] },
   { id: 'movil', tab: 'En el celular', movil: true, nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.', vistas: [
-      { sub: 'Inicio', img: DEMO_MOVIL, movil: true, alt: 'Tablero de resultados del dueño en el celular',
+      { sub: 'Inicio', img: 'movil', movil: true, alt: 'Tablero de resultados del dueño en el celular',
         nota: '100% web: lo abrís en el celular o en la compu, sin instalar nada.',
         pasos: [
           { x: 4, y: 22.5, t: 'Cómo vas a cerrar el mes', d: 'Ventas y gastos proyectados al cierre, con lo real hasta hoy.' },
           { x: 4, y: 42, t: 'Food cost, personal y mix', d: 'Contra el mes anterior, y cuánta plata es la diferencia.' },
           { x: 4, y: 80.5, t: 'Cada gasto, por rubro', d: 'Cuánto se lleva cada rubro de lo que vendés.' },
         ] },
-    { sub: 'Mes a mes', img: DEMO_MOVIL_MES, alt: 'Ventas de los últimos 6 meses en el celular, con el mes en curso proyectado',
+    { sub: 'Mes a mes', img: 'movilmes', alt: 'Ventas de los últimos 6 meses en el celular, con el mes en curso proyectado',
       pasos: [
         { x: 4, y: 23, t: 'Tus ventas, mes a mes', d: 'En pesos, tickets o cubiertos; de 3 a 12 meses.' },
         { x: 88, y: 57, t: 'El mes en curso, proyectado', d: 'Lo rayado es lo que falta vender para el cierre, según cómo venís.' },
         { x: 4, y: 81, t: 'Contra tu promedio', d: 'La línea punteada es el promedio de los meses cerrados.' },
       ] },
-    { sub: 'Noviembre año a año', img: DEMO_MOVIL_NOV, alt: 'Ventas de cada noviembre de los últimos 6 años en pesos de hoy',
+    { sub: 'Noviembre año a año', img: 'movilnov', alt: 'Ventas de cada noviembre de los últimos 6 años en pesos de hoy',
       pasos: [
         { x: 4, y: 40, t: 'Elegís el mes', d: 'Por ejemplo noviembre: ves todos los noviembres de tu negocio.' },
         { x: 52, y: 57, t: 'Cada noviembre, año contra año', d: 'En pesos de hoy, ajustados por inflación: comparás de verdad.' },
         { x: 94, y: 69, t: 'Este año contra los anteriores', d: 'Y contra el promedio de los años cerrados.' },
       ] },
-    { sub: 'Año contra año', img: DEMO_MOVIL_ANUAL, alt: 'Ventas acumuladas del año contra el mismo período de años anteriores',
+    { sub: 'Año contra año', img: 'movilanual', alt: 'Ventas acumuladas del año contra el mismo período de años anteriores',
       pasos: [
         { x: 4, y: 41, t: 'Lo que va del año', d: 'Del 1 de enero a hoy, contra el mismo período de cada año.' },
         { x: 94, y: 66, t: 'Cómo viene este año', d: 'Todo en pesos de hoy, para que la inflación no te engañe.' },
@@ -601,19 +609,19 @@ const demos = [
       ] },
   ] },
   { id: 'mp', tab: 'Mercado Pago', nota: 'Todo lo que pasa por Mercado Pago: quién te compra, cuánto te cuesta cobrar y si cada venta entró.', vistas: [
-      { sub: 'Clientes', img: DEMO_CLIENTES, alt: 'Clientes que pagaron por Mercado Pago, con segmentos y días sin venir',
+      { sub: 'Clientes', img: 'clientes', alt: 'Clientes que pagaron por Mercado Pago, con segmentos y días sin venir',
         pasos: [
           { x: 40.5, y: 12.8, t: 'Quién vuelve y quién no', d: 'Los que te pagan por Mercado Pago: cuántos repiten y su ticket promedio.' },
           { x: 20.5, y: 28.7, t: 'Clientes en riesgo', d: 'Frecuentes, nuevos, dormidos: sabés a quién llamar antes de perderlo.' },
           { x: 62.0, y: 35, t: 'Hace cuánto no vienen', d: 'Los días sin venir de cada uno. Exportás la lista para tus campañas.' },
         ] },
-      { sub: 'Cobros', img: DEMO_COBROS, alt: 'Movimientos de Mercado Pago con comisiones, impuestos y neto',
+      { sub: 'Cobros', img: 'cobros', alt: 'Movimientos de Mercado Pago con comisiones, impuestos y neto',
         pasos: [
           { x: 16.5, y: 24.4, t: 'Lo que te cuesta cobrar', d: 'Las comisiones de Mercado Pago, por medio de cobro.' },
           { x: 31.5, y: 24.4, t: 'Impuestos y retenciones', d: 'Todo lo que te descuentan, sumado y en % de lo cobrado.' },
           { x: 74.3, y: 52.5, t: 'Cada cobro, chequeado', d: 'Importe, comisión, impuestos y neto de cada operación. Se trae solo todos los días.' },
         ] },
-      { sub: 'Conciliación', img: DEMO_CONCILIACION, alt: 'Conciliación de las ventas del POS con los cobros del banco',
+      { sub: 'Conciliación', img: 'conciliacion', alt: 'Conciliación de las ventas del POS con los cobros del banco',
         pasos: [
           { x: 2.5, y: 37.8, t: 'Tus ventas y tus cobros, lado a lado', d: 'Lo que vendiste en el POS de un lado y lo que entró al banco del otro.' },
           { x: 11, y: 43.3, t: 'Se concilian solos', d: 'Por cupón, por importe o por hora: Lazarillo cruza cada venta con su cobro.' },
@@ -621,14 +629,14 @@ const demos = [
           { x: 81, y: 22.9, t: 'Lo que falta, a la vista', d: 'Lo pendiente de cada lado y la diferencia, para resolverlo a mano.' },
         ] },
   ] },
-  { id: 'cocina', tab: 'Cocina', img: DEMO_COCINA, alt: 'Tablero de cocina en modo armar, con los platos y sus ingredientes por color',
+  { id: 'cocina', tab: 'Cocina', img: 'cocina', alt: 'Tablero de cocina en modo armar, con los platos y sus ingredientes por color',
     pasos: [
       { x: 83.0, y: 6.5, t: 'Elegís los platos', d: 'Con «+ Productos» armás la plaza: ensaladas, parrilla, postres.' },
       { x: 2.5, y: 37, t: 'Los ordenás arrastrando', d: 'Cada ingrediente con su cantidad, en el orden en que se arma el plato.' },
       { x: 18.0, y: 33, t: 'Colores que se ven de lejos', d: 'Tocás un color para cambiarlo: el equipo reconoce cada ingrediente de un vistazo.' },
       { x: 78.0, y: 6.5, t: 'Directo a la TV de la cocina', d: 'La vinculás a la TV y se actualiza sola.' },
     ] },
-  { id: 'equipo', tab: 'Equipo', img: DEMO_EQUIPO, alt: 'Cronograma semanal del salón con turnos, horas y francos',
+  { id: 'equipo', tab: 'Equipo', img: 'equipo', alt: 'Cronograma semanal del salón con turnos, horas y francos',
     pasos: [
       { x: 22.0, y: 26, t: 'La semana armada en minutos', d: 'Cada persona en su turno, con puesto, horario y feriados.' },
       { x: 72.5, y: 14.5, t: 'Días y horas de cada uno', d: 'En la semana y en el mes, para saber cuánto te cuesta abrir.' },
@@ -682,28 +690,47 @@ function ComoFunciona() {
   const [sub, setSub] = useState(0);
   const g = demos[tab];
   const d = g.vistas ? { ...g, ...g.vistas[sub] } : g;
+  const secRef = useRef(null);
+  const [cerca, setCerca] = useState(false);
+  const [imgs, setImgs] = useState({});
+  useEffect(() => {
+    const el = secRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setCerca(true); return undefined; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setCerca(true); io.disconnect(); } }, { rootMargin: '800px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const pedir = (k) => {
+    if (!k || !DEMOS_IMG[k]) return;
+    DEMOS_IMG[k][0]().then((src) => setImgs((p) => (p[k] ? p : { ...p, [k]: src }))).catch(() => {});
+  };
+  useEffect(() => { if (cerca) pedir(d.img); }, [cerca, d.img]);
+  const previa = (x) => { if (cerca) { pedir(x.img); (x.vistas || []).forEach((v) => pedir(v.img)); } };
+  const [anch, alto] = (DEMOS_IMG[d.img] || []).slice(1);
   return (
-    <section className="demo" id="como-funciona">
+    <section className="demo" id="como-funciona" ref={secRef}>
       <div className="wrap">
         <div className="kick">Mirá cómo funciona</div>
         <h2>Lo que ves todos los días con Lazarillo.</h2>
         <div className="dtabs" role="tablist">
           {demos.map((x, i) => (
-            <button key={x.id} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onClick={() => { setTab(i); setPaso(0); setSub(0); }}>{x.tab}</button>
+            <button key={x.id} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onMouseEnter={() => previa(x)} onFocus={() => previa(x)} onTouchStart={() => previa(x)} onClick={() => { setTab(i); setPaso(0); setSub(0); }}>{x.tab}</button>
           ))}
         </div>
         {g.vistas && (
           <div className="dsubs" role="tablist">
             {g.vistas.map((v, i) => (
-              <button key={v.sub} role="tab" aria-selected={i === sub} className={i === sub ? 'on' : ''} onClick={() => { setSub(i); setPaso(0); }}>{v.sub}</button>
+              <button key={v.sub} role="tab" aria-selected={i === sub} className={i === sub ? 'on' : ''} onMouseEnter={() => previa(v)} onClick={() => { setSub(i); setPaso(0); }}>{v.sub}</button>
             ))}
           </div>
         )}
         <div className="dbody">
           {d.noticias ? <Noticias /> : (
           <div className={'dshot' + (d.movil ? ' movil' : '')}>
-            <img src={d.img} alt={d.alt} loading="lazy" />
-            {d.foto && <img className="dfoto" src={d.foto.src} alt="" loading="lazy" style={{ left: d.foto.left + '%', top: d.foto.top + '%', width: d.foto.width + '%', height: d.foto.height + '%' }} />}
+            {imgs[d.img]
+              ? <img src={imgs[d.img]} alt={d.alt} width={anch} height={alto} />
+              : <div className="dcarga" role="img" aria-label={d.alt} style={{ aspectRatio: anch + ' / ' + alto }} />}
+            {d.foto && imgs[d.img] && <img className="dfoto" src={d.foto.src} alt="" loading="lazy" style={{ left: d.foto.left + '%', top: d.foto.top + '%', width: d.foto.width + '%', height: d.foto.height + '%' }} />}
             {d.pasos.map((p, i) => (
               <button key={i} className={'dpin' + (i === paso ? ' on' : '')} style={{ left: p.x + '%', top: p.y + '%' }} onClick={() => setPaso(i)} aria-label={p.t}>{i + 1}</button>
             ))}
