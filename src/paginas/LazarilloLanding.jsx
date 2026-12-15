@@ -24,6 +24,7 @@ import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
 import { funcionalidades, integraciones, servicios, preguntas, COMANDAS } from '@/componentes/landing-demos/textos';
+import Recursos from '@/paginas/landing/Recursos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -861,8 +862,10 @@ export default function LazarilloLanding() {
   // Tres sectores: El sistema (/), Funcionalidades (/funcionalidades) y Asesoría (/asesoria).
   const enAsesoria = pathname.startsWith('/asesoria');
   const enFuncs = pathname.startsWith('/funcionalidades');
-  const enSistema = !enAsesoria && !enFuncs;
-  const sectores = [['/', 'El sistema', enSistema], ['/funcionalidades', 'Funcionalidades', enFuncs], ['/asesoria', 'Asesoría', enAsesoria]];
+  // Recursos (Diego 15/12/2026, SEO): herramientas gratis y guías, cada una con su dirección.
+  const enRecursos = pathname.startsWith('/recursos');
+  const enSistema = !enAsesoria && !enFuncs && !enRecursos;
+  const sectores = [['/', 'El sistema', enSistema], ['/funcionalidades', 'Funcionalidades', enFuncs], ['/recursos', 'Recursos', enRecursos], ['/asesoria', 'Asesoría', enAsesoria]];
   const [showModal, setShowModal] = useState(false);
   const [menu, setMenu] = useState(false);
   React.useEffect(() => { window.scrollTo(0, 0); setMenu(false); }, [pathname]);
@@ -872,7 +875,7 @@ export default function LazarilloLanding() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
-      {!enFuncs && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
+      {!enFuncs && !enRecursos && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
 
       {showModal && <ContactModal onClose={() => setShowModal(false)} />}
 
@@ -1143,6 +1146,8 @@ export default function LazarilloLanding() {
 
       {enFuncs && <Funcionalidades />}
 
+      {enRecursos && <Recursos pathname={pathname} onDemo={openModal} />}
+
       {enAsesoria && (
         <>
       {/* ASESORES: el valor humano */}
@@ -1251,7 +1256,7 @@ export default function LazarilloLanding() {
         <div className="wrap">
           <img src={LOGO} alt="Lazarillo" />
           <div className="flinks">
-            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
+            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
           </div>
           <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a><br />© Lazarillo · Conectamos con lo que no ves</div>
         </div>
