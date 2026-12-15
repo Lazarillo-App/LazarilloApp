@@ -294,7 +294,7 @@ export default function Recursos({ pathname, onDemo }) {
       <section className="asesores ases-top funcs-top">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>{h ? <><Link to="/recursos" style={{ color: 'inherit', textDecoration: 'none' }}>Recursos</Link> · Herramienta gratis</> : 'Recursos'}</div>
-          <h2>{h ? h.t : <>Hacé las cuentas<br /><span>que mueven tu resultado.</span></>}</h2>
+          <h1>{h ? h.t : <>Hacé las cuentas<br /><span>que mueven tu resultado.</span></>}</h1>
           <p className="sub">{h ? h.d : RECURSOS.bajada}</p>
         </div>
       </section>
