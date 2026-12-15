@@ -15,7 +15,7 @@ import { BusinessesAPI, httpBiz, RecetasAPI, PriceConfigAPI } from "../servicios
 import { BASE, api } from "../servicios/apiBase";
 import { applyCreateGroup, applyAppend, applyRemove, applyMove } from '../utils/groupMutations';
 import { obtenerAgrupaciones, actualizarAgrupacion, eliminarAgrupacion } from "../servicios/apiAgrupaciones";
-import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar, esNuevosGroup, NUEVOS_CANTIDAD, A_REVISAR_ID, grupoARevisar } from '../utils/articuloGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup as isDiscontinuadosGroup, esTop20Group, esPromoGroup, esVendenPocoGroup, esARevisarGroup, esVistaVentas, motivoARevisar, DIAS_SIN_VENTAS, esNuevosGroup, NUEVOS_CANTIDAD, A_REVISAR_ID, grupoARevisar } from '../utils/articuloGruposEspeciales';
 import { ensureTop20 } from '../servicios/apiAgrupacionesTodo';
 import { emitGroupsChanged } from "../utils/groupsBus";
 import { buildAgrupacionesIndex, findGroupsForQuery } from '../servicios/agrupacionesIndex';
@@ -1819,10 +1819,42 @@ export default function ArticulosMain(props) {
   // «A revisar» (Diego 30/11, #167): artículos con la receta o el costo sospechoso. Mismo costo que la
   // tabla (receta ÷ porciones; si no tiene receta, el costo del POS) y mismo precio (el de la lista de la
   // sucursal elegida, si hay). Sin discontinuados. id → motivo ('supera' | 'alto' | 'sinCosto').
+  // «Sin ventas en más de 90 días» (Diego 14/12/2026): lo vendido en los últimos 90 días, sin importar el
+  // período elegido arriba, y las altas recientes (las de menos de 90 días no cuentan: no tuvieron tiempo).
+  // Sin ninguna venta en esos 90 días (negocio nuevo o sin POS) no se marca nada.
+  const [ventas90, setVentas90] = useState(null); // { vendidos: Set, recientes: Set }
+  useEffect(() => {
+    if (!activeBizId) { setVentas90(null); return; }
+    let cancel = false;
+    const hoy = new Date();
+    const desde = new Date(hoy.getTime() - DIAS_SIN_VENTAS * 86400000);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const h = { headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, 'X-Business-Id': String(activeBizId) } };
+    Promise.all([
+      fetch(`${BASE}/businesses/${activeBizId}/sales/summary?from=${iso(desde)}&to=${iso(hoy)}`, h).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${BASE}/businesses/${activeBizId}/nuevos`, h).then((r) => (r.ok ? r.json() : null)),
+    ]).then(([v, n]) => {
+      if (cancel) return;
+      const filas = Array.isArray(v) ? v : (Array.isArray(v?.items) ? v.items : []);
+      const vendidos = new Set();
+      for (const r of filas) {
+        const id = Number(r.article_id ?? r.articuloId ?? r.articulo_id ?? r.id);
+        // Las salidas de stock sin venta (stock_qty) también cuentan: el artículo se mueve (combos, consumo).
+        if (Number.isFinite(id) && id !== 0 && ((Number(r.total_qty ?? r.qty) || 0) > 0 || (Number(r.total_amount ?? r.amount) || 0) > 0 || (Number(r.stock_qty) || 0) > 0)) vendidos.add(id);
+      }
+      const recientes = new Set((n?.articulos || [])
+        .filter((x) => new Date(x.alta).getTime() > desde.getTime()).map((x) => Number(x.id)));
+      setVentas90({ vendidos, recientes });
+    }).catch(() => { if (!cancel) setVentas90(null); });
+    return () => { cancel = true; };
+  }, [activeBizId]);
+
   const aRevisar = useMemo(() => {
     const m = new Map();
+    const conHistoria = ventas90 && ventas90.vendidos.size > 0;
     for (const [id, meta] of metaById) {
       if (effectiveDiscIds.has(id)) continue;
+      if (conHistoria && !ventas90.vendidos.has(id) && !ventas90.recientes.has(id)) { m.set(id, 'sinVentas'); continue; }
       const rec = recetasCostosVista[String(id)] || recetasCostosVista[id];
       const costo = rec && Number(rec.costoTotal) > 0
         ? (Number(rec.porciones) > 1 ? rec.costoTotal / rec.porciones : Number(rec.costoTotal))
@@ -1834,10 +1866,10 @@ export default function ArticulosMain(props) {
       if (motivo) m.set(id, motivo);
     }
     return m;
-  }, [metaById, effectiveDiscIds, recetasCostosVista, preciosSucursal, ventasMap]);
+  }, [metaById, effectiveDiscIds, recetasCostosVista, preciosSucursal, ventasMap, ventas90]);
   const aRevisarIds = useMemo(() => new Set(aRevisar.keys()), [aRevisar]);
   const resumenARevisar = useMemo(() => {
-    const porMotivo = { supera: 0, alto: 0, sinCosto: 0 };
+    const porMotivo = { sinVentas: 0, supera: 0, alto: 0, sinCosto: 0 };
     let montoSinCosto = 0;
     for (const [id, mot] of aRevisar) {
       porMotivo[mot] += 1;
