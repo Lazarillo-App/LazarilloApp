@@ -181,6 +181,32 @@ const netoTxt = (x) => (sinIvaDe(x) ? (x.letra ? `${x.letra} · sin IVA` : 'sin 
 // Precio de este negocio y, en la misma grilla y con las mismas columnas, los otros negocios que lo pagan
 // distinto (Diego 11/12/2026: «justo debajo de por litro, por pack…, alinear neto e IVA; solo los que lo pagan
 // más barato o más caro, no los que pagan lo mismo»). Todo sin impuestos; «con IVA» = neto + la alícuota de acá.
+// Teléfono, WhatsApp (celular) y mail del proveedor, tocables. Solo lo que haya cargado.
+const soloDigitos = (t) => String(t || '').replace(/\D/g, '');
+function ContactoProveedor({ c, proveedor, alto = 32 }) {
+  const wa = soloDigitos(c.celular);
+  const links = [
+    c.telefono && { href: `tel:${soloDigitos(c.telefono)}`, t: `☎ ${c.telefono}` },
+    wa && { href: `https://wa.me/${wa.startsWith('54') ? wa : `549${wa.replace(/^0/, '')}`}`, t: `WhatsApp ${c.celular}` },
+    c.email && { href: `mailto:${c.email}`, t: `✉ ${c.email}` },
+  ].filter(Boolean);
+  return (
+    <span style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '0 10px 8px' }}>
+      <span style={{ fontSize: 11.5, color: T.txt2 }}>
+        {proveedor ? <b style={{ color: T.txt }}>{proveedor}</b> : 'Proveedor'}{c.nombre ? ` · ${c.nombre}` : ''}{c.localidad ? ` · ${c.localidad}` : ''}
+      </span>
+      {links.map((l) => (
+        <a key={l.href} href={l.href} target={l.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            display: 'inline-flex', alignItems: 'center', minHeight: alto, padding: '0 10px', borderRadius: alto / 2,
+            border: `1px solid ${T.line}`, background: '#fff', color: T.celesteDeep, fontSize: 12.5, fontWeight: 600, textDecoration: 'none',
+          }}>{l.t}</a>
+      ))}
+    </span>
+  );
+}
+
 const PAGADO = '#1a9c6e';
 const CALCULADO = '#d32f2f';
 function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
@@ -248,6 +274,8 @@ function GrillaPrecios({ ins, ult, porEnvase, otros = [], alicuota = 0 }) {
                   <span style={{ ...celda, fontSize: 14, color: T.txt2 }}>{precio(o.neto)}</span>
                   <span style={{ ...celda, fontSize: 14, fontWeight: 700, color: CALCULADO }}>{conIva(o.neto) != null ? precio(conIva(o.neto)) : <span style={{ color: T.txt3, fontWeight: 400 }}>—</span>}</span>
                   <span style={{ ...celda, fontSize: 12.5, fontWeight: 700, color: T.txt }}>{barato ? '▼' : '▲'} {pctTxt(o.dif)}</span>
+                  {/* Contacto del proveedor del que lo paga menos (Diego 15/12/2026: «teléfono, mail o ambos, lo que haya»). */}
+                  {barato && o.contacto && <ContactoProveedor c={o.contacto} proveedor={o.proveedor} alto={angosto ? 44 : 32} />}
                 </div>
               );
             })}
@@ -351,8 +379,8 @@ function Ficha({ insumoId, onVolver, celular, porEnvase, onModo, enLinea }) {
               <GrillaPrecios
                 ins={ins} ult={acaEnvase.ultima} porEnvase={porEnvase} alicuota={d.alicuota || 0}
                 otros={[
-                  ...otros.filter((n) => n.ultima).map((n) => ({ nombre: n.nombre, neto: n.ultima.precioNeto, det: ['tuyo', fechaCorta(n.ultima.fecha), n.ultima.proveedor] })),
-                  ...(d.otrosClientes || []).map((o) => ({ nombre: o.negocio, neto: o.precioNeto, det: [o.insumo && `«${o.insumo}»`, fechaCorta(o.fecha), o.proveedor] })),
+                  ...otros.filter((n) => n.ultima).map((n) => ({ nombre: n.nombre, neto: n.ultima.precioNeto, det: ['tuyo', fechaCorta(n.ultima.fecha), n.ultima.proveedor], proveedor: n.ultima.proveedor, contacto: n.ultima.contacto })),
+                  ...(d.otrosClientes || []).map((o) => ({ nombre: o.negocio, neto: o.precioNeto, det: [o.insumo && `«${o.insumo}»`, fechaCorta(o.fecha), o.proveedor], proveedor: o.proveedor, contacto: o.contacto })),
                 ]}
               />
               {/* Desplegada en la lista, la última compra ya está en «Últimas compras». */}
