@@ -696,7 +696,7 @@ export default function RecetaModal({
   }, []);
   const [tabResuelto, setTabResuelto] = useState(true);
   // Lee el tab ACTUAL sin ser dependencia del efecto de abajo (si lo fuera, un
-  // click manual en una pestaña re-dispararía esta resolución y la pisaría).
+  // click manual en una pestaña re-disparía esta resolución y la pisaría).
   const tabRef = useRef(tab);
   useEffect(() => { tabRef.current = tab; }, [tab]);
   // true mientras no se resolvió ningún insumo todavía en esta apertura del
@@ -1917,6 +1917,7 @@ export default function RecetaModal({
       setError(`Hay ${itemsConUnidadRota.length} ingrediente(s) con una unidad que ya no es válida — elegí otra unidad en ${itemsConUnidadRota.length === 1 ? 'esa fila' : 'esas filas'} (quedaron marcadas en naranja) antes de guardar.`);
       return;
     }
+
     // ── Esto es la receta propia de un insumo ELABORADO y cambié su rendimiento/
     // Equivalente: si eso deja sin una unidad válida a ingredientes de OTRAS recetas
     // que usan este insumo, avisar ANTES de guardar — quien edita tiene que saber qué
@@ -3596,6 +3597,7 @@ export default function RecetaModal({
               );
             })()}
           </Box>
+
           {/* Pie de costos fijo (no scrollea con los ingredientes): solo donde antes se veía, la receta;
               no en Merma/Compras/Equivalencias/Uso, ni cargando, ni en el selector o el cartel del insumo. */}
           {pieVisible && !consultaCel && (
