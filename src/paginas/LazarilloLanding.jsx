@@ -23,7 +23,7 @@ import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS } from '@/componentes/landing-demos/textos';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA } from '@/componentes/landing-demos/textos';
 import Recursos from '@/paginas/landing/Recursos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
@@ -115,6 +115,7 @@ footer{background:#0C0B16;color:rgba(255,255,255,.6);padding:34px 0;}
 footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;}
 footer img{height:34px;}
 footer .c span{color:var(--sky);font-weight:600;}
+footer .c span.reg{color:rgba(255,255,255,.45);font-weight:400;font-size:12.5px;}
 footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .navactions{display:flex;gap:10px;align-items:center;}
 .marquee{background:var(--navy);overflow:hidden;padding:15px 0;border-top:1px solid rgba(255,255,255,.07);}
@@ -1258,7 +1259,7 @@ export default function LazarilloLanding() {
           <div className="flinks">
             <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
           </div>
-          <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a><br />© Lazarillo · Conectamos con lo que no ves</div>
+          <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
         </div>
       </footer>
 
