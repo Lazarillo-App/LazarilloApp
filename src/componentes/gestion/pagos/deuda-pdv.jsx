@@ -477,10 +477,12 @@ function FormPago({ modo, ops, origenLabel, guardando, barra, onCancel, onConfir
         : modo.tipo === "editar" ? `Editar ${numeroOP(modo.pago.id)}` : `Pago a ${origenLabel}`;
     const aCuentaNuevo = modo.tipo === "elegidos" && !opElegida ? valorActual - modo.importe : 0;
     const etiqueta = "w-12 shrink-0 text-muted-foreground";
-    const contenido = (<div className="flex items-start gap-4">
+    // Se acomoda al ancho de la barra (Diego 15/12/2026: en el modal de impagas, Fecha quedaba debajo de
+    // Confirmar): el título va en su renglón y los campos en 3, 2 o 1 columna según el lugar.
+    const contenido = (<div className="@container"><div className="flex flex-col @[48rem]:flex-row @[48rem]:items-start gap-3 @[48rem]:gap-4">
       <div className="min-w-0 flex-1">
-        <div className="grid w-fit grid-cols-[auto_auto_auto_auto] items-center gap-x-5 gap-y-2 text-sm">
-          <div className="flex items-baseline gap-2 pr-2">
+        <div className="grid w-full @[34rem]:w-fit grid-cols-1 @[34rem]:grid-cols-[auto_auto] @[56rem]:grid-cols-[auto_auto_auto] items-center gap-x-5 gap-y-2 text-sm">
+          <div className="flex flex-wrap items-baseline gap-x-2 @[34rem]:col-span-2 @[56rem]:col-span-3">
             <b className="whitespace-nowrap">{titulo}</b>
             {modo.tipo === "elegidos" && <span className="tabular-nums text-muted-foreground whitespace-nowrap">Saldo {fmtPesos(modo.importe)}</span>}
           </div>
@@ -500,7 +502,7 @@ function FormPago({ modo, ops, origenLabel, guardando, barra, onCancel, onConfir
           {!opElegida ? (<label className="flex items-center gap-1.5"><span className="text-muted-foreground">Fecha</span>
               <FechaInput value={fecha} onChange={setFecha} className={cn(input, "w-32 tabular-nums")}/>
             </label>) : <span />}
-          {conId && (<label className="col-start-3 flex items-center gap-1.5"><span className={etiqueta}>ID</span>
+          {conId && (<label className="@[56rem]:col-start-2 flex items-center gap-1.5"><span className={etiqueta}>ID</span>
               <input value={referencia} onChange={(e) => setReferencia(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())} placeholder="opcional" className={cn(input, "w-56 font-mono")}/>
             </label>)}
         </div>
@@ -518,7 +520,7 @@ function FormPago({ modo, ops, origenLabel, guardando, barra, onCancel, onConfir
         </div>
         {error && <div className="mt-1.5 text-xs text-destructive">{error}</div>}
       </div>
-      <div className="flex shrink-0 flex-col gap-1.5">
+      <div className="flex shrink-0 flex-row @[48rem]:flex-col gap-1.5">
         <button type="button" disabled={guardando} onClick={confirmar} className="h-8 min-w-28 px-3 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-sm disabled:opacity-40">
           {opElegida ? `Imputar ${numeroOP(opElegida.id)}` : "Confirmar"}
         </button>
@@ -526,7 +528,7 @@ function FormPago({ modo, ops, origenLabel, guardando, barra, onCancel, onConfir
           {modo.tipo === "elegidos" ? "Limpiar" : "Cancelar"}
         </button>
       </div>
-    </div>);
+    </div></div>);
     // Al pie del modal, siempre a la vista: no corre la tabla ni tapa lo que se tilda.
     if (barra) {
         return createPortal(<div className="border-t border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950 px-5 py-3 shadow-[0_-4px_10px_rgba(0,0,0,0.06)]">
