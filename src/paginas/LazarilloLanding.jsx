@@ -23,6 +23,7 @@ import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS } from '@/componentes/landing-demos/textos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -181,6 +182,8 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .integra .fhead{background:transparent;padding:0 2px 2px;margin-bottom:0;color:var(--skydeep);letter-spacing:1.5px;font-size:12px;}
 .iotro{border-style:dashed;cursor:pointer;text-align:left;font:inherit;}
 .iotro:hover{border-color:var(--sky);}
+.icomanda{margin:22px 0 0;max-width:760px;font-size:16px;line-height:1.55;color:var(--body);}
+.icomanda b{color:var(--ink);font-family:'Sora',system-ui,sans-serif;}
 .iotro .mk{color:var(--skydeep);}
 @media(max-width:1100px){.igrupo{grid-template-columns:repeat(2,1fr);}}
 .icard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px;display:flex;align-items:center;gap:16px;}
@@ -624,51 +627,8 @@ const demos = [
     ] },
 ];
 
-// Funcionalidades al estilo del menú de Yurest (Diego 15/11/2026). «pronto» = próximamente.
-const funcionalidades = [
-  { g: 'Rentabilidad', it: [['📊', 'Food cost y costo mix'], ['🍽️', 'Ingeniería de menú'], ['🧾', 'Recetas y costos'], ['🏷️', 'Política de precios'], ['🧺', 'Tu canasta (inflación propia)'], ['📈', 'Resultados y proyección']] },
-  { g: 'Administración', it: [['🛒', 'Compras y gastos'], ['📦', 'Proveedores y cuenta corriente'], ['📝', 'Notas de pedido', 1], ['🚚', 'Recepción de mercadería', 1], ['🏦', 'Conciliación bancaria'], ['🤖', 'Escáner IA de facturas', 1]] },
-  { g: 'Operación y calidad', it: [['📺', 'Tableros de cocina'], ['📖', 'Menú y fichas de receta'], ['🍳', 'Carga de producción', 1], ['🏷', 'Trazabilidad y etiquetado', 1], ['🛠️', 'Bienes de uso y mantenimiento', 1]] },
-  { g: 'RRHH', it: [['🗓️', 'Cronogramas y turnos'], ['💵', 'Liquidación de sueldos', 1], ['👥', 'Equipo y permisos'], ['⏱️', 'Fichajes', 1], ['🌴', 'Gestión de vacaciones', 1]] },
-];
 
-// Integraciones: con qué se conecta. Estados a confirmar.
-const integraciones = [
-  { g: 'Sistemas gastronómicos', it: [
-    { mk: 'MX', t: 'MaxiRest', d: 'POS · ventas, compras y stock', st: 'on' },
-    { mk: 'FU', t: 'Fudo', d: 'POS · ventas', st: 'on' },
-    { mk: 'CG', t: 'Cucina Go', d: 'POS · ventas', st: 'on' },
-    { mk: 'WT', t: 'Waitry', d: 'POS y pedidos', st: 'soon' },
-  ] },
-  { g: 'Sistemas deportivos', it: [
-    { mk: 'WS', t: 'Wona Sports', d: 'Canchas y buffet', st: 'on' },
-    { mk: 'AT', t: 'ATC', d: 'Alquiler de canchas', st: 'soon' },
-  ] },
-  { g: 'Bancos, pagos y ARCA', it: [
-    { mk: 'MP', t: 'Mercado Pago', d: 'Cobros y acreditaciones', st: 'on' },
-    { mk: 'ML', t: 'Mercado Libre', d: 'Compras de insumos', st: 'on' },
-    { mk: 'AR', t: 'ARCA', d: 'Comprobantes recibidos', st: 'on' },
-    { mk: '$', t: 'Bancos', d: 'Extractos para conciliar', st: 'soon' },
-  ] },
-]
 
-// Asesoría: qué hacemos (propuesta inspirada en Plus Asesoría, sin hotelería; Diego la ajusta).
-const servicios = [
-  { ic: '📊', t: 'Rentabilidad y costos', d: 'Ordenamos costos fijos y variables, punto de equilibrio y food cost, para que sepas qué te queda.' },
-  { ic: '🏷️', t: 'Precios y menú', d: 'Una política de precios atada a tu canasta de costos e ingeniería de menú: qué empujar y qué revisar.' },
-  { ic: '🚀', t: 'Aperturas y productos nuevos', d: 'Abrís un local o sumás una línea: recetas, costos y precio antes de vender el primer plato.' },
-  { ic: '👨‍🍳', t: 'Equipos y capacitación', d: 'Recetas estándar, tableros para cocina y barra, y un equipo que sabe qué hacer y por qué.' },
-  { ic: '📅', t: 'Personal y turnos', d: 'Cronogramas según la demanda y cuánto te cuesta abrir cada jornada.' },
-  { ic: '🔎', t: 'Auditoría de la operación', d: 'Recorremos tu negocio como un cliente más y te devolvemos qué mejorar, con prioridades.' },
-];
-// Preguntas frecuentes de la asesoría (borrador para que Diego ajuste).
-const preguntas = [
-  ['¿Qué es el diagnóstico?', 'Una primera charla para entender tu dolor y definir un método de trabajo orientado a resultados: lo más importante es identificar el problema. Con un Lazarillo de respaldo miramos tus números y encontramos dónde se te va la rentabilidad. De ahí sale el plan de trabajo.'],
-  ['¿Tengo que cambiar mi sistema de ventas?', 'No. Lazarillo se apoya en el sistema que ya tenés y trabajamos sobre tus datos reales.'],
-  ['¿Cuánto dura el acompañamiento?', 'Depende de lo que haya que resolver: lo definimos juntos en el diagnóstico, con objetivos claros.'],
-  ['¿Qué pasa cuando termina?', 'Seguís solo: el proceso queda funcionando con tu equipo y con tu Lazarillo.'],
-  ['¿Con qué negocios trabajan?', 'Restaurantes, bares, cafeterías y buffets: cualquier negocio gastronómico que quiera saber dónde está parado.'],
-];
 
 // Cómo pensamos: del documento de valores que Diego usa con sus equipos.
 const principios = [
@@ -1144,6 +1104,7 @@ export default function LazarilloLanding() {
             <div className="mk">+</div>
             <div className="itx"><div className="t">¿Usás otro sistema?</div><div className="d">Contanos cuál y lo sumamos.</div></div>
           </button>
+          <p className="icomanda"><b>{COMANDAS.t}</b> {COMANDAS.d}</p>
         </div>
       </section>
 
