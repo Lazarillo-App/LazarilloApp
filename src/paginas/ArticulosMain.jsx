@@ -20,7 +20,8 @@ import { ensureTop20 } from '../servicios/apiAgrupacionesTodo';
 import { emitGroupsChanged } from "../utils/groupsBus";
 import { buildAgrupacionesIndex, findGroupsForQuery } from '../servicios/agrupacionesIndex';
 import { Snackbar, Alert, Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Typography, Stack, Menu, MenuItem, Divider, Tooltip } from '@mui/material';
-import { emitUiAction } from '../servicios/uiEvents';
+import { emitUiAction, emitUiUndo } from '../servicios/uiEvents';
+import { DeslizarCelular } from '@/componentes/base/ListaCelular';
 import { clearVentasCache } from '../servicios/apiVentas';
 import { downloadVentasCSV } from '../servicios/apiVentas';
 import VentasActionsMenu from '../componentes/VentasActionsMenu';
@@ -2400,6 +2401,65 @@ export default function ArticulosMain(props) {
     ]
   );
 
+  // Celular (Diego 14/12/2026): deslizar una fila la discontinúa al toque; abajo queda «Deshacer» unos
+  // segundos (y el aviso en la campanita, que también deshace). Misma lógica que «Discontinuar» del ⋮.
+  const [deshacer, setDeshacer] = useState(null); // { texto, detail }
+  const discontinuarRapido = useCallback(async (rawId, nombre) => {
+    const id = Number(rawId);
+    if (!Number.isFinite(id) || id === 0) return;
+    const rootBizId = rootBusiness?.id ? Number(rootBusiness.id) : Number(activeBizId);
+    const nom = nombre || metaById.get(id)?.nombre || `#${id}`;
+    // Su agrupación real (no las vistas, Sin agrupación ni Discontinuados): ahí vuelve si se deshace.
+    const origen = (agrupacionesRich || []).find((g) => Number(g?.id) > 0
+      && !esTodoGroup(g) && !isDiscontinuadosGroup(g) && !esTop20Group(g)
+      && getGroupItemsRaw(g).some((a) => getArtId(a) === id)) || null;
+    try {
+      let discId = discGroup?.id ? Number(discGroup.id) : null;
+      if (!discId) {
+        const res = await httpBiz('/agrupaciones/create-or-move', { method: 'POST', body: { nombre: 'Discontinuados', ids: [id] } }, activeBizId);
+        discId = res?.id ? Number(res.id) : null;
+      } else {
+        await httpBiz(`/agrupaciones/${discId}/articulos`, {
+          method: 'PUT',
+          body: { articulos: [{ id, fromGroupId: origen ? Number(origen.id) : null, fromGroupName: origen?.nombre ?? null, fromBizId: Number(activeBizId) || null }] },
+        }, rootBizId);
+      }
+      if (origen) {
+        try {
+          await httpBiz(`/agrupaciones/${origen.id}/articulos`, { method: 'DELETE', body: { ids: [id] } }, activeBizId);
+        } catch (e) { console.warn('[discontinuar rápido] no se pudo quitar del origen:', e.message); }
+      }
+      if (discId) {
+        mutateGroups({ type: 'append', groupId: discId, articulos: [{ id }], baseById: metaById });
+        if (origen) mutateGroups({ type: 'remove', groupId: Number(origen.id), ids: [id] });
+      }
+      const payload = {
+        ids: [id],
+        discontinuadosGroupId: Number(discId),
+        undo: { payload: { prev: {
+          fromGroupId: origen ? Number(origen.id) : null, fromBizId: Number(activeBizId) || null,
+          fromGroupName: origen?.nombre ?? null, discontinuadosGroupId: Number(discId), wasInDiscontinuados: false,
+        } } },
+      };
+      emitUiAction({
+        businessId: Number(activeBizId), createdAt: new Date().toISOString(),
+        kind: 'discontinue', scope: 'articulo',
+        title: `⛔ ${nom} discontinuado`, message: `"${nom}" → Discontinuados.`, payload,
+      });
+      setDeshacer({ texto: `Discontinuado: ${nom}`, detail: { kind: 'discontinue', scope: 'articulo', payload } });
+    } catch (e) {
+      console.error('[discontinuar rápido]', e);
+      showMiss('No se pudo discontinuar');
+      refetchAgrupaciones().catch(() => { });
+    }
+  }, [rootBusiness, activeBizId, metaById, agrupacionesRich, discGroup, mutateGroups, showMiss, refetchAgrupaciones]);
+
+  // Lo que reciben las listas del celular: no en Discontinuados (ya lo están) ni para el staff.
+  const deslizarCel = useMemo(() => (isStaff || isDiscontinuadosGroup(agrupacionSeleccionada) ? null : {
+    onDeslizar: (key, nombre) => discontinuarRapido(Number(key), nombre),
+    texto: 'Discontinuar', color: '#dc2626', ayuda: 'Deslizá un artículo a un costado para discontinuarlo.',
+  }), [isStaff, agrupacionSeleccionada, discontinuarRapido]);
+
   const handleDiscontinuadoChange = useCallback(
     async (rawId, isNowDiscontinuado, opts = {}) => {
       const id = Number(rawId);
@@ -3515,6 +3575,8 @@ export default function ArticulosMain(props) {
         <div
           id="tabla-scroll"
           style={{ background: '#fff', height: '100%', overflow: 'hidden' }}>
+          {/* Celular (Diego 14/12/2026): deslizar un artículo lo discontinúa; arriba queda «Deshacer». */}
+          <DeslizarCelular.Provider value={deslizarCel}>
           <TablaArticulos
             preciosSucursal={preciosSucursal}
             celular={celular}
@@ -3610,6 +3672,7 @@ export default function ArticulosMain(props) {
             soloConVentas={soloConVentasEfectivo}
             onToggleSoloConVentas={toggleSoloConVentas}
           />
+          </DeslizarCelular.Provider>
         </div>
       </div>
       <Snackbar
@@ -3620,6 +3683,25 @@ export default function ArticulosMain(props) {
       >
         <Alert onClose={() => setMissOpen(false)} severity="info" sx={{ width: '100%' }}>
           {missMsg}
+        </Alert>
+      </Snackbar>
+
+      {/* Celular: «Deshacer» después de discontinuar deslizando (Diego 14/12/2026). */}
+      <Snackbar
+        open={!!deshacer}
+        autoHideDuration={7000}
+        onClose={(_, motivo) => { if (motivo !== 'clickaway') setDeshacer(null); }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{ zIndex: 2000 }}
+      >
+        <Alert severity="info" icon={false} sx={{ width: '100%', alignItems: 'center', bgcolor: '#15213E', color: '#fff' }}
+          action={(
+            <Button size="small" sx={{ color: '#5BC2EA', fontWeight: 700, minHeight: 44 }}
+              onClick={() => { const d = deshacer?.detail; setDeshacer(null); if (d) emitUiUndo(d); }}>
+              Deshacer
+            </Button>
+          )}>
+          {deshacer?.texto}
         </Alert>
       </Snackbar>
 
