@@ -23,8 +23,9 @@ import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA, SEO } from '@/componentes/landing-demos/textos';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA, SEO, INTEGRACIONES_PAG } from '@/componentes/landing-demos/textos';
 import Recursos from '@/paginas/landing/Recursos';
+import Integraciones from '@/paginas/landing/Integraciones';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
 *{margin:0;padding:0;box-sizing:border-box;}
@@ -184,6 +185,8 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .integra .fhead{background:transparent;padding:0 2px 2px;margin-bottom:0;color:var(--skydeep);letter-spacing:1.5px;font-size:12px;}
 .iotro{border-style:dashed;cursor:pointer;text-align:left;font:inherit;}
 .iotro:hover{border-color:var(--sky);}
+.icard.ilink{text-decoration:none;transition:box-shadow .15s,border-color .15s;}
+.icard.ilink:hover{border-color:var(--sky);box-shadow:0 10px 24px rgba(21,33,62,.08);}
 .icomanda{margin:22px 0 0;max-width:760px;font-size:16px;line-height:1.55;color:var(--body);}
 .icomanda b{color:var(--ink);font-family:'Sora',system-ui,sans-serif;}
 .iotro .mk{color:var(--skydeep);}
@@ -869,10 +872,12 @@ export default function LazarilloLanding() {
   const enFuncs = pathname.startsWith('/funcionalidades');
   // Recursos (Diego 15/12/2026, SEO): herramientas gratis y guías, cada una con su dirección.
   const enRecursos = pathname.startsWith('/recursos');
-  const enSistema = !enAsesoria && !enFuncs && !enRecursos;
+  // Integraciones (Diego 15/12/2026, SEO): una página por POS y Mercado Pago; en el menú cuelga de Funcionalidades.
+  const enIntegraciones = pathname.startsWith('/integraciones');
+  const enSistema = !enAsesoria && !enFuncs && !enRecursos && !enIntegraciones;
   // Título de la pestaña (Diego 15/12/2026, SEO): el mismo que trae el HTML prerenderizado de cada página.
-  useEffect(() => { if (!enRecursos) document.title = (enFuncs ? SEO.funcionalidades : enAsesoria ? SEO.asesoria : SEO.sistema).title; }, [enFuncs, enAsesoria, enRecursos]);
-  const sectores = [['/', 'El sistema', enSistema], ['/funcionalidades', 'Funcionalidades', enFuncs], ['/recursos', 'Recursos', enRecursos], ['/asesoria', 'Asesoría', enAsesoria]];
+  useEffect(() => { if (!enRecursos && !enIntegraciones) document.title = (enFuncs ? SEO.funcionalidades : enAsesoria ? SEO.asesoria : SEO.sistema).title; }, [enFuncs, enAsesoria, enRecursos, enIntegraciones]);
+  const sectores = [['/', 'El sistema', enSistema], ['/funcionalidades', 'Funcionalidades', enFuncs || enIntegraciones], ['/recursos', 'Recursos', enRecursos], ['/asesoria', 'Asesoría', enAsesoria]];
   const [showModal, setShowModal] = useState(false);
   const [menu, setMenu] = useState(false);
   React.useEffect(() => { window.scrollTo(0, 0); setMenu(false); }, [pathname]);
@@ -882,7 +887,7 @@ export default function LazarilloLanding() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
-      {!enFuncs && !enRecursos && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
+      {!enFuncs && !enRecursos && !enIntegraciones && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
 
       {showModal && <ContactModal onClose={() => setShowModal(false)} />}
 
@@ -1101,12 +1106,16 @@ export default function LazarilloLanding() {
             {integraciones.map((grupo) => (
               <div className="igrupo" key={grupo.g}>
                 <div className="fhead">{grupo.g}</div>
-                {grupo.it.map((i) => (
-                  <div className="icard" key={i.t}>
+                {grupo.it.map((i) => {
+                  const pag = INTEGRACIONES_PAG.paginas.find((x) => x.nombre === i.t);
+                  const cuerpo = (<>
                     <div className="mk">{i.mk}</div>
                     <div className="itx"><div className="t">{i.t}</div><div className="d">{i.d}</div><span className={`st ${i.st}`}>{i.st === 'on' ? 'Conectado' : 'Próximamente'}</span></div>
-                  </div>
-                ))}
+                  </>);
+                  return pag
+                    ? <Link className="icard ilink" key={i.t} to={`/integraciones/${pag.slug}`}>{cuerpo}</Link>
+                    : <div className="icard" key={i.t}>{cuerpo}</div>;
+                })}
               </div>
             ))}
           </div>
@@ -1115,6 +1124,7 @@ export default function LazarilloLanding() {
             <div className="itx"><div className="t">¿Usás otro sistema?</div><div className="d">Contanos cuál y lo sumamos.</div></div>
           </button>
           <p className="icomanda"><b>{COMANDAS.t}</b> {COMANDAS.d}</p>
+          <p className="icomanda"><Link to="/integraciones" style={{ color: 'var(--skydeep)', fontWeight: 700, textDecoration: 'none' }}>Ver cómo funciona cada integración →</Link></p>
         </div>
       </section>
 
@@ -1154,6 +1164,8 @@ export default function LazarilloLanding() {
       {enFuncs && <Funcionalidades />}
 
       {enRecursos && <Recursos pathname={pathname} onDemo={openModal} />}
+
+      {enIntegraciones && <Integraciones pathname={pathname} onDemo={openModal} />}
 
       {enAsesoria && (
         <>
@@ -1263,7 +1275,7 @@ export default function LazarilloLanding() {
         <div className="wrap">
           <img src={LOGO} alt="Lazarillo" />
           <div className="flinks">
-            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
+            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/integraciones">Integraciones</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
           </div>
           <div className="c"><span>web</span> <a href="https://www.lazarillo.com.ar/" style={{ color: 'inherit', textDecoration: 'none' }}>www.lazarillo.com.ar</a> · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a> · <span style={{ whiteSpace: 'nowrap' }}><span>in</span>&nbsp;<a href="https://www.linkedin.com/company/lazarillo-erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>lazarillo-erp</a></span><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
         </div>
