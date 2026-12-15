@@ -23,7 +23,7 @@ import { DEMO_MOVIL_ANUAL } from '@/componentes/landing-demos/movilanual';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA } from '@/componentes/landing-demos/textos';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA, SEO } from '@/componentes/landing-demos/textos';
 import Recursos from '@/paginas/landing/Recursos';
 
 const css = `@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Archivo:wght@300;400;500;600;700;900&display=swap');
@@ -217,8 +217,8 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .cal-t{color:rgba(255,255,255,.75);}
 .cal-c{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;}
 .asesores{background:var(--navy);color:#fff;padding:90px 0;}
-.asesores h2{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.15;margin:10px 0 14px;max-width:1000px;}
-.asesores h2 span{color:var(--sky);}
+.asesores h2,.asesores h1{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.15;margin:10px 0 14px;max-width:1000px;}
+.asesores h2 span,.asesores h1 span{color:var(--sky);}
 .asesores .sub{font-size:18px;color:rgba(255,255,255,.72);max-width:760px;}
 .pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:40px 0 44px;}
 .paso{display:flex;gap:14px;align-items:flex-start;border-top:2px solid rgba(91,194,234,.35);padding-top:16px;}
@@ -240,7 +240,7 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .btn-link{background:none;border:0;color:#c8d2e0;font-family:'Sora',system-ui,sans-serif;font-weight:600;font-size:15px;padding:10px 6px;cursor:pointer;}
 .btn-link:hover{color:#fff;}
 .ases-top{padding:74px 0 56px;}
-.ases-top h2{font-size:60px;line-height:1.07;letter-spacing:-1px;font-weight:700;margin:18px 0;}
+.ases-top h2,.ases-top h1{font-size:60px;line-height:1.07;letter-spacing:-1px;font-weight:700;margin:18px 0;}
 .ases-top .sub{font-size:20px;font-weight:350;color:rgba(255,255,255,.74);}
 .d-corta{display:none;}
 .demo{padding:80px 0;background:var(--paper);}
@@ -322,6 +322,10 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .fcol ul{list-style:none;margin:0;padding:0;}
 .fcol li{display:grid;grid-template-columns:26px 1fr;column-gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--ink);padding:4px 0;}
 .fcol li .fic{width:26px;text-align:center;font-size:18px;}
+.fcol li{align-items:start;padding:8px 0;border-top:1px solid var(--line);} .fcol li:first-child{border-top:none;}
+.fcol li .ft{font-weight:600;line-height:1.35;padding-top:2px;}
+.fcol li .fd{grid-column:2;font-size:13.5px;line-height:1.45;color:var(--body);margin-top:3px;}
+.fcol li.pronto .fd{color:#9aa2b3;}
 .fcol li.pronto{color:#8a93a3;}
 .fcol li.pronto .fic{filter:grayscale(1);opacity:.6;}
 .fcol li em{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--skydeep);background:rgba(91,194,234,.15);border-radius:20px;padding:2px 8px;grid-column:2;justify-self:start;margin-top:2px;}
@@ -377,7 +381,7 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
   .hero h1{font-size:42px;} .grid{grid-template-columns:1fr;} .navactions .btn{padding:8px 14px;font-size:13px;white-space:nowrap;}
   .diff .wrap{grid-template-columns:1fr;} .diff .circle{display:none;}
   .insight .wrap{flex-direction:column;align-items:flex-start;gap:10px;}
-  .diff p{font-size:28px;} .cta h2{font-size:30px;} .hero h1,.ases-top h2{font-size:32px;} .dbody{grid-template-columns:1fr;} .fgrid{grid-template-columns:1fr 1fr;} .navtabs{display:none!important;} .navsel{display:block;} .demo h2,.funcs h2{font-size:28px;} .dpin{width:24px;height:24px;font-size:11px;border-width:1.5px;} .dtabs{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px;scrollbar-width:none;} .dtabs button{flex:none;padding:0 16px;font-size:14px;} .ases-top .sub{font-size:17px;} .ases-top .sub .solo{font-size:20px;}
+  .diff p{font-size:28px;} .cta h2{font-size:30px;} .hero h1,.ases-top h2,.ases-top h1{font-size:32px;} .dbody{grid-template-columns:1fr;} .fgrid{grid-template-columns:1fr 1fr;} .navtabs{display:none!important;} .navsel{display:block;} .demo h2,.funcs h2{font-size:28px;} .dpin{width:24px;height:24px;font-size:11px;border-width:1.5px;} .dtabs{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px;scrollbar-width:none;} .dtabs button{flex:none;padding:0 16px;font-size:14px;} .ases-top .sub{font-size:17px;} .ases-top .sub .solo{font-size:20px;}
 }
 @media(max-width:560px){.fgrid{grid-template-columns:1fr;}}
 /* Revisión general (07/12/2026): mismo título y mismo aire en todas las secciones. */
@@ -396,7 +400,7 @@ footer .flinks a:hover{color:var(--sky);}
  .rail a.on{color:var(--skydeep);border-left-color:var(--sky);}}
 @media(min-width:1880px){.lz,.rail{zoom:1.22;} nav .wrap{max-width:1366px;height:88px;} nav img{height:48px;} .navtabs{gap:36px;} .navtabs a,.btn-link{font-size:18px;} nav .btn-sky{font-size:17px;padding:13px 26px;}}
 @media(max-width:820px){.relato h2,.demo h2,.clientes h2,.integra h2,.funcs h2,.servicios h2,.faq h2,.principios h2,.vision h2{font-size:30px;}.relato,.demo,.clientes,.integra,.vision,.faq,.servicios,.principios{padding-top:60px;padding-bottom:60px;}footer .wrap{flex-direction:column;align-items:flex-start;}footer .c{text-align:left;}}
-@media(max-width:380px){.hero h1,.ases-top h2{font-size:30px;} nav .wrap{gap:8px;} .navsel>button{font-size:13px;gap:6px;} .btn-link{font-size:13px;}}`;
+@media(max-width:380px){.hero h1,.ases-top h2,.ases-top h1{font-size:30px;} nav .wrap{gap:8px;} .navsel>button{font-size:13px;gap:6px;} .btn-link{font-size:13px;}}`;
 
 const marqueeChips = [
   "Costos reales por plato", "Política de precios que se sostiene", "Ingeniería de menú",
@@ -723,7 +727,7 @@ function Funcionalidades() {
       <section className="asesores ases-top funcs-top">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Funcionalidades</div>
-          <h2>Todo tu restaurante,<br /><span>en un solo lugar.</span></h2>
+          <h1>Todo tu restaurante,<br /><span>en un solo lugar.</span></h1>
           <p className="sub">De gastronómicos para gastronómicos: cada módulo nace de un problema que tuvimos en nuestro propio restaurante.</p>
         </div>
       </section>
@@ -734,8 +738,8 @@ function Funcionalidades() {
               <div className="fcol" key={c.g}>
                 <div className="fhead">{c.g}</div>
                 <ul>
-                  {c.it.map(([ic, t, pronto]) => (
-                    <li key={t} className={pronto ? 'pronto' : ''}><span className="fic">{ic}</span><span>{t}</span>{pronto ? <em>Próximamente</em> : null}</li>
+                  {c.it.map(([ic, t, pronto, d]) => (
+                    <li key={t} className={pronto ? 'pronto' : ''}><span className="fic">{ic}</span><span className="ft">{t}</span>{pronto ? <em>Próximamente</em> : null}{d && <span className="fd">{d}</span>}</li>
                   ))}
                 </ul>
               </div>
@@ -866,6 +870,8 @@ export default function LazarilloLanding() {
   // Recursos (Diego 15/12/2026, SEO): herramientas gratis y guías, cada una con su dirección.
   const enRecursos = pathname.startsWith('/recursos');
   const enSistema = !enAsesoria && !enFuncs && !enRecursos;
+  // Título de la pestaña (Diego 15/12/2026, SEO): el mismo que trae el HTML prerenderizado de cada página.
+  useEffect(() => { if (!enRecursos) document.title = (enFuncs ? SEO.funcionalidades : enAsesoria ? SEO.asesoria : SEO.sistema).title; }, [enFuncs, enAsesoria, enRecursos]);
   const sectores = [['/', 'El sistema', enSistema], ['/funcionalidades', 'Funcionalidades', enFuncs], ['/recursos', 'Recursos', enRecursos], ['/asesoria', 'Asesoría', enAsesoria]];
   const [showModal, setShowModal] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -1155,7 +1161,7 @@ export default function LazarilloLanding() {
       <section className="asesores ases-top" id="asesores">
         <div className="wrap">
           <div className="kick" style={{ color: 'var(--sky)' }}>Asesoría · de gastronómicos para gastronómicos</div>
-          <h2>Software hay mucho.<br /><span>Lo que nos diferencia es<br className="brd" /> quién te acompaña.</span></h2>
+          <h1>Software hay mucho.<br /><span>Lo que nos diferencia es<br className="brd" /> quién te acompaña.</span></h1>
           <p className="sub">Nos respalda un método, un software y años de oficio: te acompañamos en el proceso, encontramos juntos dónde está tu dolor y lo resolvemos.<span className="solo">Después seguís solo, con tu Lazarillo.</span></p>
           <div className="pasos">
             {[['1', 'Diagnóstico', 'Identificamos el problema: bien descripto, ya tenés la mitad resuelto.'], ['2', 'Lo resolvemos juntos', 'Método, software y tu equipo, en la misma dirección.'], ['3', 'Seguís solo', 'Con tu Lazarillo y el proceso funcionando.']].map(([n, t, d]) => (
@@ -1259,7 +1265,7 @@ export default function LazarilloLanding() {
           <div className="flinks">
             <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
           </div>
-          <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a> · <span style={{ whiteSpace: 'nowrap' }}><span>in</span>&nbsp;<a href="https://www.linkedin.com/company/lazarillo-erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>lazarillo-erp</a></span><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
+          <div className="c"><span>web</span> <a href="https://www.lazarillo.com.ar/" style={{ color: 'inherit', textDecoration: 'none' }}>www.lazarillo.com.ar</a> · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a> · <span style={{ whiteSpace: 'nowrap' }}><span>in</span>&nbsp;<a href="https://www.linkedin.com/company/lazarillo-erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>lazarillo-erp</a></span><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
         </div>
       </footer>
 
