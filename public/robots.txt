@@ -7,6 +7,7 @@ User-agent: *
 Allow: /$
 Allow: /asesoria$
 Allow: /funcionalidades$
+Allow: /recursos
 Allow: /assets/
 Allow: /favicon.png
 Allow: /og-lazarillo.png

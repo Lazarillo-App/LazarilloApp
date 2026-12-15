@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, SEO } from '../src/componentes/landing-demos/textos.js';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, SEO, RECURSOS } from '../src/componentes/landing-demos/textos.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(raiz, 'dist');
@@ -30,7 +30,7 @@ for (const [k, v] of Object.entries(SEO)) {
   }
 }
 
-const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/asesoria">Asesoría</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
+const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/recursos">Recursos</a> · <a href="/asesoria">Asesoría</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
 const contacto = `<p>Contacto: <a href="https://wa.me/5491163989934">WhatsApp</a> · <a href="https://www.instagram.com/lazarillo.erp/">Instagram</a></p>`;
 
 const cuerpo = {
@@ -75,7 +75,22 @@ const FAQ = {
 const LD = { sistema: [ORG, SOFTWARE], funcionalidades: [ORG, SOFTWARE], asesoria: [ORG, FAQ] };
 const ldScript = (k) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': LD[k] }).replace(/</g, String.fromCharCode(92) + 'u003c')}</script>`;
 
-const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html']];
+// Recursos (Diego 15/12/2026): la portada y una página por herramienta, con su texto y su ejemplo.
+SEO.recursos = { title: `${RECURSOS.titulo} · Lazarillo`, desc: RECURSOS.bajada, h1: RECURSOS.titulo, p: [RECURSOS.bajada] };
+cuerpo.recursos = () => `<h1>${esc(RECURSOS.titulo)}</h1><p>${esc(RECURSOS.bajada)}</p><h2>Herramientas gratis</h2><ul>`
+  + RECURSOS.herramientas.map((h) => `<li><a href="/recursos/${h.slug}">${esc(h.t)}</a>: ${esc(h.d)}</li>`).join('')
+  + `</ul><h2>Guías</h2>${li(RECURSOS.guias.map(([t]) => `${t} (próximamente)`))}`;
+LD.recursos = [ORG];
+for (const h of RECURSOS.herramientas) {
+  const k = `recursos/${h.slug}`;
+  SEO[k] = { title: h.title, desc: h.desc, h1: h.t, p: [h.d] };
+  cuerpo[k] = () => `<h1>${esc(h.t)}</h1><p>${esc(h.d)}</p><h2>Cómo se calcula</h2>${h.explica.map((x) => `<p>${esc(x)}</p>`).join('')}<p>${esc(h.cierre)}</p>`
+    + `<h2>Otras herramientas</h2><ul>${RECURSOS.herramientas.filter((x) => x !== h).map((x) => `<li><a href="/recursos/${x.slug}">${esc(x.t)}</a></li>`).join('')}</ul>`;
+  LD[k] = [ORG, { '@type': 'WebApplication', name: h.t, url: `${SITIO}/${k}`, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'es-AR', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'ARS' }, description: h.desc, publisher: { '@id': `${SITIO}/#org` } }];
+}
+
+const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html'],
+  ['recursos', '/recursos', 'recursos.html'], ...RECURSOS.herramientas.map((h) => [`recursos/${h.slug}`, `/recursos/${h.slug}`, `recursos/${h.slug}.html`])];
 for (const [k, url, archivo] of RUTAS) {
   const v = SEO[k];
   let html = base;
@@ -86,6 +101,7 @@ for (const [k, url, archivo] of RUTAS) {
   const root = html.match(/<div id="root">[\s\S]*?<\/div>(?=\s*<\/body>)/);
   if (!root) throw new Error('[prerender] no encontré <div id="root"> en dist/index.html');
   html = html.replace(root[0], `<div id="root"><main id="prerender">${nav}${cuerpo[k]()}${contacto}</main></div>`);
+  fs.mkdirSync(path.dirname(path.join(dist, archivo)), { recursive: true });
   fs.writeFileSync(path.join(dist, archivo), html);
   console.log(`[prerender] ${url} → dist/${archivo}`);
 }

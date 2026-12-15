@@ -273,7 +273,7 @@ export default function App() {
   if (!bootReady) return <div style={{ padding: 24 }}>Cargando…</div>;
   const enAppMovil = location.pathname === '/m';
   // La pestaña Asesoría es la página pública: sin el menú ni los asistentes de la app aunque haya sesión.
-  const enPaginaPublica = location.pathname.startsWith('/asesoria') || location.pathname.startsWith('/funcionalidades') || location.pathname.startsWith('/guias/');
+  const enPaginaPublica = location.pathname.startsWith('/asesoria') || location.pathname.startsWith('/funcionalidades') || location.pathname.startsWith('/recursos') || location.pathname.startsWith('/guias/');
   return (
     <ThemeProviderNegocio activeBizId={activeBusinessId}>
       <AppAlertModal />
@@ -296,6 +296,7 @@ export default function App() {
         {/* Pestaña Asesoría de la página pública: se ve con o sin sesión. */}
         <Route path="/asesoria" element={<LazarilloLanding />} />
         <Route path="/funcionalidades" element={<LazarilloLanding />} />
+        <Route path="/recursos/*" element={<LazarilloLanding />} />
         {/* Guías públicas para mandarle a un cliente (Diego 04/12/2026): con o sin sesión. */}
         <Route path="/guias/compras" element={<Suspense fallback={null}><GuiaCompras /></Suspense>} />
         <Route path="/guias/app" element={<Suspense fallback={null}><GuiaApp /></Suspense>} />

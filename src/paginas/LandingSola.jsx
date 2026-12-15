@@ -26,6 +26,7 @@ export function montar(root) {
           <Route path="/" element={<LazarilloLanding />} />
           <Route path="/funcionalidades" element={<LazarilloLanding />} />
           <Route path="/asesoria" element={<LazarilloLanding />} />
+          <Route path="/recursos/*" element={<LazarilloLanding />} />
           <Route path="*" element={<IrALaApp />} />
         </Routes>
       </BrowserRouter>
