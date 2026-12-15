@@ -265,3 +265,84 @@ export const MARCA = {
   registro: '3.667.919',
   texto: 'Lazarillo® es marca registrada de Diego Sebastián Albo (INPI, registro N.º 3.667.919).',
 };
+
+// Páginas por integración (Diego 15/12/2026, SEO): /integraciones/<slug>. Lo que dice cada una sale de lo
+// que hace hoy el conector en el back (services/maxi*, fudoService, fudoMaestros, cucinaService,
+// mercadopago*). Si cambia un conector, se actualiza acá.
+const HACES_POS = [
+  ['El costo real de cada plato', 'Tus recetas con el último precio de compra y la merma de cada insumo: sabés cuánto te cuesta cada plato que vendiste.'],
+  ['Tu food cost del mes', 'Lo que vendiste en el POS contra lo que compraste, por mes y por sucursal.'],
+  ['Precios que rinden', 'A cuánto vender cada plato para quedar en tu objetivo de food cost, y qué platos se salieron de la franja.'],
+  ['Ingeniería de menú', 'Qué se vende y qué deja margen, con tus ventas reales: qué empujar y qué revisar.'],
+  ['Conciliación', 'Cada venta cruzada con lo que entró a Mercado Pago y al banco, con comisiones y retenciones.'],
+  ['Turnos según la demanda', 'Los cronogramas del personal armados con las ventas de cada día.'],
+];
+const FAQ_POS = (pos) => [
+  [`¿Tengo que dejar de usar ${pos}?`, `No. Seguís cobrando y vendiendo con ${pos} como siempre: Lazarillo se apoya en él.`],
+  [`¿Lazarillo cambia algo en ${pos}?`, `No. La integración solo lee: nada sale de Lazarillo hacia ${pos}.`],
+  ['¿Qué pasa con lo que edito en Lazarillo?', 'Lo que cambiás en Lazarillo (un nombre, un rubro, un precio) no se pisa con lo que viene del POS.'],
+  ['¿Quién lo configura?', 'Nuestro equipo hace la implementación, sin costo, y te acompaña hasta que todo funciona.'],
+];
+export const INTEGRACIONES_PAG = {
+  titulo: 'Integraciones',
+  bajada: 'Lazarillo se apoya en el sistema que ya usás: lee tus ventas, tus cobros y tus compras, y los convierte en costos, precios y resultados.',
+  cierre: 'La implementación la hace nuestro equipo, sin costo. Pedí una demo y probalo 90 días gratis.',
+  paginas: [
+    {
+      slug: 'maxirest', nombre: 'MaxiRest', mk: 'MX',
+      title: 'MaxiRest + Lazarillo: costo por plato y food cost · Lazarillo',
+      desc: 'Conectá MaxiRest con Lazarillo: tus ventas, compras, recetas e insumos se traen solos y ves el costo real de cada plato, tu food cost y qué te queda.',
+      h1: 'MaxiRest te dice cuánto vendiste. Con Lazarillo sabés cuánto te quedó.',
+      bajada: 'Lazarillo trae solo lo que ya cargás en MaxiRest y le suma lo que el POS no te muestra: el costo de cada plato, tu food cost, tus precios y tu resultado.',
+      conecta: 'Por la API de MaxiRest o con el programa de Lazarillo instalado en la PC servidor del local. En los dos casos se actualiza solo, todos los días.',
+      trae: ['Ventas por artículo y por día, de cada sucursal', 'Compras a proveedores', 'Artículos, insumos y recetas', 'Listas de precios', 'Salidas de stock sin venta (consumo interno y pases entre sucursales)', 'Cupones de tarjeta y Mercado Pago, para conciliar cada venta con su cobro'],
+      haces: HACES_POS,
+      faq: [...FAQ_POS('MaxiRest'), ['¿Necesito dejar una PC prendida?', 'Solo si la conexión es con el programa en la PC servidor: corre ahí una vez por día. Por la API de MaxiRest no hace falta.']],
+    },
+    {
+      slug: 'fudo', nombre: 'Fudo', mk: 'FU',
+      title: 'Fudo + Lazarillo: costo por plato y food cost · Lazarillo',
+      desc: 'Conectá Fudo con Lazarillo por su API oficial: tus ventas llegan solas todas las noches y ves el costo real de cada plato, tu food cost y qué te queda.',
+      h1: 'Fudo te dice cuánto vendiste. Con Lazarillo sabés cuánto te quedó.',
+      bajada: 'Lazarillo se conecta con Fudo por su API oficial y le suma lo que el POS no te muestra: el costo de cada plato, tu food cost, tus precios y tu resultado.',
+      conecta: 'Por la API oficial de Fudo: cargás las claves de la API una vez y listo. No hay que instalar nada ni dejar una compu prendida.',
+      trae: ['Ventas por artículo y por día, con los descuentos repartidos entre los platos', 'Los últimos tres meses al conectar, y después todas las noches', 'Si seguís cargando en Fudo artículos, insumos, recetas o compras, también los trae (elegís qué)'],
+      haces: HACES_POS,
+      faq: FAQ_POS('Fudo'),
+    },
+    {
+      slug: 'cucina-go', nombre: 'Cucina Go', mk: 'CG',
+      title: 'Cucina Go + Lazarillo: costo por plato y food cost · Lazarillo',
+      desc: 'Conectá Cucina Go con Lazarillo: tus ventas, cubiertos y carta llegan solos y ves el costo real de cada plato, tu food cost y qué te queda.',
+      h1: 'Cucina Go te dice cuánto vendiste. Con Lazarillo sabés cuánto te quedó.',
+      bajada: 'Lazarillo lee tus ventas de Cucina Go y les suma el costo de cada plato, tu food cost, tus precios y tu resultado.',
+      conecta: 'Con la API Key de tu empresa o sucursal de Cucina Go (Servicios › Configuración › Empresas). No hay que instalar nada.',
+      trae: ['Ventas por día y por medio de cobro, de las cajas cerradas', 'Cubiertos de cada día', 'La carta: artículos con su familia y subfamilia', 'Ventas por artículo'],
+      nota: 'Cucina Go no comparte compras ni insumos: esos se cargan en Lazarillo una sola vez y desde ahí alimentan las recetas.',
+      haces: HACES_POS,
+      faq: FAQ_POS('Cucina Go'),
+    },
+    {
+      slug: 'mercado-pago', nombre: 'Mercado Pago', mk: 'MP',
+      title: 'Mercado Pago + Lazarillo: conciliación y comisiones · Lazarillo',
+      desc: 'Conectá Mercado Pago con Lazarillo: cada cobro se cruza con tus ventas y ves cuánto te cuesta cobrar en comisiones e impuestos, todos los días.',
+      h1: 'Cuánto te cuesta cobrar, y que cada venta tenga su cobro.',
+      bajada: 'Lazarillo trae todos tus movimientos de Mercado Pago y los cruza con las ventas de tu POS: ves qué se acreditó, qué falta y cuánto se fue en comisiones e impuestos.',
+      conecta: 'Con el botón «Conectar»: autorizás a Lazarillo desde Mercado Pago, sin claves ni planillas. Después se actualiza solo todos los días.',
+      trae: ['Cobros, con su medio de pago y quién te pagó (transferencias y QR)', 'Comisiones, retenciones e impuestos de cada cobro', 'Devoluciones, contracargos y retiros', 'Pagos hechos desde la cuenta', 'Todo el historial hacia atrás, la primera vez'],
+      haces: [
+        ['Lo que te cuesta cobrar', 'Comisiones e impuestos sumados y en % de lo cobrado, por medio de cobro.'],
+        ['Conciliación con tus ventas', 'Cada venta del POS cruzada con su cobro; con MaxiRest, por número de cupón.'],
+        ['Lo que falta acreditar', 'Lo pendiente de cada lado y la diferencia, para resolverlo a tiempo.'],
+        ['Cobros por cliente', 'Las transferencias con el nombre de quien pagó, para la cuenta corriente de tus clientes.'],
+        ['Tus resultados', 'Los costos de cobrar entran solos en el resultado del mes.'],
+      ],
+      faq: [
+        ['¿Lazarillo puede mover mi plata?', 'No. Lazarillo solo lee los movimientos de tu cuenta.'],
+        ['¿Tengo que bajar reportes a mano?', 'No. Los movimientos se traen solos todos los días.'],
+        ['¿Sirve si no uso MaxiRest?', 'Sí: la conciliación cruza tus cobros con las ventas de cualquier POS integrado.'],
+        ['¿Quién lo configura?', 'Nuestro equipo hace la implementación, sin costo, y te acompaña hasta que todo funciona.'],
+      ],
+    },
+  ],
+};

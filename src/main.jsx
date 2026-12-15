@@ -13,6 +13,6 @@ let conSesion = false;
 try { conSesion = !!localStorage.getItem('token'); } catch { /* sin acceso a localStorage: se trata como sin sesión */ }
 
 const root = document.getElementById('root');
-const publica = PUBLICAS.includes(ruta) || ruta.startsWith('/recursos');
+const publica = PUBLICAS.includes(ruta) || ruta.startsWith('/recursos') || ruta.startsWith('/integraciones');
 if (publica && !conSesion) import('./paginas/LandingSola.jsx').then((m) => m.montar(root));
 else import('./AppCompleta.jsx').then((m) => m.montar(root));

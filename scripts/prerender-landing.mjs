@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, SEO, RECURSOS, MARCA } from '../src/componentes/landing-demos/textos.js';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, SEO, RECURSOS, MARCA, INTEGRACIONES_PAG } from '../src/componentes/landing-demos/textos.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(raiz, 'dist');
@@ -30,7 +30,7 @@ for (const [k, v] of Object.entries(SEO)) {
   }
 }
 
-const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/recursos">Recursos</a> · <a href="/asesoria">Asesoría</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
+const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/integraciones">Integraciones</a> · <a href="/recursos">Recursos</a> · <a href="/asesoria">Asesoría</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
 const contacto = `<p>Contacto: <a href="https://wa.me/5491163989934">WhatsApp</a> · <a href="https://www.instagram.com/lazarillo.erp/">Instagram</a> · <a href="https://www.linkedin.com/company/lazarillo-erp/">LinkedIn</a></p><p>${esc(MARCA.texto)}</p>`;
 
 const cuerpo = {
@@ -100,7 +100,24 @@ for (const g of RECURSOS.guias.filter((x) => x.slug)) {
   LD[k] = [ORG, { '@type': 'Article', headline: g.t, description: g.desc, inLanguage: 'es-AR', mainEntityOfPage: `${SITIO}/${k}`, image: `${SITIO}/og-lazarillo.png`, author: { '@id': `${SITIO}/#org` }, publisher: { '@id': `${SITIO}/#org` } }];
 }
 
+// Integraciones (Diego 15/12/2026): la portada y una página por sistema.
+const IP = INTEGRACIONES_PAG;
+SEO.integraciones = { title: 'Integraciones: MaxiRest, Fudo, Cucina Go y Mercado Pago · Lazarillo', desc: IP.bajada, h1: 'Se apoya en el sistema que ya usás.', p: [IP.bajada] };
+cuerpo.integraciones = () => `<h1>Se apoya en el sistema que ya usás.</h1><p>${esc(IP.bajada)}</p><ul>${IP.paginas.map((x) => `<li><a href="/integraciones/${x.slug}">${esc(x.nombre)}</a>: ${esc(x.desc)}</li>`).join('')}</ul>`
+  + `<h2>Todas las integraciones</h2>${li(integraciones.flatMap((g) => g.it.map((i) => `${i.t}: ${i.d}${i.st === 'on' ? '' : ' (próximamente)'}`)))}<p>${esc(IP.cierre)}</p>`;
+LD.integraciones = [ORG];
+for (const x of IP.paginas) {
+  const k = `integraciones/${x.slug}`;
+  SEO[k] = { title: x.title, desc: x.desc, h1: x.h1, p: [x.bajada] };
+  cuerpo[k] = () => `<h1>${esc(x.h1)}</h1><p>${esc(x.bajada)}</p><h2>Qué trae Lazarillo de ${esc(x.nombre)}</h2>${li(x.trae)}`
+    + `<h2>Cómo se conecta</h2><p>${esc(x.conecta)}</p><p>Solo lee: nada sale de Lazarillo hacia ${esc(x.nombre)}.</p>${x.nota ? `<p>${esc(x.nota)}</p>` : ''}`
+    + `<h2>Qué hacés con eso en Lazarillo</h2>${x.haces.map(([t, d]) => `<h3>${esc(t)}</h3><p>${esc(d)}</p>`).join('')}`
+    + `<h2>Preguntas frecuentes</h2>${x.faq.map(([q, r]) => `<h3>${esc(q)}</h3><p>${esc(r)}</p>`).join('')}<p>${esc(IP.cierre)}</p>`;
+  LD[k] = [ORG, { '@type': 'FAQPage', mainEntity: x.faq.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
+}
+
 const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html'],
+  ['integraciones', '/integraciones', 'integraciones.html'], ...IP.paginas.map((x) => [`integraciones/${x.slug}`, `/integraciones/${x.slug}`, `integraciones/${x.slug}.html`]),
   ['recursos', '/recursos', 'recursos.html'], ...[...RECURSOS.herramientas, ...RECURSOS.guias.filter((g) => g.slug)].map((h) => [`recursos/${h.slug}`, `/recursos/${h.slug}`, `recursos/${h.slug}.html`])];
 for (const [k, url, archivo] of RUTAS) {
   const v = SEO[k];
