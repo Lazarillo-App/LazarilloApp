@@ -18,6 +18,9 @@ const CSS_INT = `
 .ibox p{font-size:16px;line-height:1.55;color:var(--body);margin:0 0 12px;}
 .ibox p.inota{font-size:14.5px;background:var(--paper);border-radius:10px;padding:10px 12px;margin:0;}
 .ihaces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:44px;}
+.ihace.dest{grid-column:1 / -1;background:var(--navy);border-color:var(--navy);}
+.ihace.dest b{color:#3DBE8B;font-size:19px;}
+.ihace.dest span{color:rgba(255,255,255,.8);font-size:16px;}
 .ihace{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;}
 .ihace b{display:block;font-family:'Sora',system-ui,sans-serif;font-size:16.5px;color:var(--ink);margin-bottom:6px;}
 .ihace span{font-size:15px;line-height:1.5;color:var(--body);}
@@ -80,11 +83,12 @@ export default function Integraciones({ pathname, onDemo }) {
                   <h2>Cómo se conecta</h2>
                   <p>{p.conecta}</p>
                   <p>Solo lee: nada sale de Lazarillo hacia {p.nombre}.</p>
+                  <p><b style={{ color: 'var(--ink)' }}>{P.impl}</b></p>
                   {p.nota && <p className="inota">{p.nota}</p>}
                 </div>
               </div>
               <h2 className="rt">Qué hacés con eso en Lazarillo</h2>
-              <div className="ihaces">{p.haces.map(([t, d]) => <div className="ihace" key={t}><b>{t}</b><span>{d}</span></div>)}</div>
+              <div className="ihaces">{p.haces.map(([t, d], i) => <div className={'ihace' + (i === 0 ? ' dest' : '')} key={t}><b>{t}</b><span>{d}</span></div>)}</div>
               <h2 className="rt">Preguntas frecuentes</h2>
               <div className="ifaq">{p.faq.map(([q, r]) => <details key={q}><summary>{q}</summary><p>{r}</p></details>)}</div>
               <div className="rcierre" style={{ maxWidth: 820 }}>

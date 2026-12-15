@@ -270,6 +270,8 @@ export const MARCA = {
 // que hace hoy el conector en el back (services/maxi*, fudoService, fudoMaestros, cucinaService,
 // mercadopago*). Si cambia un conector, se actualiza acá.
 const HACES_POS = [
+  // La primera va destacada a todo el ancho (Diego 15/12/2026: «faltaría lo de resultados económicos»).
+  ['Cuánto te quedó en el mes', 'Tus ventas del POS, la mercadería, los sueldos y los gastos en un solo resultado: conocés tus ganancias de verdad, mes a mes y por sucursal.'],
   ['El costo real de cada plato', 'Tus recetas con el último precio de compra y la merma de cada insumo: sabés cuánto te cuesta cada plato que vendiste.'],
   ['Tu food cost del mes', 'Lo que vendiste en el POS contra lo que compraste, por mes y por sucursal.'],
   ['Precios que rinden', 'A cuánto vender cada plato para quedar en tu objetivo de food cost, y qué platos se salieron de la franja.'],
@@ -286,6 +288,7 @@ const FAQ_POS = (pos) => [
 export const INTEGRACIONES_PAG = {
   titulo: 'Integraciones',
   bajada: 'Lazarillo se apoya en el sistema que ya usás: lee tus ventas, tus cobros y tus compras, y los convierte en costos, precios y resultados.',
+  impl: 'La implementación no es un problema: te la hacemos nosotros, sin costo.',
   cierre: 'La implementación la hace nuestro equipo, sin costo. Pedí una demo y probalo 90 días gratis.',
   paginas: [
     {
@@ -294,10 +297,10 @@ export const INTEGRACIONES_PAG = {
       desc: 'Conectá MaxiRest con Lazarillo: tus ventas, compras, recetas e insumos se traen solos y ves el costo real de cada plato, tu food cost y qué te queda.',
       h1: 'MaxiRest te dice cuánto vendiste. Con Lazarillo sabés cuánto te quedó.',
       bajada: 'Lazarillo trae solo lo que ya cargás en MaxiRest y le suma lo que el POS no te muestra: el costo de cada plato, tu food cost, tus precios y tu resultado.',
-      conecta: 'Por la API de MaxiRest o con el programa de Lazarillo instalado en la PC servidor del local. En los dos casos se actualiza solo, todos los días.',
+      conecta: 'Por la API de MaxiRest. Se actualiza solo, todos los días.',
       trae: ['Ventas por artículo y por día, de cada sucursal', 'Compras a proveedores', 'Artículos, insumos y recetas', 'Listas de precios', 'Salidas de stock sin venta (consumo interno y pases entre sucursales)', 'Cupones de tarjeta y Mercado Pago, para conciliar cada venta con su cobro'],
       haces: HACES_POS,
-      faq: [...FAQ_POS('MaxiRest'), ['¿Necesito dejar una PC prendida?', 'Solo si la conexión es con el programa en la PC servidor: corre ahí una vez por día. Por la API de MaxiRest no hace falta.']],
+      faq: FAQ_POS('MaxiRest'),
     },
     {
       slug: 'fudo', nombre: 'Fudo', mk: 'FU',
@@ -331,11 +334,10 @@ export const INTEGRACIONES_PAG = {
       conecta: 'Con el botón «Conectar»: autorizás a Lazarillo desde Mercado Pago, sin claves ni planillas. Después se actualiza solo todos los días.',
       trae: ['Cobros, con su medio de pago y quién te pagó (transferencias y QR)', 'Comisiones, retenciones e impuestos de cada cobro', 'Devoluciones, contracargos y retiros', 'Pagos hechos desde la cuenta', 'Todo el historial hacia atrás, la primera vez'],
       haces: [
+        ['Cuánto te quedó en el mes', 'Lo que de verdad cobraste, con las comisiones e impuestos ya descontados, entra solo en tu resultado: conocés tus ganancias reales.'],
         ['Lo que te cuesta cobrar', 'Comisiones e impuestos sumados y en % de lo cobrado, por medio de cobro.'],
-        ['Conciliación con tus ventas', 'Cada venta del POS cruzada con su cobro; con MaxiRest, por número de cupón.'],
-        ['Lo que falta acreditar', 'Lo pendiente de cada lado y la diferencia, para resolverlo a tiempo.'],
+        ['Conciliación con tus ventas', 'Cada venta del POS cruzada con su cobro (con MaxiRest, por número de cupón), y lo que falta acreditar a la vista.'],
         ['Cobros por cliente', 'Las transferencias con el nombre de quien pagó, para la cuenta corriente de tus clientes.'],
-        ['Tus resultados', 'Los costos de cobrar entran solos en el resultado del mes.'],
       ],
       faq: [
         ['¿Lazarillo puede mover mi plata?', 'No. Lazarillo solo lee los movimientos de tu cuenta.'],

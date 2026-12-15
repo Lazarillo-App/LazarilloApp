@@ -110,7 +110,7 @@ for (const x of IP.paginas) {
   const k = `integraciones/${x.slug}`;
   SEO[k] = { title: x.title, desc: x.desc, h1: x.h1, p: [x.bajada] };
   cuerpo[k] = () => `<h1>${esc(x.h1)}</h1><p>${esc(x.bajada)}</p><h2>Qué trae Lazarillo de ${esc(x.nombre)}</h2>${li(x.trae)}`
-    + `<h2>Cómo se conecta</h2><p>${esc(x.conecta)}</p><p>Solo lee: nada sale de Lazarillo hacia ${esc(x.nombre)}.</p>${x.nota ? `<p>${esc(x.nota)}</p>` : ''}`
+    + `<h2>Cómo se conecta</h2><p>${esc(x.conecta)}</p><p>Solo lee: nada sale de Lazarillo hacia ${esc(x.nombre)}.</p><p>${esc(IP.impl)}</p>${x.nota ? `<p>${esc(x.nota)}</p>` : ''}`
     + `<h2>Qué hacés con eso en Lazarillo</h2>${x.haces.map(([t, d]) => `<h3>${esc(t)}</h3><p>${esc(d)}</p>`).join('')}`
     + `<h2>Preguntas frecuentes</h2>${x.faq.map(([q, r]) => `<h3>${esc(q)}</h3><p>${esc(r)}</p>`).join('')}<p>${esc(IP.cierre)}</p>`;
   LD[k] = [ORG, { '@type': 'FAQPage', mainEntity: x.faq.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
