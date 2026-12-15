@@ -8,7 +8,7 @@ import { Navigate } from 'react-router-dom';
 import { useAjuste } from '@/hooks/useAjustes';
 
 export const AREAS = [
-  { id: 'operacion', label: 'Operación', funciones: [['tableros', 'Tableros'], ['produccion', 'Producción'], ['mantenimiento', 'Mantenimiento']] },
+  { id: 'operacion', label: 'Operación', funciones: [['tableros', 'Tableros'], ['recomendar', 'Qué recomendar'], ['produccion', 'Producción'], ['mantenimiento', 'Mantenimiento']] },
   // RRHH pasa a ser un área propia (Diego 01/12/2026); el id 'rrhh' ya guardado en negocios oculta toda el área.
   { id: 'rrhh', label: 'RRHH', funciones: [['rrhh-cronogramas', 'Cronogramas'], ['rrhh-nomina', 'Nómina'], ['rrhh-liquidacion', 'Liquidación'], ['rrhh-fichaje', 'Fichaje']] },
   { id: 'rentabilidad', label: 'Rentabilidad', funciones: [['resultados', 'Resultados'], ['recetas', 'Recetas'], ['presupuestador', 'Presupuestador'], ['stock', 'Stock'], ['compras', 'Compras']] },

@@ -1,0 +1,295 @@
+// src/paginas/QueRecomendar.jsx — Operación › «Qué recomendar» (Diego 15/12/2026)
+//
+// Estrategia de venta del negocio: qué conviene ofrecer en la mesa y mostrar en las redes.
+// Diego: «esto aplica para mozos también, es estrategia de venta del restaurante, no solo para
+// marketing». Los platos nuevos no entran.
+//
+// Cada plato cae en un cuadrante según lo que se vende y lo que deja (ingeniería de menú), dentro de
+// su rubro del POS: Recomendá (deja mucho, se pide poco), Estrellas (se pide y deja), Salen solos (se
+// pide pero deja poco) y No ofrecer. El cálculo vive en el servidor (services/queRecomendar.js del
+// back). El Staff (mozos, CM) ve los cuadrantes y los ingredientes; nunca precios ni costos (el
+// servidor ni se los manda). Dueño y admin ven además la matriz y cuánto deja cada plato.
+// Nada atado a un POS: ventas, artículos y recetas que ya están en Lazarillo. Solo lectura.
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useBusiness } from '@/context/BusinessContext';
+import { http } from '@/servicios/apiBusinesses';
+import { useCelular, EncabezadoPagina } from '@/componentes/base';
+import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasosHeader';
+import { useSectorGuia } from '@/componentes/asistente/guias';
+import { useRecorrido } from '@/hooks/useRecorrido';
+import SpotlightTour from '@/componentes/SpotlightTour';
+
+const T = {
+  txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
+  celeste: '#5BC2EA', celesteDeep: '#2492C8', celesteBg: '#EAF6FC', verde: '#1a9c6e', verdeBg: '#E7F6EF',
+  gris: '#8a93a3', grisBg: '#F2F4F7', fondo: '#F6F8FB',
+};
+
+// Orden de las tarjetas: primero lo que hay que hacer (recomendar), después lo que ya funciona.
+export const CUADRANTES = [
+  { id: 'empujar', titulo: 'Recomendá', que: 'Dejan mucho y se piden poco: ofrecelos primero y mostralos en las redes.', color: T.celesteDeep, fondo: T.celesteBg },
+  { id: 'estrella', titulo: 'Estrellas', que: 'Se piden y dejan: son la cara del lugar. Que nunca falten en la mesa ni en las redes.', color: T.verde, fondo: T.verdeBg },
+  { id: 'no_gastar', titulo: 'Salen solos', que: 'Se piden mucho pero dejan poco: no hace falta empujarlos.', color: T.txt2, fondo: T.grisBg },
+  { id: 'no_mostrar', titulo: 'No ofrecer', que: 'Ni se piden ni dejan: mejor no ofrecerlos ni mostrarlos.', color: T.gris, fondo: '#fff' },
+];
+const DE = Object.fromEntries(CUADRANTES.map((c) => [c.id, c]));
+const VISIBLES = 6;
+
+const plata = (v) => {
+  const n = Number(v) || 0;
+  const s = n < 0 ? '−' : '';
+  const a = Math.abs(n);
+  if (a >= 1e6) return `${s}$ ${(a / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M`;
+  if (a >= 1e3) return `${s}$ ${Math.round(a / 1e3).toLocaleString('es-AR')} mil`;
+  return `${s}$ ${Math.round(a).toLocaleString('es-AR')}`;
+};
+const unidades = (n) => `${Number(n).toLocaleString('es-AR')} ${Number(n) === 1 ? 'vendido' : 'vendidos'}`;
+const lindo = (s) => { const t = String(s || '').trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
+const fecha = (f) => { if (!f) return ''; const p = String(f).slice(0, 10).split('-'); return `${p[2]}/${p[1]}`; };
+
+// Ejemplo para la pantalla vacía (vive solo en el front, nunca se guarda).
+const EJEMPLO = {
+  conImportes: false,
+  rubros: [{
+    nombre: 'Comida',
+    platos: [
+      { articleId: -1, nombre: 'Bondiola braseada', unidades: 18, cuadrante: 'empujar', ingredientes: [] },
+      { articleId: -2, nombre: 'Tabla para compartir', unidades: 14, cuadrante: 'empujar', ingredientes: [] },
+      { articleId: -3, nombre: 'Milanesa napolitana', unidades: 62, cuadrante: 'estrella', ingredientes: [] },
+      { articleId: -4, nombre: 'Hamburguesa doble', unidades: 55, cuadrante: 'estrella', ingredientes: [] },
+      { articleId: -5, nombre: 'Papas fritas', unidades: 90, cuadrante: 'no_gastar', ingredientes: [] },
+      { articleId: -6, nombre: 'Ensalada de la casa', unidades: 6, cuadrante: 'no_mostrar', ingredientes: [] },
+    ],
+  }],
+};
+
+export function useQueRecomendar(businessId) {
+  return useQuery({
+    queryKey: ['que-recomendar', businessId],
+    queryFn: () => http(`/businesses/${businessId}/que-recomendar`, { withBusinessId: false }),
+    enabled: !!businessId,
+    staleTime: 30 * 60 * 1000,
+    keepPreviousData: true,
+    retry: 1,
+  });
+}
+
+// ── Matriz (solo con importes): unidades → derecha, lo que deja → arriba ────────────────────────
+function Matriz({ rubro }) {
+  const W = 900; const H = 340; const L = 44; const R = 12; const TOP = 24; const B = 30;
+  const ps = rubro.platos;
+  const maxU = Math.max(...ps.map((p) => p.unidades), rubro.umbralUnidades * 2) * 1.05;
+  const dejas = ps.map((p) => p.deja);
+  const minD = Math.min(0, ...dejas); const maxD = Math.max(...dejas, rubro.umbralDeja * 2) * 1.08;
+  const x = (u) => L + (u / maxU) * (W - L - R);
+  const y = (d) => TOP + (1 - (d - minD) / (maxD - minD)) * (H - TOP - B);
+  const ux = x(rubro.umbralUnidades); const uy = y(rubro.umbralDeja);
+  // Nombre solo en los 3 que más mueven de Recomendá y de Estrellas (el resto, al pasar el mouse):
+  // abajo los puntos se amontonan y los nombres se pisaban.
+  const conNombre = new Set();
+  for (const id of ['empujar', 'estrella']) ps.filter((p) => p.cuadrante === id).slice(0, 3).forEach((p) => conNombre.add(p.articleId));
+  return (
+    <div data-tour="qr-matriz" style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', padding: '10px 10px 4px' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Platos de ${rubro.nombre} según lo que se venden y lo que dejan`} style={{ display: 'block' }}>
+        <rect x={ux} y={TOP} width={W - R - ux} height={uy - TOP} fill={T.verdeBg} />
+        <rect x={L} y={TOP} width={ux - L} height={uy - TOP} fill={T.celesteBg} />
+        <line x1={ux} y1={TOP} x2={ux} y2={H - B} stroke={T.line} strokeDasharray="4 4" />
+        <line x1={L} y1={uy} x2={W - R} y2={uy} stroke={T.line} strokeDasharray="4 4" />
+        <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke={T.line} />
+        <line x1={L} y1={TOP} x2={L} y2={H - B} stroke={T.line} />
+        <text x={L + 8} y={TOP + 16} fontSize="12" fontWeight="700" fill={T.celesteDeep}>Recomendá</text>
+        <text x={W - R - 8} y={TOP + 16} fontSize="12" fontWeight="700" fill={T.verde} textAnchor="end">Estrellas</text>
+        <text x={W - R - 8} y={H - B - 8} fontSize="12" fontWeight="700" fill={T.txt2} textAnchor="end">Salen solos</text>
+        <text x={L + 8} y={H - B - 8} fontSize="12" fontWeight="700" fill={T.gris}>No ofrecer</text>
+        {ps.map((p) => (
+          <g key={p.articleId}>
+            <circle cx={x(p.unidades)} cy={y(p.deja)} r={conNombre.has(p.articleId) ? 5.5 : 4} fill={DE[p.cuadrante].color} fillOpacity={p.cuadrante === 'no_mostrar' ? 0.45 : 0.85}>
+              <title>{`${lindo(p.nombre)} · ${unidades(p.unidades)} · deja ${plata(p.deja)} por plato`}</title>
+            </circle>
+            {conNombre.has(p.articleId) && (
+              <text x={x(p.unidades) + (x(p.unidades) > W * 0.7 ? -8 : 8)} y={y(p.deja) + 4} textAnchor={x(p.unidades) > W * 0.7 ? 'end' : 'start'}
+                fontSize="12" fontWeight="600" fill={T.txt} stroke="#fff" strokeWidth="3" paintOrder="stroke">{lindo(p.nombre).slice(0, 26)}</text>
+            )}
+          </g>
+        ))}
+        <text x={(L + W - R) / 2} y={H - 8} fontSize="11" fill={T.txt3} textAnchor="middle">Unidades vendidas →</text>
+        <text x={L} y={14} fontSize="11" fill={T.txt3}>↑ Deja por plato</text>
+        <text x={ux} y={H - B + 13} fontSize="10.5" fill={T.txt3} textAnchor="middle">{Math.round(rubro.umbralUnidades)} u</text>
+        <text x={L - 4} y={uy + 4} fontSize="10.5" fill={T.txt3} textAnchor="end">{plata(rubro.umbralDeja).replace(' mil', 'k')}</text>
+      </svg>
+    </div>
+  );
+}
+
+// ── Tarjeta de un cuadrante: los platos ordenados por lo que mueven; tocar uno abre sus ingredientes ──
+function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera }) {
+  const [abierto, setAbierto] = useState(null);
+  const [todos, setTodos] = useState(false);
+  const vista = todos ? platos : platos.slice(0, VISIBLES);
+  return (
+    <div data-tour={primera ? 'qr-recomenda' : undefined} style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ padding: '12px 14px 10px', background: c.fondo, borderBottom: `1px solid ${T.line2}` }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 15.5, color: c.color }}>{c.titulo}</span>
+          <span style={{ fontSize: 12.5, color: T.txt3 }}>{platos.length}</span>
+        </div>
+        <div style={{ fontSize: 12.5, color: T.txt2, marginTop: 3, lineHeight: 1.45 }}>{c.que}</div>
+      </div>
+      {platos.length === 0 ? (
+        <div style={{ padding: '14px', fontSize: 13, color: T.txt3 }}>Ningún plato de este rubro cae acá.</div>
+      ) : (
+        <div>
+          {vista.map((p) => {
+            const abre = abierto === p.articleId;
+            const ingr = (p.ingredientes || []).map(lindo).filter(Boolean);
+            return (
+              <div key={p.articleId} style={{ borderTop: `1px solid ${T.line2}` }}>
+                <button type="button" disabled={ejemplo} aria-expanded={abre}
+                  onClick={() => setAbierto(abre ? null : p.articleId)}
+                  style={{
+                    width: '100%', minHeight: celular ? 48 : 42, padding: '8px 14px', border: 'none', background: abre ? T.fondo : '#fff',
+                    display: 'flex', alignItems: 'center', gap: 10, cursor: ejemplo ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                  }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(p.nombre)}</span>
+                  <span style={{ fontSize: 12, color: T.txt3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{unidades(p.unidades)}</span>
+                  {conImportes && (
+                    <span title="Lo que deja cada plato: precio cobrado menos el costo de la receta" style={{ fontSize: 12, fontWeight: 700, color: p.deja < 0 ? '#c2410c' : T.txt2, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      {plata(p.deja)}
+                    </span>
+                  )}
+                </button>
+                {abre && (
+                  <div style={{ padding: '2px 14px 12px', background: T.fondo, fontSize: 12.5, color: T.txt2, lineHeight: 1.6 }}>
+                    {ingr.length ? <><b style={{ color: T.txt }}>Lleva:</b> {ingr.join(' · ')}</> : 'La receta no tiene ingredientes para mostrar.'}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {platos.length > VISIBLES && (
+            <button type="button" onClick={() => setTodos(!todos)} style={{
+              width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${T.line2}`, background: '#fff',
+              color: T.celesteDeep, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit',
+            }}>{todos ? 'Ver menos' : `Ver los ${platos.length}`}</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PASOS_GUIA = [
+  { k: 'qr-titulo', t: <><b>Qué recomendar</b> te dice qué conviene ofrecer en la mesa y mostrar en las redes. Cruza lo que se vende de cada plato con lo que deja, en los últimos 30 días. Lo pueden ver los mozos y quien arma el contenido, sin precios ni costos.</> },
+  { k: 'qr-rubros', t: <>Cada plato se compara con los de su <b>rubro</b>: comida con comida, tragos con tragos. Elegí el rubro acá.</> },
+  { k: 'qr-matriz', t: <>Cada punto es un plato: más a la derecha, más se vende; más arriba, más deja. Las líneas cortan en el plato del medio del rubro: la mitad vende más y la otra mitad, menos. Pasá el mouse por un punto para ver cuánto deja.</> },
+  { k: 'qr-recomenda', t: <><b>Recomendá</b> es lo que más suma empujar: dejan mucho y se piden poco. <b>Estrellas</b>, la cara del lugar. <b>Salen solos</b> no necesitan ayuda, y <b>No ofrecer</b>, mejor ni mostrarlos. Tocá un plato para ver lo que lleva.</> },
+];
+function GuiaPaso({ activo, sinDatos }) {
+  const pasosHeader = usePasosHeader();
+  const sector = useSectorGuia('que_recomendar');
+  const presentes = usePasosPresentes(PASOS_GUIA, 'que_recomendar', true);
+  const todos = presentes.concat(pasosHeader).filter((p) => !sector || p.s === sector);
+  const rec = useRecorrido('que_recomendar', todos.length, activo && presentes.length > 0, { sinDatos });
+  const paso = todos[rec.paso - 1];
+  if (!rec.visible || !paso) return null;
+  return <SpotlightTour key={paso.k} targetRef={paso.ref} pose={rec.paso === 1 ? 'presenta' : 'senala'}
+    placement="bottom" text={paso.t} {...rec.props(rec.paso)} />;
+}
+
+const CLAVE_RUBRO = 'lz_que_recomendar_rubro';
+const leerRubro = () => { try { return localStorage.getItem(CLAVE_RUBRO) || ''; } catch { return ''; } };
+const guardarRubro = (v) => { try { localStorage.setItem(CLAVE_RUBRO, v); } catch { /* sin storage */ } };
+
+export default function QueRecomendar() {
+  const celular = useCelular();
+  const navigate = useNavigate();
+  const { activeBusinessId } = useBusiness() || {};
+  const bizId = Number(activeBusinessId) || null;
+  const { data, isLoading, isError } = useQueRecomendar(bizId);
+  const [rubroElegido, setRubroElegido] = useState(leerRubro);
+
+  const vacio = !isLoading && !isError && data && !(data.rubros || []).length;
+  const datos = vacio ? EJEMPLO : data;
+  const rubros = datos?.rubros || [];
+  const rubro = rubros.find((r) => r.nombre === rubroElegido) || rubros[0] || null;
+  useEffect(() => { if (rubro && rubro.nombre !== rubroElegido && !vacio) setRubroElegido(rubro.nombre); }, [rubro, rubroElegido, vacio]);
+  const elegir = (n) => { setRubroElegido(n); guardarRubro(n); };
+
+  const porCuadrante = useMemo(() => {
+    const m = Object.fromEntries(CUADRANTES.map((c) => [c.id, []]));
+    for (const p of rubro?.platos || []) m[p.cuadrante]?.push(p);
+    return m;
+  }, [rubro]);
+
+  const bajada = data?.desde
+    ? `Qué ofrecer en la mesa y mostrar en las redes, según lo que se vende y lo que deja cada plato (del ${fecha(data.desde)} al ${fecha(data.hasta)}).`
+    : 'Qué ofrecer en la mesa y mostrar en las redes, según lo que se vende y lo que deja cada plato.';
+
+  return (
+    <div style={{ padding: celular ? '14px 14px 32px' : '22px 28px 40px', color: T.txt, maxWidth: 1100, margin: '0 auto' }}>
+      <EncabezadoPagina titulo={<span data-tour="qr-titulo">Qué recomendar</span>} bajada={bajada} />
+
+      {isError && (
+        <div style={{ padding: 16, border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', fontSize: 14, color: T.txt2 }}>
+          No se pudo traer la información. Probá de nuevo en un rato.
+        </div>
+      )}
+      {isLoading && !data && <div style={{ padding: 16, fontSize: 14, color: T.txt3 }}>Cargando…</div>}
+
+      {vacio && (
+        <div style={{ border: `1.5px solid ${T.celeste}`, borderRadius: 12, background: '#fff', padding: '14px 16px', marginBottom: 14 }}>
+          <div style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 15 }}>Primer paso: las recetas de lo que más vendés</div>
+          <div style={{ fontSize: 13.5, color: T.txt2, marginTop: 4, lineHeight: 1.5 }}>
+            Para saber qué conviene recomendar hace falta saber cuánto deja cada plato, y eso sale de su receta.
+            {' '}{data.vendidos
+              ? `En los últimos 30 días se vendieron ${data.vendidos} artículos; ${data.clasificados ? `${data.clasificados} tienen receta con costo` : 'todavía ninguno tiene receta con costo'}.`
+              : 'Todavía no hay ventas de los últimos 30 días: llegan solas del POS o las podés importar en Configuración.'}
+          </div>
+          <button type="button" onClick={() => navigate('/menu')} style={{
+            marginTop: 10, height: 40, padding: '0 16px', borderRadius: 9, border: 'none', background: T.celeste, color: '#fff',
+            fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit',
+          }}>Ir a las recetas</button>
+          <div style={{ fontSize: 12, color: T.txt3, marginTop: 8 }}>Abajo, un ejemplo de cómo se va a ver. Se arma solo con las ventas y las recetas.</div>
+        </div>
+      )}
+
+      {rubro && (
+        <div style={{ opacity: vacio ? 0.45 : 1, pointerEvents: vacio ? 'none' : undefined }} aria-hidden={vacio || undefined}>
+          {rubros.length > 1 && (
+            <div data-tour="qr-rubros" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 12 }}>
+              {rubros.map((r) => {
+                const on = r.nombre === rubro.nombre;
+                return (
+                  <button key={r.nombre} type="button" aria-pressed={on} onClick={() => elegir(r.nombre)} style={{
+                    flexShrink: 0, height: celular ? 44 : 36, padding: '0 14px', borderRadius: 999, fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                    border: `1.5px solid ${on ? T.celeste : T.line}`, background: on ? T.celeste : '#fff', color: on ? '#fff' : T.txt2,
+                  }}>{lindo(r.nombre)} <span style={{ fontWeight: 500, opacity: 0.8 }}>{r.n}</span></button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* En el celular la matriz no se lee: quedan las tarjetas (lo que se usa en el salón). */}
+          {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} /></div>}
+
+          <div style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+            {CUADRANTES.map((c, i) => (
+              <Tarjeta key={`${rubro.nombre}-${c.id}`} c={c} platos={porCuadrante[c.id]} conImportes={!!datos.conImportes}
+                ejemplo={vacio} celular={celular} primera={i === 0} />
+            ))}
+          </div>
+
+          {!vacio && (
+            <div style={{ fontSize: 12, color: T.txt3, marginTop: 12, lineHeight: 1.5 }}>
+              Cada plato se compara con los de su rubro: «se pide mucho» es vender más que el plato del medio del rubro, y «deja mucho», dejar más que él
+              {datos.conImportes ? ' (precio cobrado menos el costo de la receta)' : ''}. Entran los platos con receta que se vendieron 4 veces o más; los adicionales y los nuevos, no.
+            </div>
+          )}
+        </div>
+      )}
+      <GuiaPaso activo={!isLoading && !!rubro} sinDatos={vacio} />
+    </div>
+  );
+}

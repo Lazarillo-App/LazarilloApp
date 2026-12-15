@@ -10,7 +10,7 @@ import { useFuncionesOcultas, estaOculta } from '@/funciones';
 const SECCION_DE_MODULO = {
   resultados: 'resultados', 'carga-gastos': 'carga', rrhh: 'rrhh',
   'rrhh-cronogramas': 'rrhh', 'rrhh-nomina': 'rrhh', 'rrhh-liquidacion': 'rrhh', 'rrhh-fichaje': 'rrhh',
-  recetas: 'recetas', presupuestador: 'recetas', compras: 'recetas', tableros: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
+  recetas: 'recetas', presupuestador: 'recetas', compras: 'recetas', tableros: 'recetas', recomendar: 'recetas', 'gestion-conceptos': 'conceptos', 'gestion-medios': 'medios',
 };
 
 /**
@@ -30,6 +30,8 @@ const GROUPS = [
       // Medios de pago salió del menú (Diego 10/11/2026): se gestionan desde el desplegable de cada pago.
       // Tableros = las plazas de despacho de cocina y barra (Diego 12/11/2026).
       { id: 'tableros', label: 'Tableros', emoji: '📋', to: '/tableros', claves: 'plazas cocina barra despacho pantalla tv' },
+      // Qué recomendar (Diego 15/12/2026): qué ofrecer en la mesa y mostrar en las redes.
+      { id: 'recomendar', label: 'Qué recomendar', emoji: '⭐', to: '/recomendar', claves: 'recomendar vender ofrecer mozos estrellas marketing redes community manager rentable ingenieria de menu platos' },
       { id: 'produccion', label: 'Producción', emoji: '🍳', to: '/produccion', claves: 'tareas operativas cocina elaborados tandas mise en place jefe cocinero turnos' },
       { id: 'mantenimiento', label: 'Mantenimiento', emoji: '🧰', to: '/mantenimiento', claves: 'equipos heladera freidora horno preventivo falla reparacion aceite limpieza temperatura' },
     ],
