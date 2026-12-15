@@ -37,14 +37,19 @@ export const A_REVISAR_ID = -96;
 export const grupoARevisar = Object.freeze({ id: A_REVISAR_ID, nombre: 'A revisar', articulos: [], _virtual: true });
 export const esARevisarGroup = (g) => Number(g?.id) === A_REVISAR_ID;
 export const COSTO_PCT_ALTO = 45;
+export const DIAS_SIN_VENTAS = 90;
 // En el orden en que se muestran (lo más grave primero).
 export const MOTIVOS_A_REVISAR = Object.freeze({
+  // Primero (Diego 14/12/2026): lo que no se vende hace rato, candidato a discontinuar.
+  sinVentas: `Sin ventas en más de ${DIAS_SIN_VENTAS} días`,
   supera: 'Cuesta más de lo que se cobra',
   alto: `Costo % muy alto (más de ${COSTO_PCT_ALTO} %)`,
   sinCosto: 'Vende y no tiene costo',
 });
 // Un artículo con su costo (receta o el del POS), su precio y lo que vendió → motivo o null.
-export function motivoARevisar({ costo, precio, vendio }) {
+// sinVentas90: no vendió nada en los últimos DIAS_SIN_VENTAS días (y es más viejo que eso).
+export function motivoARevisar({ costo, precio, vendio, sinVentas90 = false }) {
+  if (sinVentas90) return 'sinVentas';
   const c = Number(costo) || 0;
   const p = Number(precio) || 0;
   if (c > 0 && p > 0) {
