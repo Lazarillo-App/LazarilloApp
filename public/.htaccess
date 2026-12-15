@@ -1,3 +1,7 @@
+# --- Acentos (Diego 14/12/2026: llms.txt se veía «gastronÃ³mico» en el celular) ---
+AddDefaultCharset UTF-8
+AddCharset UTF-8 .txt .xml .html .json .webmanifest
+
 # --- SPA (Vite/React) history fallback ---
 Options -MultiViews
 DirectoryIndex index.html
@@ -8,6 +12,10 @@ RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
+# Páginas públicas prerenderizadas para buscadores e IA (scripts/prerender-landing.mjs):
+# /funcionalidades → funcionalidades.html, /asesoria → asesoria.html
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^([a-z-]+)/?$ $1.html [L]
 # Todo lo demás -> index.html (para rutas como /agrupaciones)
 RewriteRule ^ index.html [L]
 

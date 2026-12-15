@@ -21,7 +21,11 @@ La gastronomía es uno de los rubros más difíciles de gestionar. Lazarillo par
 
 ## Con qué se conecta
 
-MaxiRest (POS), Mercado Pago, Mercado Libre y ARCA. Próximamente: Waitry, Fudo y bancos.
+Sistemas de venta (POS): MaxiRest, Fudo y Cucina Go. Sistemas deportivos: Wona Sports. Pagos y ARCA: Mercado Pago, Mercado Libre y ARCA. Próximamente: Waitry, ATC y bancos.
+
+## En qué se diferencia de un sistema de comandas
+
+Un sistema de comandas toma el pedido, lo manda a cocina y cobra. Lazarillo usa esas ventas y las conecta con los costos, las compras, el personal y los resultados: cada área se cruza con las otras.
 
 ## Asesoría
 

@@ -10,4 +10,7 @@ Allow: /funcionalidades$
 Allow: /assets/
 Allow: /favicon.png
 Allow: /llms.txt
+Allow: /sitemap.xml
 Disallow: /
+
+Sitemap: https://www.lazarillo.com.ar/sitemap.xml
