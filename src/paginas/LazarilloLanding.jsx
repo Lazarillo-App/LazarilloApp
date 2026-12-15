@@ -1259,7 +1259,7 @@ export default function LazarilloLanding() {
           <div className="flinks">
             <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
           </div>
-          <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
+          <div className="c"><span>web</span> www.lazarillo.com.ar · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a> · <span style={{ whiteSpace: 'nowrap' }}><span>in</span>&nbsp;<a href="https://www.linkedin.com/company/lazarillo-erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>lazarillo-erp</a></span><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
         </div>
       </footer>
 
