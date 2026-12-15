@@ -1289,7 +1289,11 @@ async function completarDesdeWeb(body) {
   } catch { return null; }
 }
 const PERFIL_VACIO = () => ({ descWeb: false, horarios: [], canales: { salon: false, takeAway: false, delivery: false, eventos: false }, sirve: { desayuno: false, almuerzo: false, cena: false, cerveza: false, vino: false, tragos: false }, fotos: [], portada: "", google: null, descGoogle: false, deGoogle: { horarios: false, canales: false, sirve: false } });
-function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null }) {
+// Datos del local (Datos · Estilos · Redes). Lo usa el alta y también «Nuevo local» (BusinessCreateModal,
+// Diego 15/12/2026: un solo modal para los dos). enModal saca a Anthony; extraDatos(d) suma campos propios
+// (Sucursal, Provincia), datosOk(d) los valida y onCancelar pone «Cancelar» en el pie.
+export function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null, enModal = false, extraDatos = null, datosOk = null, textoFinal = "", onCancelar = null }) {
+  const extraOk = (dd) => (typeof datosOk === "function" ? !!datosOk(dd) : true);
   // El link a Google Imágenes se prende desde el panel de super usuarios (ajuste logo_google_imagenes).
   const verLinkGoogleImagenes = useAjuste("logo_google_imagenes", MOSTRAR_LINK_GOOGLE_IMAGENES) === true;
   const [ws, setWs] = useState(0);
@@ -1482,12 +1486,12 @@ function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null }) {
   return (
     <div className="rise">
       <Steps items={["Datos Principales", "Estilos", "Redes Sociales"]} active={ws} accent={brand.primary} onStep={setWs} />
-      <AnthonyDice pose={buscando ? "investiga" : ws === 0 ? "saluda" : ws === 1 ? "presenta" : "senala"} size={84} accent={brand.primary}>
+      {!enModal && <AnthonyDice pose={buscando ? "investiga" : ws === 0 ? "saluda" : ws === 1 ? "presenta" : "senala"} size={84} accent={brand.primary}>
         {buscando ? "Dame un segundo que busco tu negocio en Google…"
           : ws === 0 ? "¡Hola! Soy Anthony, te acompaño a dar de alta tu negocio. Buscá tu local arriba y completo los datos por vos. Después subí el logo y te armo los colores."
           : ws === 1 ? "Estos son los colores que saqué de tu logo. Si no te cierran, cambialos acá."
           : "Por último, sumá tus redes sociales para tenerlas a mano."}
-      </AnthonyDice>
+      </AnthonyDice>}
       <div style={{ background: C.card, border: `1px solid ${C.border}`, borderTop: `4px solid ${brand.primary}`, borderRadius: 14, padding: 22, transition: "border-color .2s" }}>
         {ws === 0 && (
           <>
@@ -1553,6 +1557,7 @@ function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null }) {
               <WField label="Calle" value={d.calle} onChange={(v) => set("calle", v)} ph="Calle 123" half />
               <WField label="Número" value={d.numero} onChange={(v) => set("numero", v)} ph="(opcional)" half />
             </div>
+            {typeof extraDatos === "function" && extraDatos(d)}
             <div style={{ display: "flex", marginTop: 14 }}>
               <WArea label={<>Descripción{d.descGoogle && <GBadge>G resumen de Google</GBadge>}{d.descWeb && <GBadge>{d.descWeb === "plantilla" ? "✎ sugerida, completala" : d.descWeb === "web" ? "🌐 de su web" : "🌐 de la web"}</GBadge>}</>} value={d.descripcion} onChange={(v) => setD((p) => ({ ...p, descripcion: v, descGoogle: false, descWeb: false }))} ph="Contá brevemente de qué es el local, su estilo, especialidades…" rows={4} />
             </div>
@@ -1690,11 +1695,12 @@ function DatosNegocio({ onDone, onBrand, creando, errCrear, inicial = null }) {
         )}
 
         <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 20, flexWrap: "wrap" }}>
+          {onCancelar && <Btn ghost small accent={brand.primary} onClick={onCancelar} disabled={creando}>Cancelar</Btn>}
           {ws > 0 && <Btn ghost small accent={brand.primary} onClick={() => setWs(ws - 1)}>← Atrás</Btn>}
           <div style={{ flex: 1 }} />
           {ws < 2
-            ? <Btn accent={brand.primary} onClick={() => setWs(ws + 1)} disabled={ws === 0 && !d.nombre.trim()}>Siguiente →</Btn>
-            : <Btn accent={brand.primary} onClick={async () => { try { await onDone(d); } catch { /* el error se muestra abajo */ } }} disabled={creando || !d.nombre.trim()}>{creando ? (inicial ? "Guardando…" : "Creando tu negocio…") : "Organizar mi negocio →"}</Btn>}
+            ? <Btn accent={brand.primary} onClick={() => setWs(ws + 1)} disabled={ws === 0 && (!d.nombre.trim() || !extraOk(d))}>Siguiente →</Btn>
+            : <Btn accent={brand.primary} onClick={async () => { try { await onDone(d); } catch { /* el error se muestra abajo */ } }} disabled={creando || !d.nombre.trim() || !extraOk(d)}>{creando ? (inicial ? "Guardando…" : "Creando tu negocio…") : (textoFinal || "Organizar mi negocio →")}</Btn>}
         </div>
         {errCrear && <p style={{ color: C.danger, fontSize: 13, marginTop: 12, textAlign: "right" }}>{errCrear}</p>}
       </div>
