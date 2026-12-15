@@ -57,6 +57,7 @@ export default function Produccion() {
   const [lunes, setLunes] = useState(() => lunesDe(isoHoy()));
   const [tareas, setTareas] = useState([]);
   const [elaborados, setElaborados] = useState([]);
+  const [articulos, setArticulos] = useState([]);
   const [cambios, setCambios] = useState([]);
   const [panel, setPanel] = useState(null);
   const [sugerencias, setSugerencias] = useState(null);
@@ -87,6 +88,10 @@ export default function Produccion() {
     if (!bid || !ctx?.planifica) return;
     try { const r = await ProduccionAPI.elaborados(bid); setElaborados(r.items || []); } catch { /* se ve vacío */ }
   }, [bid, ctx?.planifica, clave]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cargarArticulos = useCallback(async () => {
+    if (!bid || !ctx?.planifica) return;
+    try { const r = await ProduccionAPI.articulos(bid); setArticulos(r.items || []); } catch { /* se ve vacío */ }
+  }, [bid, ctx?.planifica, clave]); // eslint-disable-line react-hooks/exhaustive-deps
   const cargarCambios = useCallback(async () => {
     if (!bid || !ctx?.decide) return;
     try { const r = await ProduccionAPI.cambios(bid); setCambios(r.items || []); } catch { /* nada */ }
@@ -106,7 +111,7 @@ export default function Produccion() {
 
   useEffect(() => { setCtx(null); setCargado(false); cargarCtx(); }, [cargarCtx]);
   useEffect(() => { cargarTareas(); }, [cargarTareas]);
-  useEffect(() => { cargarElaborados(); cargarCambios(); }, [cargarElaborados, cargarCambios]);
+  useEffect(() => { cargarElaborados(); cargarArticulos(); cargarCambios(); }, [cargarElaborados, cargarArticulos, cargarCambios]);
   useEffect(() => { if (vista === 'panel') cargarPanel(); }, [vista, cargarPanel]);
   // Según ventas: se calcula al entrar a la pestaña o al abrir Programar (lo usa como ayuda).
   const cargarSugerencias = useCallback(async () => {
@@ -165,7 +170,10 @@ export default function Produccion() {
       : `¿Repetir acá la producción de la semana del ${rangoSemana(desde)}? Después ajustás lo que cambie.`)) return;
     try {
       const r = await ProduccionAPI.copiarSemana(bid, desde, lunes, tiene > 0);
-      showAlert(`Listo: ${r.copiadas} tareas copiadas. Ajustá lo que cambie esta semana.`, 'success');
+      const notaEv = r.omitidas_eventos > 0
+        ? ` (se omitieron ${r.omitidas_eventos} puntual${r.omitidas_eventos === 1 ? '' : 'es'} de evento)`
+        : '';
+      showAlert(`Listo: ${r.copiadas} tareas copiadas${notaEv}. Ajustá lo que cambie esta semana.`, 'success');
       refrescar();
     } catch (e) { showAlert(textoError(e), 'error'); }
   };
@@ -310,7 +318,7 @@ export default function Produccion() {
       </div>
 
       <ProgramarModal abierto={!!programar} inicial={programar} onCerrar={() => setProgramar(null)} onGuardar={crear}
-        ctx={ctx} elaborados={elaborados} dias={dias} cel={cel} sugerencias={sugerencias} />
+        ctx={ctx} elaborados={elaborados} articulos={articulos} dias={dias} cel={cel} sugerencias={sugerencias} />
       <CalculadoraModal abierto={calcOpen} onCerrar={() => setCalcOpen(false)} businessId={bid} cel={cel} />
       <EtiquetasSueltasModal abierto={etqOpen} onCerrar={() => setEtqOpen(false)} businessId={bid} cel={cel} />
       <TurnosModal abierto={turnosOpen} onCerrar={() => setTurnosOpen(false)} businessId={bid} turnos={ctx.turnos} onCambio={() => { cargarCtx(); cargarTareas(); }} cel={cel} />

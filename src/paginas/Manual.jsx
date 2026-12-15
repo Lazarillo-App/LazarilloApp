@@ -80,11 +80,21 @@ Cada rol ve lo que necesita para su trabajo:
         titulo: 'Cómo se programa la semana y Según ventas',
         texto: `En las vistas **Semana**, **Por persona** o **Por plaza** podés armar la producción día por día:
 
-- **+ Programar:** elegís el elaborado (o una tarea de **Mise en place** de una plaza, o una tarea libre), la cantidad de **tandas** (1, ½, 2…), el día, el turno, la plaza y el responsable. El rinde esperado y los minutos estimados se calculan solos a partir de la receta.
+- **+ Programar:** elegís un **Elaborado**, un **🎉 Artículo / Evento** (cualquier artículo de carta con receta, ideal para eventos o producciones grandes sin crear elaborados extra), **Mise en place** de una plaza o una tarea libre; indicás la cantidad de **tandas / porciones**, el día, el turno, la plaza y el responsable. El rinde esperado y los minutos estimados se calculan solos a partir de la receta.
 - **Reorganizar:** podés arrastrar cualquier tarea pendiente a otro día, turno, persona o plaza.
-- **⟳ Repetir semana anterior:** copia todas las tareas no canceladas de la semana pasada como pendientes en la semana actual, para que solo ajustes lo que cambie.
+- **⟳ Repetir semana anterior:** copia todas las tareas habituales no canceladas de la semana pasada como pendientes en la semana actual (omite automáticamente las marcadas como **Evento / puntual**), para que solo ajustes lo que cambie.
 - **Según ventas:** cruza las ventas reales del POS con las recetas y lo ya producido en la semana para mostrarte qué elaborados faltan y programar las tandas sugeridas con un clic.`,
         tip: 'En **Estimados** podés definir para cada elaborado cuántos minutos lleva una tanda, su plaza, su responsable habitual y los **días de vida útil**; esos valores se usan solos al programar y al imprimir etiquetas.',
+      },
+      {
+        id: 'articulos-y-eventos',
+        titulo: 'Producción de artículos y tareas para eventos',
+        texto: `Cuando tenés un evento o una producción puntual grande de un plato que normalmente se arma directo al momento (por ejemplo *Pan Bao × 80*), no hace falta crear un elaborado nuevo ni modificar la receta del artículo:
+
+- Tocá **+ Programar** y elegí la pestaña **🎉 Artículo / Evento**.
+- Buscá el artículo con receta, indicá cuántas **tandas / porciones** necesitan producir y sumá opcionalmente el **nombre del evento** (por ejemplo *Evento sábado · 80 pax*).
+- Lazarillo escala automáticamente todos los ingredientes de la receta del artículo para que el cocinero los tilde con cronómetro, cargue el rinde real, imprima etiquetas y la tarea llegue igual a **Estación Cocina (En vivo)** con su insignia **🎉 Evento**.
+- **Sin ensuciar la rutina ni la carta:** queda marcada como producción puntual (no se repite sola al usar **⟳ Repetir semana anterior**) y cualquier cambio de ingrediente durante el evento se registra como **Solo esta producción**, sin alterar la receta de carta. También podés tildar **Evento / puntual** en cualquier elaborado o tarea libre hecha específicamente para un evento.`,
       },
       {
         id: 'ejecucion-y-cambios',

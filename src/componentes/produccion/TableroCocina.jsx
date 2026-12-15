@@ -190,6 +190,11 @@ export default function TableroCocina({
             <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text, lineHeight: 1.25 }}>{t.titulo}</div>
             {t.tipo === 'produccion' && t.tandas != null && <Pastilla>×{fmtTandas(t.tandas)}</Pastilla>}
           </div>
+          {(t.es_evento || t.articulo_id != null) && (
+            <div style={{ marginTop: 5 }}>
+              <Pastilla color="#5B21B6" fondo="#EDE9FE">🎉 {t.evento_nombre || 'Evento'}</Pastilla>
+            </div>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: T.text3, marginTop: 6 }}>
             {t.plaza && <span>📍 {t.plaza}</span>}
             {t.turno && <span>🕒 {t.turno}</span>}
@@ -217,6 +222,11 @@ export default function TableroCocina({
               <RelojVivo segundosBase={t.segundos} corriendo={t.corriendo} fetchedAt={fetchedAtRef.current} />
             </Pastilla>
           </div>
+          {(t.es_evento || t.articulo_id != null) && (
+            <div style={{ marginTop: 5 }}>
+              <Pastilla color="#5B21B6" fondo="#EDE9FE">🎉 {t.evento_nombre || 'Evento'}</Pastilla>
+            </div>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: T.text3, marginTop: 6 }}>
             <span>👤 <b style={{ color: T.text }}>{t.responsable || 'Equipo'}</b></span>
             {t.plaza && <span>📍 {t.plaza}</span>}
@@ -249,6 +259,11 @@ export default function TableroCocina({
               <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text, lineHeight: 1.25 }}>{t.titulo}</div>
               <span style={{ fontSize: 11.5, color: T.text3, whiteSpace: 'nowrap' }}>{horaCorta(t.terminada_at)}</span>
             </div>
+            {(t.es_evento || t.articulo_id != null) && (
+              <div style={{ marginTop: 5 }}>
+                <Pastilla color="#5B21B6" fondo="#EDE9FE">🎉 {t.evento_nombre || 'Evento'}</Pastilla>
+              </div>
+            )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: T.text2, marginTop: 6 }}>
               <span>👤 <b>{t.responsable || 'Equipo'}</b></span>
               {t.plaza && <span>📍 {t.plaza}</span>}

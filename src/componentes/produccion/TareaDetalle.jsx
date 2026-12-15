@@ -252,6 +252,12 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
         <Pastilla color={est.color} fondo={est.fondo}>{t.corriendo ? '● ' : ''}{est.label}</Pastilla>
         {t.tipo === 'produccion' && <Pastilla>{textoTandas(t.tandas)}</Pastilla>}
+        {(t.es_evento || t.articulo_id != null) && (
+          <Pastilla color="#5B21B6" fondo="#EDE9FE">🎉 {t.evento_nombre || 'Evento'}</Pastilla>
+        )}
+        {t.articulo_id != null && (
+          <Pastilla color={T.accentTxt} fondo="#EEF8FD">Receta de artículo</Pastilla>
+        )}
         <span style={{ fontFamily: FB, fontSize: 12, color: T.text3 }}>{diaLargo(t.fecha)}{t.turno ? ` · ${t.turno}` : ''}{t.plaza ? ` · ${t.plaza}` : ''} · {t.responsable || 'sin asignar'}</span>
       </div>
     </div>
@@ -426,7 +432,7 @@ export default function TareaDetalle({ businessId, tareaId, abierto, onCerrar, o
         onAplicar={(cant) => hacer(() => ProduccionAPI.escalar(businessId, t.id, ajustar.id ? { item_id: ajustar.id, cantidad: cant } : { receta_item_id: ajustar.receta_item_id, cantidad: cant }))} />
       <EtiquetasModal abierto={etiquetas} onCerrar={() => setEtiquetas(false)} businessId={businessId} tarea={t} etiqueta={d?.etiqueta} cel={cel} />
       <DialogoCambio abierto={!!cambio} item={cambio} cel={cel} onCerrar={() => setCambio(null)} businessId={businessId} tandas={t?.tandas}
-        permiteReceta={t?.tipo === 'produccion'}
+        permiteReceta={t?.tipo === 'produccion' && !!t?.insumo_id}
         onGuardar={(body) => hacer(() => (cambio?.id
           ? ProduccionAPI.insumo(businessId, t.id, cambio.id, { cambio: body })
           : ProduccionAPI.agregarInsumo(businessId, t.id, body)))} />
@@ -456,12 +462,14 @@ function EditarTarea({ t, ctx, cel, onGuardar, onCancelar }) {
   const [v, setV] = useState({
     fecha: t.fecha, turno_id: t.turno_id ? String(t.turno_id) : '', responsable_user_id: t.responsable_user_id ? String(t.responsable_user_id) : '',
     plaza_id: t.plaza_id ? String(t.plaza_id) : '', tandas: String(t.tandas ?? 1).replace('.', ','), minutos_estimados: t.minutos_estimados != null ? String(t.minutos_estimados) : '',
+    es_evento: !!t.es_evento, evento_nombre: t.evento_nombre || '',
   });
   const set = (k) => (x) => setV((o) => ({ ...o, [k]: x }));
   const guardar = () => {
     const body = {
       fecha: v.fecha, turno_id: Number(v.turno_id) || null, responsable_user_id: Number(v.responsable_user_id) || null,
       plaza_id: Number(v.plaza_id) || null, minutos_estimados: v.minutos_estimados === '' ? null : Number(v.minutos_estimados),
+      es_evento: !!v.es_evento, evento_nombre: v.es_evento ? (v.evento_nombre.trim() || null) : null,
     };
     const k = Number(String(v.tandas).replace(',', '.'));
     if (t.tipo === 'produccion' && t.estado === 'pendiente' && k !== Number(t.tandas)) body.tandas = k;
@@ -479,6 +487,17 @@ function EditarTarea({ t, ctx, cel, onGuardar, onCancelar }) {
         </Campo>
       )}
       <Campo label="Estimado (min)"><Entrada inputMode="numeric" value={v.minutos_estimados} onChange={(e) => set('minutos_estimados')(e.target.value.replace(/[^\d]/g, ''))} /></Campo>
+      {t.tipo !== 'mise_en_place' && (
+        <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6, background: v.es_evento ? '#F5F3FF' : T.head, border: `1px solid ${v.es_evento ? '#C4B5FD' : T.border}`, borderRadius: 10, padding: '8px 10px' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontFamily: FB, fontSize: 12.5, fontWeight: 600, color: v.es_evento ? '#5B21B6' : T.text }}>
+            <input type="checkbox" checked={v.es_evento} onChange={(e) => set('es_evento')(e.target.checked)} style={{ width: 17, height: 17, accentColor: '#6D28D9' }} />
+            <span>Evento / producción puntual (no se repite la semana siguiente)</span>
+          </label>
+          {v.es_evento && (
+            <Entrada value={v.evento_nombre} maxLength={80} onChange={(e) => set('evento_nombre')(e.target.value)} placeholder="Etiqueta del evento (opcional)" />
+          )}
+        </div>
+      )}
       <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <Boton onClick={onCancelar}>Cancelar</Boton><Boton primario onClick={guardar}>Guardar</Boton>
       </div>

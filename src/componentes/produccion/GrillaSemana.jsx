@@ -26,6 +26,20 @@ export function TarjetaTarea({ t, onAbrir, arrastrable, mostrar = 'responsable',
           <span style={{ fontFamily: FT, fontWeight: 800, fontSize: 13, color: T.ink }} title={`${t.tandas} tandas`}>×{fmtTandas(t.tandas)}</span>
         )}
       </div>
+      {(t.es_evento || t.articulo_id != null) && (
+        <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          <span
+            title={t.evento_nombre || 'Producción de evento / puntual'}
+            style={{
+              fontSize: 10.5, fontWeight: 700, color: '#5B21B6', background: '#EDE9FE',
+              borderRadius: 999, padding: '1px 7px', maxWidth: '100%', overflow: 'hidden',
+              textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'inline-block',
+            }}
+          >
+            🎉 {t.evento_nombre || 'Evento'}
+          </span>
+        </div>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 5, flexWrap: 'wrap' }}>
         {mostrar === 'responsable' ? (
           <span title={secundario} style={{ width: 20, height: 20, borderRadius: 10, background: t.responsable ? T.card : '#fff', border: `1px ${t.responsable ? 'solid' : 'dashed'} ${T.border2}`,
