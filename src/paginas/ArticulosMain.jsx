@@ -21,6 +21,7 @@ import { emitGroupsChanged } from "../utils/groupsBus";
 import { buildAgrupacionesIndex, findGroupsForQuery } from '../servicios/agrupacionesIndex';
 import { Snackbar, Alert, Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Typography, Stack, Menu, MenuItem, Divider, Tooltip } from '@mui/material';
 import { emitUiAction, emitUiUndo } from '../servicios/uiEvents';
+import { DeslizarCelular } from '@/componentes/base/ListaCelular';
 import { clearVentasCache } from '../servicios/apiVentas';
 import { downloadVentasCSV } from '../servicios/apiVentas';
 import VentasActionsMenu from '../componentes/VentasActionsMenu';
@@ -2453,6 +2454,12 @@ export default function ArticulosMain(props) {
     }
   }, [rootBusiness, activeBizId, metaById, agrupacionesRich, discGroup, mutateGroups, showMiss, refetchAgrupaciones]);
 
+  // Lo que reciben las listas del celular: no en Discontinuados (ya lo están) ni para el staff.
+  const deslizarCel = useMemo(() => (isStaff || isDiscontinuadosGroup(agrupacionSeleccionada) ? null : {
+    onDeslizar: (key, nombre) => discontinuarRapido(Number(key), nombre),
+    texto: 'Discontinuar', color: '#dc2626', ayuda: 'Deslizá un artículo a un costado para discontinuarlo.',
+  }), [isStaff, agrupacionSeleccionada, discontinuarRapido]);
+
   const handleDiscontinuadoChange = useCallback(
     async (rawId, isNowDiscontinuado, opts = {}) => {
       const id = Number(rawId);
@@ -3568,6 +3575,8 @@ export default function ArticulosMain(props) {
         <div
           id="tabla-scroll"
           style={{ background: '#fff', height: '100%', overflow: 'hidden' }}>
+          {/* Celular (Diego 14/12/2026): deslizar un artículo lo discontinúa; arriba queda «Deshacer». */}
+          <DeslizarCelular.Provider value={deslizarCel}>
           <TablaArticulos
             preciosSucursal={preciosSucursal}
             celular={celular}
@@ -3623,7 +3632,6 @@ export default function ArticulosMain(props) {
             onActualizar={() => setReloadKey(k => k + 1)}
             tableHeaderMode={tableHeaderMode}
             onDiscontinuadoChange={isStaff ? undefined : handleDiscontinuadoChange}
-            onDiscontinuarRapido={isStaff ? null : discontinuarRapido}
             modalTreeMode={modalTreeMode}
             onDiscontinuarBloque={isStaff ? undefined : handleDiscontinuarBloque}
             getAmountForId={getAmountForId}
@@ -3664,6 +3672,7 @@ export default function ArticulosMain(props) {
             soloConVentas={soloConVentasEfectivo}
             onToggleSoloConVentas={toggleSoloConVentas}
           />
+          </DeslizarCelular.Provider>
         </div>
       </div>
       <Snackbar
