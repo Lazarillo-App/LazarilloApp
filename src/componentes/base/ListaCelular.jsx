@@ -15,9 +15,12 @@
 //     Con onDeslizar en la fila, deslizarla a la derecha o a la izquierda (más de UMBRAL px) la ejecuta
 //     (Diego 14/12/2026: «mover a la derecha o izquierda lo discontinúa»). Sin confirmación: la página
 //     muestra «Deshacer».
-import React, { useRef, useState } from 'react';
+import React, { createContext, useContext, useRef, useState } from 'react';
 
 const UMBRAL = 84;
+// La página puede darle a todas las listas de adentro la acción de deslizar, sin pasarla fila por fila:
+// { onDeslizar(key, nombre), texto, color, ayuda }. Lo usa Artículos (Diego 14/12/2026).
+export const DeslizarCelular = createContext(null);
 
 const C = { txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.08)', celeste: '#2492C8' };
 
@@ -67,7 +70,12 @@ function Fila({ f, deslizar, children, estilo }) {
   );
 }
 
-export default function ListaCelular({ modos = [], modo, onModo, columnas = {}, filas = [], arriba, pie, vacio = 'No hay nada para mostrar.', deslizar = null }) {
+export default function ListaCelular({ modos = [], modo, onModo, columnas = {}, filas: filasProp = [], arriba, pie, vacio = 'No hay nada para mostrar.', deslizar: deslizarProp = null }) {
+  const ctx = useContext(DeslizarCelular);
+  const deslizar = deslizarProp || ctx;
+  const filas = ctx?.onDeslizar
+    ? filasProp.map((f) => (f.onDeslizar ? f : { ...f, onDeslizar: () => ctx.onDeslizar(f.key, f.nombre) }))
+    : filasProp;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 10px 88px', minWidth: 0 }}>
       {arriba}
