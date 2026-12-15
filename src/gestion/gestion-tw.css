@@ -343,9 +343,6 @@
 .gestion-tw .col-span-3 {
     grid-column: span 3 / span 3;
   }
-.gestion-tw .col-start-3 {
-    grid-column-start: 3;
-  }
 .gestion-tw .container {
     width: 100%;
     @media (width >= 40rem) {
@@ -897,9 +894,6 @@
   }
 .gestion-tw .grid-cols-\[96px_70px_1fr\] {
     grid-template-columns: 96px 70px 1fr;
-  }
-.gestion-tw .grid-cols-\[auto_auto_auto_auto\] {
-    grid-template-columns: auto auto auto auto;
   }
 .gestion-tw .grid-cols-\[minmax\(0\,1fr\)_3\.25rem_auto\] {
     grid-template-columns: minmax(0,1fr) 3.25rem auto;
@@ -2576,6 +2570,12 @@
     }
   }
 @container (width >= 34rem) {
+    .gestion-tw .\@\[34rem\]\:col-span-2 {
+      grid-column: span 2 / span 2;
+    }
+    .gestion-tw .\@\[34rem\]\:w-fit {
+      width: fit-content;
+    }
     .gestion-tw .\@\[34rem\]\:grid-cols-\[auto_auto\] {
       grid-template-columns: auto auto;
     }
@@ -2592,6 +2592,17 @@
     }
     .gestion-tw .\@\[48rem\]\:gap-4 {
       gap: calc(var(--spacing) * 4);
+    }
+  }
+@container (width >= 56rem) {
+    .gestion-tw .\@\[56rem\]\:col-span-3 {
+      grid-column: span 3 / span 3;
+    }
+    .gestion-tw .\@\[56rem\]\:col-start-2 {
+      grid-column-start: 2;
+    }
+    .gestion-tw .\@\[56rem\]\:grid-cols-\[auto_auto_auto\] {
+      grid-template-columns: auto auto auto;
     }
   }
 @container (width >= 60rem) {
