@@ -3450,7 +3450,7 @@ export default function TablaArticulos({
               arriba={<>{arribaCelular}
                 {filtroServicio && <ChipsServicio celular {...filtroServicio} />}
                 {!isStaff && avisoSinCosto(sc, true)}
-                {vistaVentas && <div style={{ fontSize: 12, color: '#5b6577', padding: '0 4px' }}>Ordenados por lo que facturaron en el período: 1 = el que más.</div>}</>}
+                {vistaVentas && !esARevisarGroup(agrupacionSeleccionada) && <div style={{ fontSize: 12, color: '#5b6577', padding: '0 4px' }}>Ordenados por lo que facturaron en el período: 1 = el que más.</div>}</>}
               modos={modosCel} modo={modoCel} onModo={cambiarModoCel}
               columnas={{ medio: modosCel.find((m) => m.id === modoCel)?.label.toUpperCase(), pct: 'COSTO %' }}
               filas={filas}
