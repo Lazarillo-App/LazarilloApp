@@ -519,7 +519,7 @@ export default function ConfiguracionMain() {
   const pasosHeaderConfig = usePasosHeader();
   const sectorConfig = useSectorGuia('configuracion');
   const pasosTabs = pasosDelSector([
-    { k: 'art', t: <><b>Artículos y ventas</b>: el % de costo ideal de tus recetas, el redondeo al aplicar aumentos y el aviso cuando dejan de llegar ventas.</> },
+    { k: 'art', t: <><b>Artículos y ventas</b>: el % de costo ideal de tus recetas, las listas de precios, el redondeo al aplicar aumentos y el aviso cuando dejan de llegar ventas.</> },
     { k: 'ins', t: <><b>Insumos y compras</b>: el costo ideal y el desperdicio de los elaborados, qué precio se usa para costear y las alertas, por ejemplo cuando un insumo pasa semanas sin compra.</> },
     { k: 'gral', t: <><b>General</b>: moneda y formato de los nombres.</> },
     { k: 'org', t: <><b>Organización</b>: tus locales y sucursales.</> },
