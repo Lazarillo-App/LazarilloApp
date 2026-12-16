@@ -11,7 +11,7 @@
 // back). El Staff (mozos, CM) ve los cuadrantes y los ingredientes; nunca precios ni costos (el
 // servidor ni se los manda). Dueño y admin ven además la matriz y cuánto deja cada plato.
 // Nada atado a un POS: ventas, artículos y recetas que ya están en Lazarillo. Solo lectura.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useBusiness } from '@/context/BusinessContext';
@@ -23,6 +23,9 @@ import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import ConfigSector, { EVENTO_CONFIG_SECTOR } from '@/componentes/base/ConfigSector';
 import RepartoMail from '@/componentes/recomendar/RepartoMail';
+
+// La receta se abre al tocar un plato; el modal es pesado, se carga recién cuando hace falta.
+const RecetaModal = lazy(() => import('@/componentes/RecetaModal'));
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -196,7 +199,8 @@ const PASOS_GUIA = [
   { k: 'qr-titulo', t: <><b>Qué recomendar</b> te dice qué conviene ofrecer en la mesa y mostrar en las redes. Cruza lo que se vende de cada plato con lo que deja por persona, en los últimos 30 días. Lo pueden ver los mozos y quien arma el contenido, sin precios ni costos.</> },
   { k: 'qr-rubros', t: <>Cada plato se compara con los de su <b>tipo</b>: principales con principales, platos para compartir entre sí, picoteos entre sí; bebidas y tragos por rubro. Elegilo acá.</> },
   { k: 'qr-matriz', t: <>Cada punto es un plato: más a la derecha, más se vende; más arriba, más deja por persona (un plato para 3 se divide por 3). Las líneas cortan en el plato del medio del rubro: la mitad vende más y la otra mitad, menos. Pasá el mouse por un punto para ver cuánto deja.</> },
-  { k: 'qr-recomenda', t: <><b>Estrellas</b> son la cara del lugar: se piden y dejan. <b>Recomendá</b> es lo que más suma empujar: dejan mucho y se piden poco. Tocá un plato para ver lo que lleva.</> },
+  { k: 'qr-recomenda', t: <><b>Estrellas</b> son la cara del lugar: se piden y dejan. <b>Recomendá</b> es lo que más suma empujar: dejan mucho y se piden poco. Tocá un plato para abrir su receta. Con la <b>✕</b> lo sacás de la lista y entra el que sigue.</> },
+  { k: 'qr-tope', t: <>Lo que ves es lo que sale en el <b>mail</b> y lo que ven los mozos. Con <b>− / +</b> elegís cuántos platos salen por grupo en este rubro, y con <b>No recomendar este rubro</b> lo sacás. <b>✉ Mail y prueba</b> abre el reparto.</> },
 ];
 function GuiaPaso({ activo, sinDatos }) {
   const pasosHeader = usePasosHeader();
@@ -242,6 +246,7 @@ export default function QueRecomendar() {
     } catch { marcar(p.articleId, !sacar); }
   };
   const sacados = (rubro?.platos || []).filter((p) => p.excluido);
+  const [receta, setReceta] = useState(null);
 
   // Tope por grupo (− / +) y si el rubro se recomienda: por sucursal (Diego 16/12/2026).
   const cambiarRubro = async (nombre, cambios) => {
@@ -367,7 +372,8 @@ export default function QueRecomendar() {
             {EN_EL_SALON.map((c, i) => (
               <Tarjeta key={`${rubro.nombre}-${c.id}`} c={c} platos={porCuadrante[c.id]} conImportes={!!datos.conImportes}
                 ejemplo={vacio} celular={celular} primera={i === 0}
-                onSacar={gestion ? (p) => cambiarSacado(p, true) : null} tope={tope} />
+                onSacar={gestion ? (p) => cambiarSacado(p, true) : null} tope={tope}
+                onAbrir={(p) => setReceta({ id: p.articleId, nombre: p.nombre })} />
             ))}
           </div>
 
@@ -390,6 +396,13 @@ export default function QueRecomendar() {
             </div>
           )}
         </div>
+      )}
+      {receta && (
+        <Suspense fallback={null}>
+          <RecetaModal open onClose={() => setReceta(null)} articulo={receta}
+            businessId={bizId} activeBizId={bizId} recetasElaborados={{}}
+            onSaved={() => qc.invalidateQueries({ queryKey: ['que-recomendar', bizId] })} />
+        </Suspense>
       )}
       <GuiaPaso activo={!isLoading && !!rubro} sinDatos={vacio} />
     </div>
