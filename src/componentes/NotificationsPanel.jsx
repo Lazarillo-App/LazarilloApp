@@ -99,8 +99,13 @@ const aTarea = (m) => {
 const aOrden = (m) => (m?.orden_id ? `/mantenimiento?orden=${m.orden_id}` : '/mantenimiento');
 // Sector de cada aviso de cocina: en pantalla salen solo dentro de su sector (Diego 02/12/2026: «nada
 // tienen que hacer en RRHH»); en el resto de la app quedan en la campanita.
-const sectorCocina = (kind) => (String(kind || '').startsWith('mant_') ? '/mantenimiento' : '/produccion');
+// Pantalla donde aparece la ventanita de cada aviso. El del redondeo automático (15/12/2026) sale
+// en Artículos, justo después del primer aumento masivo.
+const sectorCocina = (kind) => (kind === 'redondeo_auto' ? '/menu'
+  : String(kind || '').startsWith('mant_') ? '/mantenimiento' : '/produccion');
 const COCINA_KINDS = {
+  // Primer aumento con el redondeo elegido según los precios: lleva a cambiarlo (Diego 15/12/2026)
+  redondeo_auto: { icono: '🏷️', color: '#1E8DB8', abrir: (m) => m?.ruta || '/configuracion?tab=0' },
   produccion_cambio: { icono: '🔁', color: '#C77C12', abrir: aTarea },
   produccion_nota: { icono: '💬', color: '#2F6FB2', abrir: aTarea },
   produccion_desperdicio: { icono: '🗑️', color: '#C0392B', abrir: () => '/produccion?vista=registros' },
@@ -638,6 +643,12 @@ export default function NotificationsPanel({ businessId: businessIdProp }) {
       if (notif.kind === 'produccion_desperdicio' || notif.metadata?.kind === 'produccion_desperdicio') {
         setOpen(false);
         navigate('/produccion?vista=registros');
+        return;
+      }
+      // Redondeo elegido según los precios: lleva a Configuración › Artículos y ventas (15/12/2026)
+      if (notif.kind === 'redondeo_auto' || notif.metadata?.kind === 'redondeo_auto') {
+        setOpen(false);
+        navigate(notif.metadata?.ruta || '/configuracion?tab=0');
         return;
       }
       if (notif.metadata?.kind === 'produccion_plaza') {

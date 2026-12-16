@@ -247,6 +247,9 @@ export default function ConfiguracionMain() {
           // Si DB devuelve null, usar localStorage como fallback
           redondeo_precios: cfg.redondeo_precios ?? localRedondeo?.valor ?? null,
           redondeo_mostrar_modal: cfg.redondeo_mostrar_modal ?? localRedondeo?.mostrarModal ?? true,
+          // 'auto' = lo eligió Lazarillo según los precios (redondeo_auto: { valor, pct, n }) — 15/12/2026
+          redondeo_origen: cfg.redondeo_origen ?? null,
+          redondeo_auto: cfg.redondeo_auto ?? null,
           notificar_alta_articulo_insumo: cfg.notificar_alta_articulo_insumo ?? true,
           alertas_rubros_excluidos: Array.isArray(cfg.alertas_rubros_excluidos) ? cfg.alertas_rubros_excluidos.map(String) : [],
         });
@@ -443,7 +446,7 @@ export default function ConfiguracionMain() {
     if (!businessId) return false;
     const v = valor !== undefined ? valor : config.redondeo_precios;
     const mostrar = config.redondeo_mostrar_modal ?? true;
-    setConfig(c => ({ ...c, redondeo_precios: v }));
+    setConfig(c => ({ ...c, redondeo_precios: v, redondeo_origen: 'usuario' }));
     setSaving(s => ({ ...s, redondeo: true }));
     try {
       await BusinessesAPI.update(businessId, { props: { redondeo_precios: v, redondeo_mostrar_modal: mostrar } });

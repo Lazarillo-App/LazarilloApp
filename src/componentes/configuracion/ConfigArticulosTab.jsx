@@ -27,6 +27,18 @@ import FactCheckIcon from '@mui/icons-material/FactCheck';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import { GrupoAjustes, FilaAjuste, CampoAjuste, SegmentosAjuste, sxSwitchCeleste, sxBotonCeleste, useEstadoAjustes } from './ListaAjustes';
 
+// Línea gris del redondeo: si lo eligió Lazarillo según los precios, dice de dónde salió (15/12/2026)
+function textoRedondeo(config) {
+  const base = 'Múltiplo al que se redondean los precios cuando aplicás un % de aumento desde la tabla de artículos.';
+  const auto = config?.redondeo_auto;
+  const actual = config?.redondeo_precios == null ? null : Number(config.redondeo_precios);
+  if (config?.redondeo_origen !== 'auto' || !auto) return base;
+  const autoValor = auto.valor == null ? null : Number(auto.valor);
+  if (autoValor !== actual) return base;
+  if (autoValor == null) return `Tus precios no siguen un redondeo fijo, por eso quedó sin redondeo. ${base}`;
+  return `Elegido según tus precios: el ${auto.pct}% de tus ${auto.n} precios son múltiplos de $ ${autoValor.toLocaleString('es-AR')}. Lo podés cambiar.`;
+}
+
 const OPCIONES_REDONDEO = [
   ...[2, 5, 10, 20, 50, 100, 500, 1000].map((v) => ({ value: v, label: `$ ${v.toLocaleString('es-AR')}` })),
   { value: '', label: 'Sin redondeo' },
@@ -261,7 +273,7 @@ export default function ConfigArticulosTab({
               </Button>
             </FilaAjuste>
             <FilaAjuste icono={<TuneIcon />} titulo="Redondeo al aplicar aumentos"
-              ayuda="Múltiplo al que se redondean los precios cuando aplicás un % de aumento desde la tabla de artículos."
+              ayuda={textoRedondeo(config)}
               estado={estados.estadoDe('redondeo')}>
               <SegmentosAjuste opciones={OPCIONES_REDONDEO} valor={config.redondeo_precios == null ? '' : Number(config.redondeo_precios)}
                 disabled={!!saving.redondeo}
