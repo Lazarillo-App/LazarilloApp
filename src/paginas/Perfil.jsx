@@ -128,6 +128,16 @@ function TeamSection() {
     (allBusinesses || []).forEach(b => m.set(Number(b.id), b.name || `#${b.id}`));
     return m;
   }, [allBusinesses]);
+  // Mapa organización → nombre: un acceso «de toda la organización» se muestra con el nombre de
+  // SU organización, no con el del local activo (Diego 15/12/2026: Laucha, Gerente de CONTENEDORES,
+  // aparecía como Gerente de «La Cortada Ramos» porque era el local abierto).
+  const orgNameById = useMemo(() => {
+    const m = new Map();
+    (allBusinesses || []).forEach(b => {
+      if (b.organization_id != null && b.organization_name) m.set(Number(b.organization_id), b.organization_name);
+    });
+    return m;
+  }, [allBusinesses]);
 
   const [members, setMembers] = useState([]);        // consolidado por persona
   const [loading, setLoading] = useState(false);
@@ -172,7 +182,7 @@ const [expandedEmail, setExpandedEmail] = useState(null); // fila expandida (det
         if (!persona.alias && (r.alias || r.name)) persona.alias = r.alias || r.name;
         const scopeIdNum = Number(r.scope_id);
         const scopeName = r.scope_type === 'organization'
-          ? (organization?.name || `Org #${r.scope_id}`)
+          ? (orgNameById.get(scopeIdNum) || (Number(organization?.id) === scopeIdNum ? organization?.name : null) || `Org #${r.scope_id}`)
           : (bizNameById.get(scopeIdNum) || `#${r.scope_id}`);
         persona.negocios.push({
           assignmentId: r.id,
@@ -216,7 +226,7 @@ const [expandedEmail, setExpandedEmail] = useState(null); // fila expandida (det
     } finally {
       setLoading(false);
     }
-  }, [bizNameById, organization]);
+  }, [bizNameById, orgNameById, organization]);
 
   useEffect(() => { fetchMembers(); }, [fetchMembers]);
 
@@ -948,7 +958,6 @@ function PerfilContenido() {
             </Stack>
           </Box>
         </Paper>
-
         {/* ── Crear primer negocio (solo cuando no hay ninguno) ── */}
         {sinNegocios && (
           <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
