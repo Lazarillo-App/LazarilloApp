@@ -21,6 +21,9 @@ import LotesPanelInsumos from './LotesPanelInsumos';
 import CategoryIcon from '@mui/icons-material/Category';
 import DeleteRecetasModal from './DeleteRecetasModal';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import ContentCutIcon from '@mui/icons-material/ContentCut';
+import SellIcon from '@mui/icons-material/Sell';
+import { GrupoAjustes, FilaAjuste, CampoAjuste, SegmentosAjuste, useEstadoAjustes, CELESTE_OSCURO } from './ListaAjustes';
 
 /* ─── Componentes de layout (espejo exacto de ConfigArticulosTab) ─── */
 function Card({ children, accent }) {
@@ -331,6 +334,14 @@ export default function ConfigInsumosTab({
 }) {
   const tc = themeColor || 'var(--color-primary, #3b82f6)';
   const [confirmDlg, setConfirmDlg] = React.useState(null);
+  const estados = useEstadoAjustes();
+  // Al cancelar el diálogo, el campo vuelve al valor guardado (se re-monta)
+  const [vueltaCampo, setVueltaCampo] = React.useState(0);
+  const guardarRubros = (lista) => {
+    const anterior = [...(config.alertas_rubros_excluidos || [])];
+    estados.correr('rubros', () => saveRubrosExcluidos?.(lista),
+      () => estados.correr('rubros', () => saveRubrosExcluidos?.(anterior)));
+  };
   const [savedCostoIdeal, setSavedCostoIdeal] = React.useState(config?.insumos_costo_ideal ?? '');
   React.useEffect(() => { setSavedCostoIdeal(config?.insumos_costo_ideal ?? ''); }, [config?.insumos_costo_ideal]);
   const [savedDesperdicio, setSavedDesperdicio] = React.useState(config?.desperdicio_global_pct ?? '');
@@ -372,8 +383,9 @@ export default function ConfigInsumosTab({
   const handleConfirm = () => {
     if (!confirmDlg) return;
     if (confirmDlg.type === 'costo_ideal') {
-      saveConfig('insumos_costo_ideal');
-      setSavedCostoIdeal(config.insumos_costo_ideal);
+      const n = confirmDlg.valor;
+      estados.correr('costo', () => saveConfig('insumos_costo_ideal', n));
+      setSavedCostoIdeal(String(n));
     } else if (confirmDlg.type === 'desperdicio_global') {
       saveConfig('desperdicio_global_pct');
       setSavedDesperdicio(config.desperdicio_global_pct);
@@ -393,123 +405,171 @@ export default function ConfigInsumosTab({
 
   return (
     <Box>
-      {/* ══ SUB-TAB 0 — GENERAL ══ */}
+      {/* ══ GENERAL — lista de ajustes (Diego 15/12/2026, opción A): se guarda solo ══ */}
       {!sinUso && (
-        <Grid container spacing={2.5}>
-          {/* % Costo ideal */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card accent>
-              <CardHeader icon={<ShoppingCartIcon />} title="% costo ideal global"
-                subtitle="Objetivo para recetas de insumos elaborados" accent />
-              <CardBody>
-                <Stack spacing={2}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                    Define el % de costo objetivo para insumos elaborados. Se puede sobreescribir por receta individual.
-                  </Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <TextField size="small" type="number"
-                      value={config.insumos_costo_ideal}
-                      onChange={e => setConfig(c => ({ ...c, insumos_costo_ideal: e.target.value }))}
-                      inputProps={{ min: 0, max: 100, step: 0.5 }}
-                      InputProps={{ endAdornment: <InputAdornment position="end"><PercentIcon sx={{ fontSize: 16 }} /></InputAdornment> }}
-                      sx={{ width: 120 }}
-                    />
-                    <Button variant="contained" size="small" disabled={!!saving.insumos_costo_ideal}
-                      startIcon={saving.insumos_costo_ideal ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                      onClick={() => setConfirmDlg({
-                        type: 'costo_ideal',
-                        title: 'Guardar costo ideal de insumos',
-                        body: `Se establecerá ${config.insumos_costo_ideal}% como objetivo de costo para todos los insumos elaborados${savedCostoIdeal ? ` (actualmente: ${savedCostoIdeal}%)` : ''}.`,
-                        detail: 'Este valor se aplica al abrir el modal de receta de cualquier insumo elaborado que no tenga un objetivo individual guardado.',
-                      })}
-                      sx={{ bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                      {saving.insumos_costo_ideal ? 'Guardando…' : 'Guardar'}
-                    </Button>
-                  </Stack>
-                  {Number(config.insumos_costo_ideal) > 0 && (
-                    <Alert severity="info" sx={{ py: 0.5, fontSize: '0.78rem', borderRadius: 1.5 }}>
-                      Con {config.insumos_costo_ideal}% → precio = Costo ÷ {(Number(config.insumos_costo_ideal) / 100).toFixed(2)}
-                    </Alert>
-                  )}
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
+        <Box sx={{ maxWidth: 980 }}>
+          <GrupoAjustes titulo="Costos">
+            <FilaAjuste icono={<PercentIcon />} titulo="Costo ideal de los elaborados"
+              ayuda={Number(config.insumos_costo_ideal) > 0
+                ? `Objetivo de costo de los insumos elaborados: con ${config.insumos_costo_ideal}%, precio = costo ÷ ${(Number(config.insumos_costo_ideal) / 100).toFixed(2).replace('.', ',')}. Se aplica a todos los elaborados.`
+                : 'Objetivo de costo de los insumos elaborados. Se aplica a todos los elaborados.'}
+              estado={estados.estadoDe('costo')}>
+              <CampoAjuste key={`ci-${savedCostoIdeal}-${vueltaCampo}`} valor={savedCostoIdeal} unidad="%" etiqueta="Costo ideal de los elaborados"
+                onConfirmar={(n) => setConfirmDlg({
+                  type: 'costo_ideal', valor: n,
+                  title: 'Cambiar el costo ideal de los elaborados',
+                  body: `Se establecerá ${n}% como objetivo de costo para todos los insumos elaborados${savedCostoIdeal ? ` (hoy: ${savedCostoIdeal}%)` : ''}.`,
+                  detail: 'Se actualiza el objetivo guardado en la receta de cada elaborado.',
+                })} />
+            </FilaAjuste>
+            <FilaAjuste icono={<ContentCutIcon />} titulo="Desperdicio general"
+              ayuda={Number(config.desperdicio_global_pct) > 0
+                ? `Merma que se suma a los insumos sin merma propia: ${config.desperdicio_global_pct}% → ×${(1 + Number(config.desperdicio_global_pct) / 100).toFixed(2).replace('.', ',')} en el costo.`
+                : 'Merma que se suma a los insumos sin merma propia. Se puede cambiar por insumo.'}
+              estado={estados.estadoDe('desperdicio')}>
+              <CampoAjuste valor={config.desperdicio_global_pct ?? ''} unidad="%" etiqueta="Desperdicio general"
+                onConfirmar={(n) => {
+                  const anterior = config.desperdicio_global_pct;
+                  estados.correr('desperdicio', () => saveConfig('desperdicio_global_pct', n),
+                    anterior !== '' && anterior != null ? () => estados.correr('desperdicio', () => saveConfig('desperdicio_global_pct', Number(anterior))) : null);
+                }} />
+            </FilaAjuste>
+            <FilaAjuste icono={<SellIcon />} titulo="Precio para costear"
+              ayuda="Qué precio de compra se usa para el costo de las recetas. Se puede cambiar por insumo desde su receta."
+              estado={estados.estadoDe('modo')}>
+              <SegmentosAjuste opciones={MODOS_COSTEO.map(m => ({ value: m.value, label: m.value === 'precio_db' ? 'Precio de referencia' : m.label }))}
+                valor={config.precio_costeo_insumos} disabled={!!saving.precio_costeo}
+                onElegir={(v) => {
+                  const anterior = config.precio_costeo_insumos;
+                  estados.correr('modo', () => saveConfigCosteo({ modo: v }),
+                    () => estados.correr('modo', () => saveConfigCosteo({ modo: anterior })));
+                }} />
+            </FilaAjuste>
+            <FilaAjuste icono={<ReceiptLongIcon />} titulo="Impuestos en el costo" ultimo
+              ayuda={config.costo_con_impuestos !== false
+                ? 'Con impuestos: neto + IVA + impuestos internos de cada renglón, sea factura A o Z.'
+                : 'Sin impuestos: solo el neto en facturas A; las Z quedan como vienen (el IVA va incluido).'}
+              estado={estados.estadoDe('impuestos')}>
+              <SegmentosAjuste opciones={[{ value: 'si', label: 'Con impuestos' }, { value: 'no', label: 'Sin impuestos' }]}
+                valor={config.costo_con_impuestos !== false ? 'si' : 'no'} disabled={!!saving.precio_costeo}
+                onElegir={(v) => {
+                  const con = v === 'si';
+                  estados.correr('impuestos', () => saveConfigCosteo({ con_impuestos: con }),
+                    () => estados.correr('impuestos', () => saveConfigCosteo({ con_impuestos: !con })));
+                }} />
+            </FilaAjuste>
+          </GrupoAjustes>
 
-          {/* Desperdicio / merma global */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card>
-              <CardHeader icon={<ShoppingCartIcon />} title="Desperdicio global (%)"
-                subtitle="Merma por defecto aplicada a todos los insumos" />
-              <CardBody>
-                <Stack spacing={2}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                    Merma general que se aplica a los insumos en las recetas. Se puede sobreescribir por insumo o con mermas específicas.
+          <GrupoAjustes titulo="Alertas de compras">
+            <FilaAjuste icono={<WarningAmberIcon />} titulo="Marcar como vencido después de"
+              ayuda="Un insumo de receta sin compras en este plazo se marca con ⚠ y aparece abajo."
+              estado={estados.estadoDe('semanas')}>
+              <CampoAjuste valor={config.compras_alerta_semanas} unidad="semanas" ancho={150} min={1} max={52}
+                etiqueta="Semanas sin compra"
+                onConfirmar={(n) => {
+                  const anterior = config.compras_alerta_semanas;
+                  estados.correr('semanas', () => saveConfig('compras_alerta_semanas', n),
+                    anterior !== '' && anterior != null ? () => estados.correr('semanas', () => saveConfig('compras_alerta_semanas', Number(anterior))) : null);
+                }} />
+            </FilaAjuste>
+            <FilaAjuste icono={<CategoryIcon />} titulo="Rubros sin alerta" ultimo
+              ayuda="Los que se compran cada mucho (ej. especias, vajilla)."
+              estado={estados.estadoDe('rubros')}
+              abajo={rubrosSugeridos.length > 0 ? (
+                <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Typography component="span" sx={{ fontSize: '0.75rem', color: '#92400e', fontWeight: 700 }}>
+                    Sugeridos:
                   </Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <TextField size="small" type="number"
-                      value={config.desperdicio_global_pct ?? ''}
-                      onChange={e => setConfig(c => ({ ...c, desperdicio_global_pct: e.target.value }))}
-                      inputProps={{ min: 0, max: 100, step: 0.5 }}
-                      InputProps={{ endAdornment: <InputAdornment position="end"><PercentIcon sx={{ fontSize: 16 }} /></InputAdornment> }}
-                      sx={{ width: 120 }}
-                    />
-                    <Button variant="contained" size="small" disabled={!!saving.desperdicio_global_pct}
-                      startIcon={saving.desperdicio_global_pct ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                      onClick={() => setConfirmDlg({
-                        type: 'desperdicio_global',
-                        title: 'Guardar desperdicio global',
-                        body: `Se establecerá ${config.desperdicio_global_pct || 0}% como merma por defecto para todos los insumos${savedDesperdicio ? ` (actualmente: ${savedDesperdicio}%)` : ''}.`,
-                        detail: 'Este valor se aplica al calcular el costo de los insumos en recetas que no tengan una merma específica o un desperdicio propio.',
-                      })}
-                      sx={{ bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                      {saving.desperdicio_global_pct ? 'Guardando…' : 'Guardar'}
-                    </Button>
-                  </Stack>
-                  {Number(config.desperdicio_global_pct) > 0 && (
-                    <Alert severity="info" sx={{ py: 0.5, fontSize: '0.78rem', borderRadius: 1.5 }}>
-                      Con {config.desperdicio_global_pct}% → factor de merma = ×{(1 + Number(config.desperdicio_global_pct) / 100).toFixed(2)}
-                    </Alert>
-                  )}
+                  {rubrosSugeridos.map(r => (
+                    <Chip key={r.codigo} size="small" clickable
+                      title={`${r.enAlerta} de ${r.insumos} insumos de este rubro están en alerta. Tocá para sacarlo.`}
+                      disabled={!!saving.alertas_rubros_excluidos}
+                      onClick={() => guardarRubros([...(config.alertas_rubros_excluidos || []), String(r.codigo)])}
+                      label={`+ ${r.nombre} · ${r.enAlerta}/${r.insumos}`}
+                      sx={{ height: 26, bgcolor: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', fontSize: '0.72rem',
+                        '&:hover': { bgcolor: '#fef3c7' } }} />
+                  ))}
                 </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
+              ) : null}>
+              <Autocomplete
+                multiple size="small" disableCloseOnSelect
+                sx={{ width: { xs: '100%', md: 360 }, '& .MuiInputBase-root': { minHeight: { xs: 44, md: 40 }, bgcolor: '#fff' } }}
+                options={alertasRubros || []}
+                value={rubrosExcluidosValor}
+                isOptionEqualToValue={(o, v) => String(o.codigo) === String(v.codigo)}
+                getOptionLabel={(o) => o?.nombre || ''}
+                onChange={(_, nuevos) => guardarRubros(nuevos.map(r => String(r.codigo)))}
+                disabled={!!saving.alertas_rubros_excluidos}
+                noOptionsText="No hay rubros en las recetas"
+                renderOption={(props, o) => (
+                  <li {...props} key={o.codigo}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ width: '100%', fontSize: '0.85rem' }}>
+                      <span>{o.nombre}</span>
+                      <Typography component="span" variant="caption"
+                        sx={{ color: Number(o.enAlerta) > 0 ? '#b45309' : 'text.secondary' }}>
+                        {Number(o.enAlerta) > 0
+                          ? `${o.enAlerta} de ${o.insumos} en alerta`
+                          : `${o.insumos} insumo${o.insumos === 1 ? '' : 's'}`}
+                      </Typography>
+                    </Stack>
+                  </li>
+                )}
+                renderInput={(params) => (
+                  <TextField {...params} inputProps={{ ...params.inputProps, 'aria-label': 'Rubros sin alerta' }}
+                    placeholder={rubrosExcluidosValor.length ? '' : 'Agregar rubro…'} />
+                )}
+              />
+            </FilaAjuste>
+          </GrupoAjustes>
 
-          {/* Precio de costeo */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card>
-              <CardHeader icon={<TuneIcon />} title="Precio de costeo"
-                subtitle="Qué precio usar para calcular el costo en recetas" />
-              <CardBody>
-                <Stack spacing={2}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                    Definí qué precio usar al calcular el costo de los insumos. Se puede sobreescribir individualmente desde el modal de receta.
-                  </Typography>
-                  <ModosCosteo
-                    value={config.precio_costeo_insumos}
-                    onChange={v => setConfig(c => ({ ...c, precio_costeo_insumos: v }))}
-                  />
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                    Impuestos
-                  </Typography>
-                  <ModosCosteo
-                    opciones={IMPUESTOS_COSTEO}
-                    value={config.costo_con_impuestos !== false}
-                    onChange={v => setConfig(c => ({ ...c, costo_con_impuestos: v }))}
-                  />
-                  <Divider />
-                  <Button variant="contained" size="small" disabled={!!saving.precio_costeo}
-                    startIcon={saving.precio_costeo ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                    onClick={saveConfigCosteo}
-                    sx={{ alignSelf: 'flex-start', bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                    {saving.precio_costeo ? 'Guardando…' : 'Guardar configuración'}
-                  </Button>
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
-        </Grid>
+          <GrupoAjustes titulo="Insumos con compras vencidas" sx={{ mb: 0 }}
+            accion={
+              <Stack direction="row" spacing={1} alignItems="center">
+                {alertasTotal > 0 && (
+                  <Chip label={alertasTotal} size="small"
+                    sx={{ bgcolor: '#fef3c7', color: '#92400e', fontWeight: 700, height: 22, fontSize: '0.7rem' }} />
+                )}
+                <Button size="small" variant="text" onClick={refreshAlertas} disabled={alertasLoading}
+                  startIcon={alertasLoading ? <CircularProgress size={12} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
+                  sx={{ fontSize: '0.78rem', color: CELESTE_OSCURO, textTransform: 'none', fontWeight: 600, minWidth: 0, px: 1 }}>
+                  {alertasLoading ? '' : 'Actualizar'}
+                </Button>
+              </Stack>
+            }>
+            <Box sx={{ p: 2 }}>
+                {alertasLoading ? (
+                  <Stack alignItems="center" py={3}>
+                    <CircularProgress size={22} />
+                    <Typography variant="caption" color="text.secondary" mt={1}>Verificando insumos…</Typography>
+                  </Stack>
+                ) : alertasInsumos.length === 0 ? (
+                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{
+                    p: 2, borderRadius: 2, bgcolor: '#f0fdf4', border: '1px solid #bbf7d0',
+                  }}>
+                    <CheckCircleIcon sx={{ color: '#16a34a', fontSize: 20 }} />
+                    <Typography variant="body2" sx={{ color: '#15803d', fontWeight: 600, fontSize: '0.82rem' }}>
+                      Todos los insumos tienen compras recientes ✓
+                    </Typography>
+                  </Stack>
+                ) : (
+                  <Stack spacing={0.75}>
+                    {alertasPorRubro.map(({ rubro, insumos }) => (
+                      <BloqueRubroAlertas
+                        key={rubro}
+                        rubro={rubro}
+                        insumos={insumos}
+                        expanded={bloquesAlertasAbiertos.has(rubro)}
+                        onToggle={() => toggleBloqueAlertas(rubro)}
+                        alertaExpanded={alertaExpanded}
+                        setAlertaExpanded={setAlertaExpanded}
+                        onOpenReceta={onOpenReceta}
+                      />
+                    ))}
+                  </Stack>
+                )}
+            </Box>
+          </GrupoAjustes>
+        </Box>
       )}
 
       {/* ══ SUB-TAB 1 — GESTIÓN DE INSUMOS ══ */}
@@ -572,11 +632,10 @@ export default function ConfigInsumosTab({
         </Grid>
       </>)}
 
-      {/* ══ COMPRAS (sin uso) Y ALERTAS (general) ══ */}
-      {sinUso && (
+      {/* ══ COMPRAS (solo Config sin uso) ══ */}
+      {sinUso && (<>
         <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', mb: 1.5, mt: 3 }}>Compras</Typography>
-      )}
-      <Grid container spacing={2.5} sx={{ mt: sinUso ? 0 : 2.5 }}>
+      <Grid container spacing={2.5}>
           {sinUso && (<>
           {/* Importar compras — espejo de "Importar ventas" */}
           <Grid size={{ xs: 12, md: 7 }}>
@@ -615,163 +674,6 @@ export default function ConfigInsumosTab({
           </Grid>
 
           </>)}
-          {!sinUso && (<>
-          {/* Umbral de alerta — ancho completo */}
-          <Grid size={{ xs: 12 }}>
-            <Card>
-              <CardHeader icon={<WarningAmberIcon />} title="Umbral de alerta de compras"
-                subtitle="Cuándo un insumo de receta se marca con ⚠" />
-              <CardBody>
-                {/* Fila 1: semanas sin compra */}
-                <Stack spacing={1.5} direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }}>
-                  <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
-                      Semanas sin compra
-                    </Typography>
-                    {Number(config.compras_alerta_semanas) > 0 && (
-                      <Alert severity="warning" sx={{ py: 0.5, px: 1.25, alignItems: 'center', fontSize: '0.78rem', borderRadius: 1.5,
-                        '& .MuiAlert-icon': { p: 0, mr: 1, fontSize: 18 }, '& .MuiAlert-message': { p: 0, lineHeight: 1.4 } }}>
-                        Insumos sin compra en más de <strong>{config.compras_alerta_semanas} semanas</strong> aparecen como vencidos.
-                      </Alert>
-                    )}
-                  </Stack>
-                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: { xs: '100%', sm: 420 }, flexShrink: 0 }}>
-                    <TextField size="small" type="number"
-                      value={config.compras_alerta_semanas}
-                      onChange={e => setConfig(c => ({ ...c, compras_alerta_semanas: e.target.value }))}
-                      inputProps={{ min: 1, max: 52, step: 1, 'aria-label': 'Semanas sin compra' }}
-                      InputProps={{ endAdornment: <InputAdornment position="end">semanas</InputAdornment> }}
-                      sx={{ flex: 1 }}
-                    />
-                    <Button variant="contained" size="small" disabled={!!saving.compras_alerta_semanas}
-                      startIcon={saving.compras_alerta_semanas ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                      onClick={() => saveConfig('compras_alerta_semanas')}
-                      sx={{ height: 40, bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                      {saving.compras_alerta_semanas ? 'Guardando…' : 'Guardar'}
-                    </Button>
-                  </Stack>
-                </Stack>
-
-                <Divider sx={{ my: 2 }} />
-
-                {/* Fila 2: rubros que no alertan (ej. Especias: se compran cada muchos meses) */}
-                <Stack spacing={1.5} direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'flex-start' }}>
-                  <Stack spacing={0.25} sx={{ flex: 1, pt: { sm: 0.5 } }}>
-                    <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
-                      Rubros sin alerta
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
-                      Los que se compran cada mucho (ej. especias)
-                    </Typography>
-                  </Stack>
-                  <Stack spacing={1} sx={{ width: { xs: '100%', sm: 420 }, flexShrink: 0 }}>
-                    <Autocomplete
-                      multiple size="small" disableCloseOnSelect
-                      options={alertasRubros || []}
-                      value={rubrosExcluidosValor}
-                      isOptionEqualToValue={(o, v) => String(o.codigo) === String(v.codigo)}
-                      getOptionLabel={(o) => o?.nombre || ''}
-                      onChange={(_, nuevos) => saveRubrosExcluidos?.(nuevos.map(r => String(r.codigo)))}
-                      disabled={!!saving.alertas_rubros_excluidos}
-                      noOptionsText="No hay rubros en las recetas"
-                      renderOption={(props, o) => (
-                        <li {...props} key={o.codigo}>
-                          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ width: '100%', fontSize: '0.85rem' }}>
-                            <span>{o.nombre}</span>
-                            <Typography component="span" variant="caption"
-                              sx={{ color: Number(o.enAlerta) > 0 ? '#b45309' : 'text.secondary' }}>
-                              {Number(o.enAlerta) > 0
-                                ? `${o.enAlerta} de ${o.insumos} en alerta`
-                                : `${o.insumos} insumo${o.insumos === 1 ? '' : 's'}`}
-                            </Typography>
-                          </Stack>
-                        </li>
-                      )}
-                      renderInput={(params) => (
-                        <TextField {...params} inputProps={{ ...params.inputProps, 'aria-label': 'Rubros sin alerta' }}
-                          placeholder={rubrosExcluidosValor.length ? '' : 'Agregar rubro…'} />
-                      )}
-                    />
-                    {/* Sugeridos: rubros con casi todos sus insumos en alerta (el detalle va en el tooltip) */}
-                    {rubrosSugeridos.length > 0 && (
-                      <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
-                        <Typography component="span" sx={{ fontSize: '0.75rem', color: '#92400e', fontWeight: 700 }}>
-                          Sugeridos:
-                        </Typography>
-                        {rubrosSugeridos.map(r => (
-                          <Chip key={r.codigo} size="small" clickable
-                            title={`${r.enAlerta} de ${r.insumos} insumos de este rubro están en alerta. Tocá para sacarlo.`}
-                            disabled={!!saving.alertas_rubros_excluidos}
-                            onClick={() => saveRubrosExcluidos?.([...(config.alertas_rubros_excluidos || []), String(r.codigo)])}
-                            label={`+ ${r.nombre} · ${r.enAlerta}/${r.insumos}`}
-                            sx={{ height: 24, bgcolor: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', fontSize: '0.72rem',
-                              '&:hover': { bgcolor: '#fef3c7' } }} />
-                        ))}
-                      </Stack>
-                    )}
-                  </Stack>
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
-
-          {/* Alertas de insumos — ancho completo */}
-          <Grid size={{ xs: 12 }}>
-            <Card>
-              <CardHeader
-                icon={<WarningAmberIcon />}
-                title="Insumos con compras vencidas"
-                subtitle="Insumos en recetas activas sin compras recientes — agrupados por rubro, click para abrir cada uno"
-                action={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    {alertasTotal > 0 && (
-                      <Chip label={alertasTotal} size="small"
-                        sx={{ bgcolor: '#fef3c7', color: '#92400e', fontWeight: 700, height: 20, fontSize: '0.68rem' }} />
-                    )}
-                    <Button size="small" variant="text" onClick={refreshAlertas} disabled={alertasLoading}
-                      startIcon={alertasLoading ? <CircularProgress size={12} /> : <RefreshIcon sx={{ fontSize: 14 }} />}
-                      sx={{ fontSize: '0.75rem', color: 'text.secondary', minWidth: 0, px: 1 }}>
-                      {alertasLoading ? '' : 'Actualizar'}
-                    </Button>
-                  </Stack>
-                }
-              />
-              <CardBody>
-                {alertasLoading ? (
-                  <Stack alignItems="center" py={3}>
-                    <CircularProgress size={22} />
-                    <Typography variant="caption" color="text.secondary" mt={1}>Verificando insumos…</Typography>
-                  </Stack>
-                ) : alertasInsumos.length === 0 ? (
-                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{
-                    p: 2, borderRadius: 2, bgcolor: '#f0fdf4', border: '1px solid #bbf7d0',
-                  }}>
-                    <CheckCircleIcon sx={{ color: '#16a34a', fontSize: 20 }} />
-                    <Typography variant="body2" sx={{ color: '#15803d', fontWeight: 600, fontSize: '0.82rem' }}>
-                      Todos los insumos tienen compras recientes ✓
-                    </Typography>
-                  </Stack>
-                ) : (
-                  <Stack spacing={0.75}>
-                    {alertasPorRubro.map(({ rubro, insumos }) => (
-                      <BloqueRubroAlertas
-                        key={rubro}
-                        rubro={rubro}
-                        insumos={insumos}
-                        expanded={bloquesAlertasAbiertos.has(rubro)}
-                        onToggle={() => toggleBloqueAlertas(rubro)}
-                        alertaExpanded={alertaExpanded}
-                        setAlertaExpanded={setAlertaExpanded}
-                        onOpenReceta={onOpenReceta}
-                      />
-                    ))}
-                  </Stack>
-                )}
-              </CardBody>
-            </Card>
-          </Grid>
-
-          </>)}
           {/* Lotes de compras — ancho completo, espejo de lotes de ventas */}
           {sinUso && (
           <Grid size={{ xs: 12 }}>
@@ -785,6 +687,7 @@ export default function ConfigInsumosTab({
           </Grid>
           )}
       </Grid>
+      </>)}
 
       <DeleteRecetasModal
         open={deleteRecetasOpen}
@@ -795,7 +698,7 @@ export default function ConfigInsumosTab({
       />
 
       {/* Dialog de confirmación */}
-      <Dialog open={!!confirmDlg} onClose={() => setConfirmDlg(null)} maxWidth="xs" fullWidth>
+      <Dialog open={!!confirmDlg} onClose={() => { setConfirmDlg(null); setVueltaCampo(x => x + 1); }} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '0.95rem', pb: 1 }}>
           {confirmDlg?.title}
         </DialogTitle>
@@ -810,7 +713,7 @@ export default function ConfigInsumosTab({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 2.5, pb: 2, gap: 1 }}>
-          <Button size="small" color="inherit" onClick={() => setConfirmDlg(null)}>Cancelar</Button>
+          <Button size="small" color="inherit" onClick={() => { setConfirmDlg(null); setVueltaCampo(x => x + 1); }}>Cancelar</Button>
           <Button size="small" variant="contained" onClick={handleConfirm}
             sx={{ bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
             Confirmar
