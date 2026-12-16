@@ -116,6 +116,7 @@ export default function LeerFacturaIaModal({
 
   const funcFact = estadoIa?.funciones?.leer_factura;
   const esModoPreview = estadoIa ? !estadoIa.tiene_clave : false;
+  const previewFacturaDisponible = Boolean(funcFact?.preview_disponible);
 
   const onSeleccionarArchivo = async (e) => {
     const file = e.target.files?.[0];
@@ -250,9 +251,22 @@ export default function LeerFacturaIaModal({
 
         {/* Cuerpo scrolleable */}
         <Box sx={{ p: { xs: 2, sm: 2.5 }, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {esModoPreview && (
+          {esModoPreview && previewFacturaDisponible && (
             <Alert severity="info" sx={{ py: 0.5, fontSize: 12.5 }}>
               <b>Modo vista previa:</b> podés probar cómo la IA lee tu factura gratis (hasta 2 pruebas). Para precargarla en el gasto, conectá tu cuenta de Google Gemini en <b>Configuración › Conexiones</b>.
+            </Alert>
+          )}
+          {esModoPreview && !previewFacturaDisponible && (
+            <Alert
+              severity="info"
+              sx={{ py: 0.75, fontSize: 12.5 }}
+              action={(
+                <Button size="small" onClick={abrirConfigConexiones} sx={{ textTransform: 'none', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  Ir a Conexiones
+                </Button>
+              )}
+            >
+              Para leer facturas con IA y precargar el gasto automáticamente, conectá tu cuenta de Google Gemini en <b>Configuración › Conexiones</b>.
             </Alert>
           )}
 

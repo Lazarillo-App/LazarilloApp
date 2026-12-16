@@ -538,8 +538,8 @@ export default function InteligenciaArtificialCaja({ businessId, themeColor = '#
           {error && <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 1.75 }}>{error}</Alert>}
           {okMsg && <Alert severity="success" onClose={() => setOkMsg(null)} sx={{ borderRadius: 1.75 }}>{okMsg}</Alert>}
 
-          {/* Aviso de vista previa si todavía no cargó clave */}
-          {data && !data.tiene_clave && data.preview_disponible && (
+          {/* Aviso de vista previa si todavía no cargó clave y hay al menos una prueba disponible */}
+          {data && !data.tiene_clave && Object.values(data.funciones || {}).some((f) => f.preview_disponible) && (
             <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: `${themeColor}0c`, border: '1px solid', borderColor: `${themeColor}33` }}>
               <Typography sx={{ fontWeight: 700, fontSize: 13, mb: 0.75, color: 'text.primary' }}>
                 Tenés pruebas gratis disponibles antes de conectar tu cuenta
