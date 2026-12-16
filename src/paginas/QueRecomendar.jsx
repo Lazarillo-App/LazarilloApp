@@ -55,6 +55,8 @@ const plata = (v) => {
 };
 const unidades = (n) => `${Number(n).toLocaleString('es-AR')} ${Number(n) === 1 ? 'vendido' : 'vendidos'}`;
 const lindo = (s) => { const t = String(s || '').trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
+// Nombre del rubro: el que eligió el dueño tal cual; si no, el del POS (o los juntados) prolijo.
+const etiqueta = (r) => (r?.tituloPropio ? r.titulo : String(r?.titulo || r?.nombre || '').split(' + ').map(lindo).join(' + '));
 const fecha = (f) => { if (!f) return ''; const p = String(f).slice(0, 10).split('-'); return `${p[2]}/${p[1]}`; };
 
 // Ejemplo para la pantalla vacía (vive solo en el front, nunca se guarda).
@@ -137,17 +139,41 @@ function Matriz({ rubro }) {
   );
 }
 
+// − N + del tope de una tarjeta (Diego 16/12/2026: uno para Estrellas y otro para Recomendá).
+function Tope({ valor, onCambiar, celular }) {
+  const alto = celular ? 44 : 30;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto', fontSize: 12, color: T.txt2 }}>
+      Hasta
+      <span style={{ display: 'inline-flex', alignItems: 'center', border: `1px solid ${T.line}`, borderRadius: 8, overflow: 'hidden', height: alto, background: '#fff' }}>
+        {[-1, 1].map((d, i) => {
+          const sig = valor + d;
+          const puede = sig >= 1 && sig <= 20;
+          const btn = (
+            <button key={d} type="button" aria-label={d < 0 ? 'Menos platos' : 'Más platos'} disabled={!puede} onClick={() => onCambiar(sig)} style={{
+              width: alto, height: '100%', border: 'none', background: puede ? '#fff' : T.grisBg, color: puede ? T.celesteDeep : T.gris,
+              fontSize: 16, fontWeight: 700, cursor: puede ? 'pointer' : 'default', fontFamily: 'inherit', padding: 0,
+            }}>{d < 0 ? '−' : '+'}</button>
+          );
+          return i === 0 ? [btn, <span key="n" style={{ minWidth: 28, textAlign: 'center', fontWeight: 700, color: T.txt, fontVariantNumeric: 'tabular-nums', borderLeft: `1px solid ${T.line}`, borderRight: `1px solid ${T.line}`, lineHeight: `${alto}px` }}>{valor}</span>] : btn;
+        })}
+      </span>
+    </span>
+  );
+}
+
 // ── Tarjeta de un cuadrante: los platos ordenados por lo que mueven; tocar uno abre sus ingredientes ──
-function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar, onAbrir, tope = VISIBLES }) {
+function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar, onAbrir, tope = VISIBLES, onTope }) {
   // Se ve igual a como sale en el mail y lo ven los mozos: hasta el tope del rubro (Diego 16/12/2026).
   const vista = platos.slice(0, tope);
   const afuera = platos.length - vista.length;
   return (
     <div data-tour={primera ? 'qr-recomenda' : undefined} style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '12px 14px 10px', background: c.fondo, borderBottom: `1px solid ${T.line2}` }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 30 }}>
           <span style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 15.5, color: c.color }}>{c.titulo}</span>
           <span style={{ fontSize: 12.5, color: T.txt3 }}>{vista.length}</span>
+          {onTope && <Tope valor={tope} onCambiar={onTope} celular={celular} />}
         </div>
         {/* Mismo alto en las dos tarjetas aunque una descripción ocupe un renglón y la otra dos. */}
         <div style={{ fontSize: 12.5, color: T.txt2, marginTop: 3, lineHeight: 1.45, minHeight: celular ? undefined : '2.9em' }}>{c.que}</div>
@@ -187,7 +213,7 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar, o
           ))}
           {afuera > 0 && (
             <div style={{ minHeight: 40, padding: '10px 14px', borderTop: `1px solid ${T.line2}`, fontSize: 12, color: T.txt3, display: 'flex', alignItems: 'center' }}>
-              {afuera === 1 ? 'Queda 1 plato afuera' : `Quedan ${afuera} platos afuera`}{onSacar ? ': subí el tope con +' : ''}
+              {afuera === 1 ? 'Queda 1 plato afuera' : `Quedan ${afuera} platos afuera`}{onTope ? ': subí el tope con +' : ''}
             </div>
           )}
         </div>
@@ -270,6 +296,7 @@ export default function QueRecomendar() {
   const gestion = !!datos?.conImportes && !vacio;
   const rubroApagado = rubro?.activo === false;
   const tope = Number(rubro?.tope) || VISIBLES;
+  const topeRec = Number(rubro?.topeRec) || tope;
 
   const porCuadrante = useMemo(() => {
     const m = Object.fromEntries(CUADRANTES.map((c) => [c.id, []]));
@@ -329,7 +356,7 @@ export default function QueRecomendar() {
                     border: `1.5px ${apagado ? 'dashed' : 'solid'} ${on ? (apagado ? T.gris : T.celeste) : T.line}`,
                     background: on ? (apagado ? T.grisBg : T.celeste) : '#fff', color: on && !apagado ? '#fff' : apagado ? T.gris : T.txt2,
                     textDecoration: apagado ? 'line-through' : 'none',
-                  }}>{lindo(r.nombre)} <span style={{ fontWeight: 500, opacity: 0.8 }}>{r.n}</span></button>
+                  }}>{etiqueta(r)} <span style={{ fontWeight: 500, opacity: 0.8 }}>{r.n}</span></button>
                 );
               })}
             </div>
@@ -346,27 +373,22 @@ export default function QueRecomendar() {
             }}>
               <span style={{ flex: '1 1 100%', minWidth: 0 }}>
                 {rubroApagado
-                  ? <><b style={{ color: T.txt }}>{lindo(rubro.nombre)}</b> no se recomienda: no sale en el mail ni lo ven los mozos.</>
+                  ? <><b style={{ color: T.txt }}>{etiqueta(rubro)}</b> no se recomienda: no sale en el mail ni lo ven los mozos.</>
                   : 'Así sale en el mail y lo ven los mozos.'}
               </span>
-              {!rubroApagado && <b style={{ color: T.txt }}>Hasta</b>}
-              {!rubroApagado && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', border: `1px solid ${T.line}`, borderRadius: 9, overflow: 'hidden', height: celular ? 44 : 36 }}>
-                  {[-1, 1].map((d, i) => {
-                    const sig = tope + d;
-                    const puede = sig >= 1 && sig <= 20;
-                    const btn = (
-                      <button key={d} type="button" aria-label={d < 0 ? 'Menos platos por grupo' : 'Más platos por grupo'} disabled={!puede}
-                        onClick={() => cambiarRubro(rubro.nombre, { tope: sig })} style={{
-                          width: celular ? 44 : 36, height: '100%', border: 'none', background: puede ? '#fff' : T.grisBg,
-                          color: puede ? T.celesteDeep : T.gris, fontSize: 18, fontWeight: 700, cursor: puede ? 'pointer' : 'default', fontFamily: 'inherit',
-                        }}>{d < 0 ? '−' : '+'}</button>
-                    );
-                    return i === 0 ? [btn, <span key="n" style={{ minWidth: 34, textAlign: 'center', fontWeight: 700, color: T.txt, fontVariantNumeric: 'tabular-nums', borderLeft: `1px solid ${T.line}`, borderRight: `1px solid ${T.line}`, lineHeight: celular ? '44px' : '36px' }}>{tope}</span>] : btn;
-                  })}
-                </span>
-              )}
-              {!rubroApagado && <span>por grupo</span>}
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, color: T.txt, flex: celular ? '1 1 100%' : undefined }}>
+                Nombre
+                {/* Se guarda al salir del campo o con Enter; vacío vuelve al nombre de siempre. */}
+                <input key={`${rubro.nombre}-${etiqueta(rubro)}`} defaultValue={etiqueta(rubro)} aria-label="Nombre del rubro en el mail"
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = etiqueta(rubro); e.currentTarget.blur(); } }}
+                  onBlur={(e) => {
+                    const v = e.currentTarget.value.trim();
+                    if (v === etiqueta(rubro)) return;
+                    cambiarRubro(rubro.nombre, v ? { titulo: v, tituloPropio: true } : { titulo: null, tituloPropio: false })
+                      .then(() => qc.invalidateQueries({ queryKey: ['que-recomendar', bizId] }));
+                  }}
+                  style={{ height: celular ? 44 : 36, width: celular ? '100%' : 240, boxSizing: 'border-box', borderRadius: 9, border: `1px solid ${T.line}`, padding: '0 10px', fontFamily: 'inherit', fontSize: 13, color: T.txt, fontWeight: 600 }} />
+              </label>
               {/* El reparto vive en la ⚙ del sector; este botón la abre (Diego no encontraba cómo mandar la prueba). */}
               <button type="button" onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new Event(EVENTO_CONFIG_SECTOR)); }} style={{
                 height: celular ? 44 : 36, padding: '0 14px', borderRadius: 9, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
@@ -388,7 +410,7 @@ export default function QueRecomendar() {
                   color: T.txt2, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
                 }}>
                   <option value="">⇄ Juntar con…</option>
-                  {rubros.filter((r) => r.nombre !== rubro.nombre).map((r) => <option key={r.nombre} value={r.nombre}>{lindo(r.nombre)}</option>)}
+                  {rubros.filter((r) => r.nombre !== rubro.nombre).map((r) => <option key={r.nombre} value={r.nombre}>{etiqueta(r)}</option>)}
                 </select>
               )}
             </div>
@@ -399,7 +421,9 @@ export default function QueRecomendar() {
             {EN_EL_SALON.map((c, i) => (
               <Tarjeta key={`${rubro.nombre}-${c.id}`} c={c} platos={porCuadrante[c.id]} conImportes={!!datos.conImportes}
                 ejemplo={vacio} celular={celular} primera={i === 0}
-                onSacar={gestion ? (p) => cambiarSacado(p, true) : null} tope={tope}
+                onSacar={gestion ? (p) => cambiarSacado(p, true) : null}
+                tope={c.id === 'empujar' ? topeRec : tope}
+                onTope={gestion ? (n) => cambiarRubro(rubro.nombre, c.id === 'empujar' ? { tope_rec: n, topeRec: n } : { tope: n }) : null}
                 onAbrir={(p) => setReceta({ id: p.articleId, nombre: p.nombre })} />
             ))}
           </div>
