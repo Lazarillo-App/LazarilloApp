@@ -149,7 +149,8 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar, o
           <span style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 15.5, color: c.color }}>{c.titulo}</span>
           <span style={{ fontSize: 12.5, color: T.txt3 }}>{vista.length}</span>
         </div>
-        <div style={{ fontSize: 12.5, color: T.txt2, marginTop: 3, lineHeight: 1.45 }}>{c.que}</div>
+        {/* Mismo alto en las dos tarjetas aunque una descripción ocupe un renglón y la otra dos. */}
+        <div style={{ fontSize: 12.5, color: T.txt2, marginTop: 3, lineHeight: 1.45, minHeight: celular ? undefined : '2.9em' }}>{c.que}</div>
       </div>
       {platos.length === 0 ? (
         <div style={{ padding: '14px', fontSize: 13, color: T.txt3 }}>Ningún plato de este rubro cae acá.</div>
@@ -325,6 +326,10 @@ export default function QueRecomendar() {
             </div>
           )}
 
+          {/* En el celular la matriz no se lee: quedan las tarjetas (lo que se usa en el salón). */}
+          {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} /></div>}
+
+          {/* Pegada a las tarjetas: lo que se ve abajo es lo que sale en el mail (Diego 16/12/2026). */}
           {gestion && (
             <div data-tour="qr-tope" style={{
               display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, padding: '8px 12px',
@@ -365,8 +370,6 @@ export default function QueRecomendar() {
             </div>
           )}
 
-          {/* En el celular la matriz no se lee: quedan las tarjetas (lo que se usa en el salón). */}
-          {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} /></div>}
 
           <div style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12, opacity: rubroApagado ? 0.45 : 1 }}>
             {EN_EL_SALON.map((c, i) => (
