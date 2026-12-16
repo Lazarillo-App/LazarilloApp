@@ -29,6 +29,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { getRedondeoConfig, saveRedondeoConfig } from '@/utils/redondeoUtils';
 import { esVendenPocoGroup, esARevisarGroup, MOTIVOS_A_REVISAR, esNuevosGroup, fechaAlta, SIN_AGRUP_PLANA_MAX } from '@/utils/articuloGruposEspeciales';
 import { nombreAgrupacionVisible } from '@/utils/agrupacionNombre';
+import { codigoPosArticulo, codigoNumericoOrden } from '@/utils/codigoArticulo';
 import { useConfig } from '@/context/ConfigContext';
 import { BASE } from "@/servicios/apiBase";
 import RubroEditModal from './RubroEditModal';
@@ -1104,7 +1105,7 @@ export default function TablaArticulos({
         return ventasVista === 'U' ? getVentasQty(idNum) : getVentasAmount(idNum);
       }
       case "ventasQty": { const idNum = Number(id); if (!Number.isFinite(idNum)) return 0; const venta = getVentaForId(idNum); const precio = toNum(baseById?.get?.(idNum)?.precio ?? 0); return normalizeVenta(venta, precio).qty; }
-      case "codigo": return id;
+      case "codigo": return codigoNumericoOrden(id, a);
       case "nombre": return a?.nombre ?? "";
       case "precio": return num(a?.precio);
       case "costo": return costoReal;
@@ -2776,7 +2777,9 @@ export default function TablaArticulos({
               textDecoration: 'underline', textDecorationColor: 'rgba(60,155,214,.35)', textUnderlineOffset: 2,
             }}
           >
-            {(a.origen === 'manual' || Number(id) < 0) ? `L${id}` : id}
+            {(a.origen === 'manual' || Number(id) < 0)
+              ? `L${id}`
+              : codigoPosArticulo(id, a)}
           </span>
         </div>
 

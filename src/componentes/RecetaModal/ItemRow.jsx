@@ -16,6 +16,7 @@ import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import TuneIcon from '@mui/icons-material/Tune';
 import { insumoEquivalenciasList, insumoMermasList, insumoUpdate, insumoDeshacerCostoManual, insumoRecargoAlcance, insumoRecargo } from '@/servicios/apiInsumos';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 import { sanitizeDecimal } from '@/utils/decimales';
 import {
   PRIMARY, UNIDADES, TIPO_COSTO_OPTS, fmt, fmtDate, stepCantidad,
@@ -239,15 +240,16 @@ export default function ItemRow({
     let arts = !esPromo ? [] : (q
       ? allArticulos.filter(a =>
         a.nombre?.toLowerCase().includes(q) ||
-        String(a.id).includes(q))
+        String(a.id).includes(q) ||
+        codigoPosArticulo(a.id, a).includes(q))
       : [...allArticulos])
       .filter(a => Number(a.id) !== Number(articuloId))
       .map(a => ({ ...a, _tipo: 'articulo' }));
     // Búsqueda numérica: priorizar coincidencia exacta de código en artículos
     if (q.length > 0 && /^\d+$/.test(q)) {
       arts.sort((a, b) => {
-        const aCod = String(a.codigo ?? a.codigo_maxi ?? a.id ?? '');
-        const bCod = String(b.codigo ?? b.codigo_maxi ?? b.id ?? '');
+        const aCod = String(a.codigo_pos ?? a.codigo ?? a.codigo_maxi ?? codigoPosArticulo(a.id, a));
+        const bCod = String(b.codigo_pos ?? b.codigo ?? b.codigo_maxi ?? codigoPosArticulo(b.id, b));
         const aExact = aCod === q;
         const bExact = bCod === q;
         if (aExact !== bExact) return aExact ? -1 : 1;
@@ -980,7 +982,7 @@ export default function ItemRow({
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                             <Chip label="Artículo" size="small" sx={{ height: 16, fontSize: '0.6rem', bgcolor: '#7c3aed15', color: '#7c3aed', '& .MuiChip-label': { px: 0.75 } }} />
                             <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
-                              {`Cód: ${ins.codigo || ins.codigo_maxi || ins.id}`}{(ins.subrubro || ins.categoria) ? ` · ${ins.subrubro || ins.categoria}` : ''}
+                              {`Cód: ${ins.codigo_pos || ins.codigo || ins.codigo_maxi || codigoPosArticulo(ins.id, ins)}`}{(ins.subrubro || ins.categoria) ? ` · ${ins.subrubro || ins.categoria}` : ''}
                             </Typography>
                           </Box>
                         </Box>

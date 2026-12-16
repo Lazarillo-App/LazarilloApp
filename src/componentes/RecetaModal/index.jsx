@@ -88,6 +88,7 @@ import { downwardMenuProps } from '@/utils/menuProps';
 import EditarItemModal from '@/componentes/EditarItemModal';
 import AvisoPosArticulo from './AvisoPosArticulo';
 import CopiarLinkArticulo from '@/componentes/CopiarLinkArticulo';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 import { showConfirm } from '@/servicios/appConfirm';
 import useCelular from '@/componentes/base/useCelular';
 import AgregarIngredienteCelular from './AgregarIngredienteCelular';
@@ -2616,16 +2617,16 @@ export default function RecetaModal({
                 <Box sx={{ minWidth: { xs: 0, sm: modoInsumo ? 150 : 260 }, flex: 1 }}>
                   <Stack direction="row" alignItems="center" spacing={0.5} sx={{ lineHeight: 1.2 }}>
                     <Typography variant="caption" sx={{ opacity: 0.85, fontWeight: 700, letterSpacing: 0.6, lineHeight: 1.2 }}>
-                      {modoInsumo ? 'INSUMO' : promoMode ? 'PROMOCIÓN' : conPestanasArt ? 'ARTÍCULO' : 'RECETA'}{articulo?.id ? ` · #${articulo.id}` : ''}
+                      {modoInsumo ? 'INSUMO' : promoMode ? 'PROMOCIÓN' : conPestanasArt ? 'ARTÍCULO' : 'RECETA'}{articulo?.id ? ` · #${modoInsumo ? articulo.id : codigoPosArticulo(articulo.id, articulo)}` : ''}
                     </Typography>
-                    {/* ⓘ Ficha del artículo (Diego 12/11/2026): cómo se llama en MaxiRest, rubro y precio; al tocarla abre la ficha. */}
+                    {/* ⓘ Ficha del artículo (Diego 12/11/2026): cómo se llama en el POS, rubro y precio; al tocarla abre la ficha. */}
                     {!modoInsumo && articulo?.id && (
                       <Tooltip arrow placement="bottom-start" title={
                         <Box sx={{ fontSize: 12, lineHeight: 1.5, p: 0.25 }}>
                           {Number(articulo.id) > 0 ? (<>
-                            <div>En MaxiRest: <b>{fichaArt?.nombre_maxi || fichaArt?.nombre_original || fichaArt?.nombre || artNombre}</b></div>
-                            <div>Código MaxiRest: <b>{articulo.id}</b></div>
-                          </>) : <div>Artículo creado en Lazarillo (no está en MaxiRest)</div>}
+                            <div>En el POS: <b>{fichaArt?.nombre_maxi || fichaArt?.nombre_original || fichaArt?.nombre || artNombre}</b></div>
+                            <div>Código POS: <b>{fichaArt?.codigo_pos || codigoPosArticulo(articulo.id, articulo)}</b></div>
+                          </>) : <div>Artículo creado en Lazarillo (no está en el POS)</div>}
                           {fichaArt && (fichaArt.rubro || fichaArt.subrubro) && <div>Rubro: <b>{[fichaArt.rubro, fichaArt.subrubro].filter(Boolean).join(' › ')}</b></div>}
                           {fichaArt && fichaArt.precio != null && <div>Precio de lista: <b>{fmtPrecio(fichaArt.precio)}</b></div>}
                           {(onVerFicha || conPestanasArt) && <div style={{ marginTop: 4, opacity: 0.8 }}>Tocá para abrir la ficha</div>}

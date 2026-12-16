@@ -9,6 +9,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { insumosList } from '@/servicios/apiInsumos';
 import { BusinessesAPI, RecetasAPI } from '@/servicios/apiBusinesses';
 import { obtenerAgrupaciones } from '@/servicios/apiAgrupaciones';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 
 export function useGlobalSearchOptions(bizId, insumosBizId = null) {
   const [articulos, setArticulos] = useState([]);
@@ -116,8 +117,8 @@ export function useGlobalSearchOptions(bizId, insumosBizId = null) {
       seen.add(key);
 
       const nombre = String(a.nombre || '').trim() || `ART-${id}`;
-      // Creado en Lazarillo (id negativo) sin código propio: se muestra y se busca como «L-1284».
-      const codigo = String(a.codigo_maxi || a.codigo || a.sku || (id < 0 ? `L-${-id}` : id)).trim();
+      // Creado en Lazarillo (id negativo): «L-1284». POS con offset (Cucina/Waitry/Wona): código real del POS («227»).
+      const codigo = String(a.codigo_pos || a.codigo_maxi || a.codigo || a.sku || codigoPosArticulo(id, a)).trim();
 
       out.push({
         id,

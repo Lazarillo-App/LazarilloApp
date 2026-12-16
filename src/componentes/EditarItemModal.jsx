@@ -12,6 +12,7 @@ import SelectorBuscable from './SelectorBuscable';
 import { showConfirm } from '@/servicios/appConfirm';
 import { httpBiz } from '@/servicios/apiBusinesses';
 import { achicarFoto } from '@/utils/achicarFoto';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 
 // Código del POS de un artículo creado en Lazarillo (Diego 07/12/2026): se busca entre los artículos
 // del POS que todavía no tienen receta ni vínculo, del código más nuevo al más viejo, y al elegirlo se
@@ -36,28 +37,32 @@ function CodigoPos({ value, onChange, nombreDelPos, onNombreDelPos, onNombrePos 
   }, [texto]);
   // Con un código ya guardado, se busca su nombre en el POS (si ya llegó).
   useEffect(() => {
-    if (value && !elegido) { const o = opciones.find((x) => String(x.id) === String(value)); if (o) setElegido(o); }
+    if (value && !elegido) {
+      const o = opciones.find((x) => String(x.id) === String(value) || String(x.codigo_pos || codigoPosArticulo(x.id, x)) === String(value));
+      if (o) setElegido(o);
+    }
   }, [value, opciones, elegido]);
   // Respuesta recordada: se aplica sola.
   useEffect(() => {
     const r = leerRecordado();
     if (value && nombreDelPos == null && r) onNombreDelPos(r === 'pos');
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const codDeOpcion = (o) => String(o?.codigo_pos || codigoPosArticulo(o?.id, o));
   return (
       <Autocomplete
         freeSolo size="small" options={opciones} filterOptions={(x) => x}
         value={elegido ?? (value || null)}
-        inputValue={texto || (elegido ? String(elegido.id) : (value || ''))}
-        getOptionLabel={(o) => (typeof o === 'string' ? o : String(o.id))}
+        inputValue={texto || (elegido ? codDeOpcion(elegido) : (value || ''))}
+        getOptionLabel={(o) => (typeof o === 'string' ? o : codDeOpcion(o))}
         onInputChange={(_, v, motivo) => { if (motivo === 'input') { setTexto(v.replace(/[^0-9a-záéíóúñ ]/gi, '')); if (/^\d*$/.test(v)) { setElegido(null); onChange(v); } } }}
         onChange={(_, o) => {
-          if (o && typeof o === 'object') { setElegido(o); setTexto(''); onChange(String(o.id)); }
+          if (o && typeof o === 'object') { setElegido(o); setTexto(''); onChange(codDeOpcion(o)); }
           else if (typeof o === 'string' && /^\d+$/.test(o)) { setElegido(null); onChange(o); }
           else if (!o) { setElegido(null); setTexto(''); onChange(''); onNombreDelPos(null); }
         }}
         renderOption={(props, o) => (
           <li {...props} key={o.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
-            <b style={{ fontVariantNumeric: 'tabular-nums', minWidth: 42 }}>{o.id}</b>
+            <b style={{ fontVariantNumeric: 'tabular-nums', minWidth: 42 }}>{codDeOpcion(o)}</b>
             <span style={{ flex: 1 }}>{o.nombre}<span style={{ color: '#8B9A95', fontSize: 11, marginLeft: 6 }}>{o.rubro}</span></span>
           </li>
         )}
@@ -125,13 +130,14 @@ function VinculoPos({ posId, vinculo, onHecho }) {
       setError(e?.message || 'No se pudo hacer el cambio');
     } finally { setTrabajando(false); }
   };
+  const codActual = codigoPosArticulo(posId);
   const cambiar = () => ejecutar({ accion: 'cambiar', codigo: nuevo },
-    `La receta, la agrupación y el precio pasan del ${posId} al ${nuevo}${nombreNuevo ? ` «${nombreNuevo}»` : ''}. `
-    + `El ${posId} vuelve a quedar como lo trae el POS. Las ventas ya cargadas no se mueven.`,
+    `La receta, la agrupación y el precio pasan del ${codActual} al ${nuevo}${nombreNuevo ? ` «${nombreNuevo}»` : ''}. `
+    + `El ${codActual} vuelve a quedar como lo trae el POS. Las ventas ya cargadas no se mueven.`,
     { confirmText: 'Cambiar' });
   const desvincular = () => ejecutar({ accion: 'desvincular' },
     `«${vinculo.nombre}» vuelve a ser un artículo de Lazarillo (${lz}) con su receta, agrupación y precio, `
-    + `y el ${posId} queda como lo trae el POS. Las ventas ya cargadas quedan en el ${posId}.`,
+    + `y el ${codActual} queda como lo trae el POS. Las ventas ya cargadas quedan en el ${codActual}.`,
     { danger: true, confirmText: 'Desvincular' });
   return (
     <Box sx={{ border: '1px solid #BFDCEF', background: '#F3F9FD', borderRadius: 1.5, px: 1.2, py: .8 }}>
@@ -486,11 +492,12 @@ export default function EditarItemModal({
   // código para mostrar. En artículos el manual se reconoce por id negativo
   // (mismo criterio que la columna Código de TablaArticulos.jsx).
   const esManual = item.origen === 'manual' || (tipo === 'articulo' && Number(item.id) < 0);
+  const codigoPosCorto = tipo === 'articulo' ? codigoPosArticulo(item.id, item) : (item.codigo_maxi ?? item.codigoMaxi ?? '');
   const codigoLazarilloMostrar = esManual
     ? (tipo === 'articulo'
       ? `L${item.id}`
       : (item.codigo_mostrar || item.codigo_maxi || item.codigo || item.id))
-    : (item.id ?? item.codigo ?? '');
+    : (tipo === 'articulo' ? codigoPosCorto : (item.id ?? item.codigo ?? ''));
 
   const faltan = vacio(d.nombre) || vacio(d.rubro) || (tipo === 'insumo' && vacio(d.unidad));
 
@@ -524,7 +531,7 @@ export default function EditarItemModal({
       </Stack>
     );
     const tarjeta = { bgcolor: '#fff', borderRadius: 3, p: 1.75, boxShadow: '0 1px 3px rgba(15,23,42,.08)' };
-    const codPos = esManual ? (d.codigoPos || '') : (item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? item.id : ''));
+    const codPos = esManual ? (d.codigoPos || '') : (item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? codigoPosCorto : ''));
     const nombreOrig = nombrePos ?? item.nombreOriginal ?? null;
     const preciosVisibles = tipo === 'articulo' ? listas.map((l) => ({ l, v: precioDe(l) })).filter((x) => x.v != null) : [];
     return (
@@ -789,7 +796,7 @@ export default function EditarItemModal({
                   del POS lleva el mismo código en los dos; el del POS queda vacío solo en lo creado en Lazarillo. */}
               {!esManual && (
                 <TextField label="Cód. del POS" size="small" disabled
-                  value={item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? item.id : '') ?? ''} sx={{ width: { sm: 140 }, flexShrink: 0 }} />
+                  value={item.codigo_maxi ?? item.codigoMaxi ?? (tipo === 'articulo' ? codigoPosCorto : '') ?? ''} sx={{ width: { sm: 140 }, flexShrink: 0 }} />
               )}
               {esManual && tipo === 'articulo' && (
                 <CodigoPos key={item?.id} value={d.codigoPos ?? ''} onChange={(v) => set('codigoPos', v)}
