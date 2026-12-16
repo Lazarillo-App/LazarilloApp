@@ -8,7 +8,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBusiness } from '@/context/BusinessContext';
 import { useBranch } from '@/hooks/useBranch';
-import { ConciliacionAPI, MercadoPagoAPI, sucursalNum } from '@/servicios/apiConciliacion';
+import { ConciliacionAPI, MercadoPagoAPI, VentasAnuladasAPI, sucursalNum } from '@/servicios/apiConciliacion';
+import AnularComprobanteModal from '@/componentes/conciliacion/AnularComprobanteModal';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ModuloConciliacion from '@/componentes/conciliacion/ModuloConciliacion';
 import { showConfirm } from '@/servicios/appConfirm';
@@ -28,8 +29,9 @@ const PASOS_CONC = [
   { k: 'conc-fuentes', s: 'fuentes', t: <>Lo que no se trae solo lo subís con su <b>archivo</b>: ventas no efectivo, cobranzas de cuenta corriente y movimientos del banco. Cada tarjeta tiene su instructivo.</> },
   { k: 'conc-periodo', s: 'fuentes', t: <>Elegí el <b>mes</b> o las fechas. <b>Tolerancia</b>: si el cobro puede caer un día después. Debajo de <b>Auto-conciliar</b> se concilia solo; hasta <b>Margen sugerencias</b> te lo propone para que lo revises.</> },
   { k: 'conc-buscar', s: 'conciliar', t: <>Buscás un <b>comprobante o cliente</b> a la izquierda y un <b>pago por importe</b> o pagador a la derecha.</> },
-  { k: 'conc-barra', s: 'conciliar', t: <>La barra compara lo que <b>vendiste</b> con lo que <b>entró al banco</b>, con el día a la izquierda. Tildás filas de los dos lados y con <b>Conciliar</b> las cerrás a mano. Si algo es de <b>otro PDV</b>, tildalo y mandalo con los botones que aparecen abajo. Tocá la <b>diferencia</b> de un día y te muestra de dónde sale: qué registros pendientes explican lo que sobra o falta.</> },
+  { k: 'conc-barra', s: 'conciliar', t: <>La barra compara lo que <b>vendiste</b> con lo que <b>entró al banco</b>, con el día a la izquierda. Tildás filas de los dos lados y con <b>Conciliar</b> las cerrás a mano. Si algo es de <b>otro PDV</b>, tildalo y mandalo con los botones que aparecen abajo. Tocá la <b>diferencia</b> de un día y te muestra de dónde sale: qué registros pendientes explican lo que sobra o falta. Si un ticket <b>no existió</b> (cargado dos veces, por error), tildalo solo y tocá <b>Anular comprobante</b>: sale de la facturación, la conciliación y las ventas por artículo.</> },
   { k: 'conc-paneles', s: 'conciliar', t: <>A la izquierda, tus <b>facturas y cobranzas</b>; a la derecha, el <b>banco</b>. Arriba del banco elegís <b>Pendientes</b>, <b>Conciliadas</b> o <b>Todas</b>.</> },
+  { k: 'conc-anuladas', s: 'fuentes', t: <>Los <b>comprobantes anulados</b> de esta sucursal, con el motivo y quién lo hizo. Con <b>Deshacer</b> vuelven a contar en todos lados.</> },
 ];
 
 // Ancho de la pantalla de Conciliación (19/11, Diego: «no podemos mejorar el diseño para que ocupe mejor el ancho?»):
@@ -101,6 +103,7 @@ export default function Conciliacion() {
           }, r?.traslados),
           pagadores: r?.pagadores || {},
           egresos: f.egresos?.filas || [],   // lo que salió de Mercado Pago (no va al módulo de Diego)
+          anuladas: r?.anuladas || [],       // comprobantes anulados en Lazarillo (15/12/2026)
         });
       })
       .catch(() => { if (vivo) setError('No pude cargar la conciliación. Probá de nuevo en un rato.'); });
@@ -151,6 +154,30 @@ export default function Conciliacion() {
       avisar('No se pudo mandar al otro PDV. Probá de nuevo.', 7000);
     }
   }, [bid, suc, avisar]);
+
+  // Anular comprobante (Diego 15/12/2026, pedido #16): un ticket cargado de más en el POS sale de la
+  // facturación, la conciliación y las ventas por artículo. Se saca de acá en el momento (sin volver a pedir).
+  const [anulando, setAnulando] = useState(null);
+  const [verAnuladas, setVerAnuladas] = useState(false);
+  const onAnulado = useCallback((r) => {
+    const v = anulando;
+    setAnulando(null);
+    setInicial((ini) => ini && ({ ...ini,
+      fuentes: { ...ini.fuentes, ventas: (ini.fuentes.ventas || []).filter((x) => x.comp !== v.comp) },
+      anuladas: [{ id: r.id, comprobante: r.comprobante, fecha: r.fecha, importe: r.importe, motivo: '' }, ...(ini.anuladas || [])] }));
+    setRearme((n) => n + 1);
+    avisar({ tipo: 'ok', titulo: `${r.comprobante} anulado`,
+      texto: r.articulos?.disponible ? 'Sale de la facturación, la conciliación y las ventas por artículo.' : 'Sale de la facturación y la conciliación. Las ventas por artículo se corrigen cuando llegue el detalle del ticket.' }, 8000);
+  }, [anulando, avisar]);
+  const deshacerAnulacion = useCallback(async (a) => {
+    try {
+      await VentasAnuladasAPI.deshacer(bid, a.id);
+      avisar({ tipo: 'ok', titulo: `${a.comprobante} vuelve a contar`, texto: 'Volvió a la facturación, la conciliación y las ventas por artículo.' }, 7000);
+      setVer((n) => n + 1);
+    } catch {
+      avisar('No se pudo deshacer. Probá de nuevo.', 7000);
+    }
+  }, [bid, avisar]);
 
   const persist = useMemo(() => (bid && suc !== null && inicial ? {
     fuentes: inicial.fuentes,
@@ -256,8 +283,14 @@ export default function Conciliacion() {
       {guiaConc}
       <TraerSolo bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxi}
         guardadas={inicial.fuentes} onTraido={() => setVer((n) => n + 1)} avisar={avisar} />
-      {(inicial.fuentes.banco?.length > 0 || inicial.egresos.length > 0) && (
+      {(inicial.fuentes.banco?.length > 0 || inicial.egresos.length > 0 || inicial.anuladas?.length > 0) && (
         <div data-tour="conc-extras" style={{ maxWidth: ANCHO_CONC, margin: '6px auto 0', padding: '0 22px', display: 'flex', gap: 16, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          {inicial.anuladas?.length > 0 && (
+            <button type="button" onClick={() => setVerAnuladas((v) => !v)} data-tour="conc-anuladas"
+              style={{ border: 'none', background: 'none', color: '#2492C8', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, padding: 0, textDecoration: 'underline', fontWeight: 600 }}>
+              {verAnuladas ? 'Ocultar comprobantes anulados' : `Comprobantes anulados (${inicial.anuladas.length})`}
+            </button>
+          )}
           {inicial.egresos.length > 0 && (
             <button type="button" onClick={() => setVerEgresos((v) => !v)}
               style={{ border: 'none', background: 'none', color: '#2492C8', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, padding: 0, textDecoration: 'underline', fontWeight: 600 }}>
@@ -277,12 +310,37 @@ export default function Conciliacion() {
           </>}
         </div>
       )}
+      {verAnuladas && inicial.anuladas?.length > 0 && <ListaAnuladas filas={inicial.anuladas} onDeshacer={deshacerAnulacion} />}
+      {anulando && <AnularComprobanteModal bid={bid} suc={suc || 0} venta={anulando} onCerrar={() => setAnulando(null)} onAnulado={onAnulado} />}
       {verEgresos && inicial.egresos.length > 0 && <ListaEgresos filas={inicial.egresos} />}
       {verBanco && inicial.fuentes.banco?.length > 0 && <ListaBanco filas={inicial.fuentes.banco} />}
       {/* key: al cambiar de negocio o sucursal (o al traer cobros nuevos) se arma de cero */}
       <ModuloConciliacion key={`${bid}:${suc}:${ver}:${rearme}`} business={business} embedded persist={persist}
         pagadorMap={inicial.pagadores} onPagadorMap={onPagadorMap} abrirClientes={abrirClientes}
-        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} />
+        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} onAnular={setAnulando} />
+    </div>
+  );
+}
+
+// Comprobantes anulados de esta sucursal (15/12/2026), con «Deshacer».
+function ListaAnuladas({ filas, onDeshacer }) {
+  const pesos = (n) => '$ ' + (Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const f = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  return (
+    <div style={{ maxWidth: ANCHO_CONC, margin: '8px auto 0', padding: '0 22px' }}>
+      <div style={{ background: '#fff', border: '1px solid #e6e9ef', borderRadius: 12, padding: '6px 14px' }}>
+        {filas.map((a) => (
+          <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: '1px solid #f0f2f6', flexWrap: 'wrap', fontFamily: "'Archivo',sans-serif" }}>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13, color: '#15213E' }}>{a.comprobante} <span style={{ color: '#8a93a3', fontWeight: 600 }}>· {f(a.fecha)}</span></div>
+              <div style={{ fontSize: 12, color: '#5a6478' }}>{[a.motivo, a.creado_nombre].filter(Boolean).join(' · ')}</div>
+            </div>
+            <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13, color: '#8a93a3', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>{pesos(a.importe)}</div>
+            <button type="button" onClick={() => onDeshacer(a)}
+              style={{ minHeight: 36, padding: '0 14px', borderRadius: 18, border: '1px solid #5BC2EA', background: '#5BC2EA14', color: '#2492C8', fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}>Deshacer</button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
