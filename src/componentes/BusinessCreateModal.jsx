@@ -11,6 +11,8 @@ import { BusinessesAPI } from "@/servicios/apiBusinesses";
 import { BranchesAPI } from "@/servicios/apiBranches";
 import { useBizTheme } from "../tema/ThemeProviderNegocio";
 import ConexionesTab from "@/componentes/configuracion/ConexionesTab";
+import { useAuth } from "@/context/AuthContext";
+import { createInvitation, pasarTitularidad } from "@/servicios/apiTeam";
 
 // El alta es pesada (lee Excel/PDF): se baja recién cuando se abre el modal.
 const DatosNegocio = React.lazy(() =>
@@ -58,8 +60,62 @@ const brandingToPalette = (br) => ({
   logo_url: br.logo_url || null,
 });
 
+// Titular de la cuenta (pendiente #233, Diego 15/12/2026): un super usuario crea el local para un
+// cliente, lo invita como Dueño, le pasa la titularidad y queda como Soporte Lazarillo.
+function TitularCuenta({ negocio, color }) {
+  const [nombre, setNombre] = useState("");
+  const [email, setEmail] = useState("");
+  const [estado, setEstado] = useState({ tipo: "", texto: "", link: "" });
+  const [enviando, setEnviando] = useState(false);
+  const emailOk = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email.trim());
+  const listo = estado.tipo === "ok";
+
+  const pasar = async () => {
+    setEnviando(true); setEstado({ tipo: "", texto: "", link: "" });
+    try {
+      const inv = await createInvitation({
+        email: email.trim(), alias: nombre.trim(), role: "owner",
+        scopes: [{ scopeType: "business", scopeId: negocio.id }],
+      });
+      const userId = inv?.user_id;
+      if (!userId) throw new Error("No se pudo crear la invitación.");
+      await pasarTitularidad({ businessId: negocio.id, userId, yoQuedo: "soporte" });
+      setEstado({
+        tipo: "ok",
+        texto: `${nombre.trim()} es el titular de ${negocio.name}. ${inv?.delivered ? "Le llegó la invitación por mail." : "El mail no salió: pasale el enlace."} Vos quedás como Soporte (pestaña SOPORTE del selector de negocios).`,
+        link: inv?.delivered ? "" : (inv?.link || ""),
+      });
+    } catch (e) {
+      const m = String(e?.message || "");
+      setEstado({ tipo: "error", texto: m === "invalid_email" ? "Revisá el email." : `No se pudo: ${m || "probá de nuevo"}.`, link: "" });
+    } finally { setEnviando(false); }
+  };
+
+  return (
+    <div className="nl-titular">
+      <div className="nl-titular-t">Titular de la cuenta <span>solo super usuarios</span></div>
+      <div className="nl-titular-a">Invitalo como Dueño y pasale la titularidad. Vos dejás de figurar en su Equipo y seguís entrando como Soporte.</div>
+      {!listo && (
+        <div className="nl-titular-f">
+          <input style={INP} placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} disabled={enviando} />
+          <input style={INP} placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={enviando} />
+          <button type="button" className="nl-btn" style={{ background: color }} disabled={enviando || !emailOk || !nombre.trim()} onClick={pasar}>
+            {enviando ? "Pasando…" : "Invitar y pasar titularidad"}
+          </button>
+        </div>
+      )}
+      {estado.texto && <p className={estado.tipo === "ok" ? "nl-ok" : "nl-aviso"} style={{ margin: "10px 0 0" }}>{estado.tipo === "ok" ? "✓ " : ""}{estado.texto}</p>}
+      {estado.link && (
+        <button type="button" className="nl-btn ghost" style={{ marginTop: 8 }} onClick={() => { try { navigator.clipboard.writeText(estado.link); } catch { } }}>Copiar enlace de invitación</button>
+      )}
+    </div>
+  );
+}
+
 export default function BusinessCreateModal({ open, onClose, onCreateComplete }) {
   const { setPaletteForBiz } = useBizTheme?.() || { setPaletteForBiz: () => { } };
+  const { user: usuarioAuth } = useAuth() || {};
+  const esSuper = usuarioAuth?.es_superusuario === true;
   const [creado, setCreado] = useState(null);     // negocio ya creado → paso «Tu sistema de cobro»
   const [creando, setCreando] = useState(false);
   const [err, setErr] = useState("");
@@ -197,6 +253,7 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
               {avisoLogo && <p className="nl-aviso">{avisoLogo}</p>}
               <p className="nl-ok">✓ Local creado. Contanos con qué sistema cobra para traer sus ventas y artículos solos. Si no lo tenés a mano, lo conectás después desde <b>Configuración › Conexiones</b>.</p>
               <ConexionesTab businessId={creado.id} themeColor={color} soloPos />
+              {esSuper && <TitularCuenta negocio={creado} color={color} />}
             </div>
           )}
         </div>
@@ -218,6 +275,12 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
           .nl-body{padding:16px;overflow-y:auto;flex:1}
           .nl-cargando{padding:60px 0;text-align:center;color:#64748b}
           .nl-extra{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+          .nl-titular{margin-top:16px;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;background:#f8fafc}
+          .nl-titular-t{font-weight:700;font-size:.95rem;color:#15213E}
+          .nl-titular-t span{margin-left:8px;font-size:11px;font-weight:700;color:#7c3aed;background:#ede9fe;border-radius:999px;padding:2px 8px;vertical-align:middle}
+          .nl-titular-a{font-size:13px;color:#66707E;margin:4px 0 10px;line-height:1.45}
+          .nl-titular-f{display:grid;grid-template-columns:1fr 1.3fr auto;gap:10px;align-items:center}
+          .nl-btn:disabled{opacity:.5;cursor:default}
           .nl-aviso{margin:0 0 10px;font-size:13.5px;color:#b45309;line-height:1.5}
           .nl-ok{margin:0 0 14px;font-size:14px;color:#15803d;line-height:1.5}
           .nl-footer{flex:none;display:flex;gap:10px;justify-content:flex-end;padding:12px 16px 16px;border-top:1px solid #eef2f7}
@@ -228,6 +291,7 @@ export default function BusinessCreateModal({ open, onClose, onCreateComplete })
             .nl-modal{width:100vw;max-height:none;height:100%;border-radius:0}
             .nl-body{padding:10px}
             .nl-extra{grid-template-columns:1fr}
+            .nl-titular-f{grid-template-columns:1fr}
           }
         `}</style>
       </div>
