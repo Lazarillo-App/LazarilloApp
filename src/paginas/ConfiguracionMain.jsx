@@ -30,6 +30,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import { useAuth } from '@/context/AuthContext';
+import { GrupoAjustes, FilaAjuste, SegmentosAjuste, sxBotonCeleste, useEstadoAjustes } from '../componentes/configuracion/ListaAjustes';
 import { useActiveBusiness, useBusiness } from '../context/BusinessContext';
 import { BusinessesAPI, RecetasAPI, PriceConfigAPI } from '../servicios/apiBusinesses';
 import { showConfirm } from '../servicios/appConfirm';
@@ -69,6 +70,18 @@ import { useSectorGuia, pasosDelSector, useAbrirGuia } from '@/componentes/asist
 import { useRecorrido } from '@/hooks/useRecorrido';
 
 export { getRedondeoConfig, saveRedondeoConfig };
+
+const MONEDAS = [
+  { code: 'ARS', label: 'ARS — Peso argentino' },
+  { code: 'USD', label: 'USD — Dólar' },
+  { code: 'EUR', label: 'EUR — Euro' },
+  { code: 'BRL', label: 'BRL — Real brasileño' },
+  { code: 'CLP', label: 'CLP — Peso chileno' },
+  { code: 'PEN', label: 'PEN — Sol peruano' },
+  { code: 'UYU', label: 'UYU — Peso uruguayo' },
+  { code: 'MXN', label: 'MXN — Peso mexicano' },
+  { code: 'COP', label: 'COP — Peso colombiano' },
+];
 
 export default function ConfiguracionMain() {
   const { businessId } = useActiveBusiness();
@@ -305,17 +318,22 @@ export default function ConfiguracionMain() {
         setAlertasTotal(res.total || 0);
         setAlertasRubros(res.rubrosEnRecetas || []);
       }
-      notify('Rubros sin alerta guardados');
+      return true;
     } catch (e) {
       notify('Error al guardar: ' + (e.message || e), 'error');
+      return false;
     } finally {
       setSaving(s => ({ ...s, alertas_rubros_excluidos: false }));
     }
   }, [businessId, notify]);
 
   // ── Guardar config ──
-  const saveConfig = useCallback(async (key) => {
-    if (!businessId) return;
+  // Lista de ajustes (15/12/2026): recibe el valor a guardar (se guarda solo al salir del campo)
+  // y devuelve true/false; el «Guardado · Deshacer» lo muestra la fila, no un cartel.
+  const saveConfig = useCallback(async (key, valor) => {
+    if (!businessId) return false;
+    const v = valor !== undefined ? valor : config[key];
+    setConfig(c => ({ ...c, [key]: v == null ? '' : String(v) }));
     setSaving(s => ({ ...s, [key]: true }));
     try {
       const token = localStorage.getItem('token') || '';
@@ -325,7 +343,7 @@ export default function ConfiguracionMain() {
       }).then(r => r.json()).catch(() => ({}));
       const valAnterior = prevRes?.config?.[key] ?? null;
 
-      await BusinessesAPI.update(businessId, { props: { [key]: Number(config[key]) } });
+      await BusinessesAPI.update(businessId, { props: { [key]: Number(v) } });
 
       // Si es costo_ideal de artículos → limpiar todos los overrides de objetivo
       // para que el global sea el único valor vigente en toda la tabla
@@ -345,30 +363,30 @@ export default function ConfiguracionMain() {
             Authorization: `Bearer ${token}`, 'X-Business-Id': String(businessId),
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ porcentajeVenta: Number(config[key]) }),
+          body: JSON.stringify({ porcentajeVenta: Number(v) }),
         }).catch(e => console.warn('[saveConfig] No se pudo propagar objetivo elaborados:', e.message));
       }
-
-      notify('Configuración guardada — objetivo aplicado a todos los artículos');
 
       if (key === 'articulos_costo_ideal' || key === 'insumos_costo_ideal') {
         const isArticulos = key === 'articulos_costo_ideal';
         window.dispatchEvent(new CustomEvent('ui:action', {
           detail: {
             kind: 'objetivo_change',
-            title: `🎯 Costo ideal global ${config[key]}% (${isArticulos ? 'artículos' : 'insumos'})`,
+            title: `🎯 Costo ideal global ${v}% (${isArticulos ? 'artículos' : 'insumos'})`,
             message: `Objetivo global actualizado${valAnterior != null ? ` (antes: ${valAnterior}%)` : ''}. Todos los overrides limpiados.`,
             createdAt: new Date().toISOString(),
             undoable: true,
-            payload: { configKey: key, val: Number(config[key]), valAnterior, businessId },
+            payload: { configKey: key, val: Number(v), valAnterior, businessId },
             undo: { configKey: key, val: valAnterior, businessId },
           },
         }));
       }
 
-      window.dispatchEvent(new CustomEvent('config:updated', { detail: { key, value: Number(config[key]) } }));
+      window.dispatchEvent(new CustomEvent('config:updated', { detail: { key, value: Number(v) } }));
+      return true;
     } catch (e) {
       notify('Error al guardar: ' + (e.message || e), 'error');
+      return false;
     } finally {
       setSaving(s => ({ ...s, [key]: false }));
     }
@@ -382,7 +400,8 @@ export default function ConfiguracionMain() {
       window.dispatchEvent(new CustomEvent('config:updated', {
         detail: { key: 'redondeo_mostrar_modal', value: mostrar }
       }));
-    } catch (e) { notify('Error al guardar preferencia', 'error'); }
+      return true;
+    } catch (e) { notify('Error al guardar preferencia', 'error'); return false; }
   }, [businessId, config.redondeo_precios, notify]);
 
   const handleToggleNotificarAlta = useCallback(async (activo) => {
@@ -395,53 +414,71 @@ export default function ConfiguracionMain() {
     } catch (e) { notify('Error al guardar preferencia', 'error'); }
   }, [businessId, notify]);
 
-  const saveConfigCosteo = useCallback(async () => {
-    if (!businessId) return;
+  const saveConfigCosteo = useCallback(async (cambio = {}) => {
+    if (!businessId) return false;
+    const modo = cambio.modo ?? config.precio_costeo_insumos;
+    const conImp = cambio.con_impuestos ?? (config.costo_con_impuestos !== false);
+    setConfig(c => ({ ...c, precio_costeo_insumos: modo, costo_con_impuestos: conImp }));
     setSaving(s => ({ ...s, precio_costeo: true }));
     try {
       const token = localStorage.getItem('token') || '';
-      await fetch(`${BASE}/businesses/${businessId}/config-costeo`, {
+      const r = await fetch(`${BASE}/businesses/${businessId}/config-costeo`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}`, 'X-Business-Id': String(businessId), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modo: config.precio_costeo_insumos, con_impuestos: config.costo_con_impuestos !== false }),
+        body: JSON.stringify({ modo, con_impuestos: conImp }),
       });
-      notify('Configuración de precio de costeo guardada');
-      window.dispatchEvent(new CustomEvent('config:costeo:changed', { detail: { modo: config.precio_costeo_insumos } }));
-      window.dispatchEvent(new CustomEvent('config:updated', { detail: { key: 'costo_con_impuestos', value: config.costo_con_impuestos !== false } }));
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      window.dispatchEvent(new CustomEvent('config:costeo:changed', { detail: { modo } }));
+      window.dispatchEvent(new CustomEvent('config:updated', { detail: { key: 'costo_con_impuestos', value: conImp } }));
+      return true;
     } catch (e) {
       notify('Error al guardar: ' + (e.message || e), 'error');
+      return false;
     } finally {
       setSaving(s => ({ ...s, precio_costeo: false }));
     }
   }, [businessId, config.precio_costeo_insumos, config.costo_con_impuestos, notify]);
 
-  const saveRedondeo = useCallback(async () => {
-    if (!businessId) return;
+  const saveRedondeo = useCallback(async (valor) => {
+    if (!businessId) return false;
+    const v = valor !== undefined ? valor : config.redondeo_precios;
+    const mostrar = config.redondeo_mostrar_modal ?? true;
+    setConfig(c => ({ ...c, redondeo_precios: v }));
     setSaving(s => ({ ...s, redondeo: true }));
     try {
-      await BusinessesAPI.update(businessId, {
-        props: {
-          redondeo_precios: config.redondeo_precios,
-          redondeo_mostrar_modal: config.redondeo_mostrar_modal ?? true,
-        }
-      });
-      saveRedondeoConfig(businessId, config.redondeo_precios, config.redondeo_mostrar_modal ?? true);
-
-      // ← agregar estos dos dispatches
-      window.dispatchEvent(new CustomEvent('config:updated', {
-        detail: { key: 'redondeo_precios', value: config.redondeo_precios }
-      }));
-      window.dispatchEvent(new CustomEvent('config:updated', {
-        detail: { key: 'redondeo_mostrar_modal', value: config.redondeo_mostrar_modal ?? true }
-      }));
-
-      notify(config.redondeo_precios ? `Redondeo a $${config.redondeo_precios} guardado` : 'Redondeo desactivado');
+      await BusinessesAPI.update(businessId, { props: { redondeo_precios: v, redondeo_mostrar_modal: mostrar } });
+      saveRedondeoConfig(businessId, v, mostrar);
+      window.dispatchEvent(new CustomEvent('config:updated', { detail: { key: 'redondeo_precios', value: v } }));
+      window.dispatchEvent(new CustomEvent('config:updated', { detail: { key: 'redondeo_mostrar_modal', value: mostrar } }));
+      return true;
     } catch (e) {
       notify('Error al guardar: ' + (e.message || e), 'error');
+      return false;
     } finally {
       setSaving(s => ({ ...s, redondeo: false }));
     }
   }, [businessId, config.redondeo_precios, config.redondeo_mostrar_modal, notify]);
+
+  // Moneda: se guarda al elegir (lista de ajustes, 15/12/2026)
+  const estadosGral = useEstadoAjustes();
+  const guardarDivisa = useCallback((divisa) => {
+    const anterior = config.divisa || '';
+    if (!divisa || divisa === anterior) return;
+    const guardar = (valor) => async () => {
+      setConfig(c => ({ ...c, divisa: valor }));
+      try {
+        await BusinessesAPI.update(businessId, { props: { divisa: valor } });
+        window.dispatchEvent(new CustomEvent('config:divisa:changed', { detail: { divisa: valor, businessId } }));
+        return true;
+      } catch (e) {
+        setConfig(c => ({ ...c, divisa: anterior }));
+        notify('Error: ' + (e.message || e), 'error');
+        return false;
+      }
+    };
+    estadosGral.correr('divisa', guardar(divisa),
+      anterior ? () => estadosGral.correr('divisa', guardar(anterior)) : null);
+  }, [config.divisa, businessId, notify, estadosGral]);
 
   // ── Equivalencias (abre UploadInsumosModal con tipo) ──
   const abrirEquivalencias = useCallback((tipo) => {
@@ -651,89 +688,38 @@ export default function ConfiguracionMain() {
             />
           </TabPanel>
 
-          {/* TAB 2 — GENERAL */}
+          {/* TAB 2 — GENERAL — lista de ajustes (Diego 15/12/2026, opción A) */}
           <TabPanel value={tab} index={2}>
-            <Grid container spacing={2.5}>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <SectionCard icon={<PublicIcon />} title="Moneda del negocio" accent>
-                  <Stack spacing={2}>
-                    <Typography variant="body2" color="text.secondary">
-                      Define la moneda principal de este negocio. Impacta en precios, reportes y cálculos.
-                    </Typography>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
-                      <FormControl size="small" sx={{ width: 200 }}>
-                        <InputLabel>Moneda</InputLabel>
-                        <Select MenuProps={downwardMenuProps()} value={config.divisa || ''} label="Moneda"
-                          onChange={e => setConfig(c => ({ ...c, divisa: e.target.value }))}>
-                          {[
-                            { code: 'ARS', label: 'ARS — Peso argentino' },
-                            { code: 'USD', label: 'USD — Dólar' },
-                            { code: 'EUR', label: 'EUR — Euro' },
-                            { code: 'BRL', label: 'BRL — Real brasileño' },
-                            { code: 'CLP', label: 'CLP — Peso chileno' },
-                            { code: 'PEN', label: 'PEN — Sol peruano' },
-                            { code: 'UYU', label: 'UYU — Peso uruguayo' },
-                            { code: 'MXN', label: 'MXN — Peso mexicano' },
-                            { code: 'COP', label: 'COP — Peso colombiano' },
-                          ].map(({ code, label }) => (
-                            <MenuItem key={code} value={code}>{label}</MenuItem>
-                          ))}
-                        </Select>
-                      </FormControl>
-                      <Button variant="contained" size="small"
-                        startIcon={saving.divisa ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                        disabled={!!saving.divisa}
-                        onClick={async () => {
-                          if (!config.divisa) return;
-                          setSaving(s => ({ ...s, divisa: true }));
-                          try {
-                            await BusinessesAPI.update(businessId, { props: { divisa: config.divisa } });
-                            window.dispatchEvent(new CustomEvent('config:divisa:changed', { detail: { divisa: config.divisa, businessId } }));
-                            notify('Moneda guardada');
-                          } catch (e) {
-                            notify('Error: ' + (e.message || e), 'error');
-                          } finally {
-                            setSaving(s => ({ ...s, divisa: false }));
-                          }
-                        }}
-                        sx={{ bgcolor: themeColor, '&:hover': { filter: 'brightness(0.9)', bgcolor: themeColor } }}>
-                        {saving.divisa ? 'Guardando…' : 'Guardar'}
-                      </Button>
-                    </Stack>
-                  </Stack>
-                </SectionCard>
-              </Grid>
-
-              <Grid size={{ xs: 12, md: 6 }}>
-                <SectionCard icon={<TuneIcon />} title="Normalizar nombres">
-                  <Stack spacing={2}>
-                    <Typography variant="body2" color="text.secondary">
-                      Pasa el nombre de <b>todos</b> los artículos, insumos, rubros y subrubros de este negocio
-                      al formato elegido (por ejemplo, si tenés algunos en MAYÚSCULA y otros mezclados). En lo
-                      que viene de MaxiRest, el cambio queda protegido: la próxima sincronización no lo va a pisar.
-                    </Typography>
-                    <Stack direction="row" spacing={1.5} alignItems="center">
-                      <FormControl size="small" sx={{ width: 240 }}>
-                        <InputLabel>Formato</InputLabel>
-                        <Select MenuProps={downwardMenuProps()} value={normalizarFormato} label="Formato"
-                          onChange={e => setNormalizarFormato(e.target.value)}>
-                          <MenuItem value="titulo">Título (Primera mayúscula)</MenuItem>
-                          <MenuItem value="mayuscula">MAYÚSCULA</MenuItem>
-                        </Select>
-                      </FormControl>
-                      <Button variant="contained" size="small"
-                        startIcon={normalizando ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                        disabled={normalizando}
-                        onClick={normalizarNombres}
-                        sx={{ bgcolor: themeColor, '&:hover': { filter: 'brightness(0.9)', bgcolor: themeColor } }}>
-                        {normalizando ? 'Normalizando…' : 'Normalizar ahora'}
-                      </Button>
-                    </Stack>
-                  </Stack>
-                </SectionCard>
-              </Grid>
-
-            </Grid>
+            <Box sx={{ maxWidth: 980 }}>
+              <GrupoAjustes titulo="El negocio">
+                <FilaAjuste icono={<PublicIcon />} titulo="Moneda"
+                  ayuda="La moneda principal del negocio: se usa en precios, reportes y cálculos."
+                  estado={estadosGral.estadoDe('divisa')}>
+                  <FormControl size="small" sx={{ width: { xs: '100%', sm: 240 } }}>
+                    <Select MenuProps={downwardMenuProps()} value={config.divisa || ''} displayEmpty
+                      inputProps={{ 'aria-label': 'Moneda' }}
+                      onChange={e => guardarDivisa(e.target.value)}
+                      sx={{ height: { xs: 44, md: 40 }, bgcolor: '#fff', fontWeight: 600 }}>
+                      <MenuItem value="" disabled>Elegí la moneda</MenuItem>
+                      {MONEDAS.map(({ code, label }) => (
+                        <MenuItem key={code} value={code}>{label}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </FilaAjuste>
+                <FilaAjuste icono={<TuneIcon />} titulo="Normalizar nombres" ultimo
+                  ayuda="Pasa los nombres de todos los artículos, insumos, rubros y subrubros al formato elegido. Lo que viene del POS queda protegido: la próxima sincronización no lo pisa.">
+                  <SegmentosAjuste
+                    opciones={[{ value: 'titulo', label: 'Primera mayúscula' }, { value: 'mayuscula', label: 'MAYÚSCULA' }]}
+                    valor={normalizarFormato} onElegir={setNormalizarFormato} />
+                  <Button variant="contained" disableElevation disabled={normalizando} onClick={normalizarNombres}
+                    startIcon={normalizando ? <CircularProgress size={14} color="inherit" /> : null}
+                    sx={sxBotonCeleste}>
+                    {normalizando ? 'Normalizando…' : 'Normalizar'}
+                  </Button>
+                </FilaAjuste>
+              </GrupoAjustes>
+            </Box>
           </TabPanel>
 
           {/* TAB 3 — ORGANIZACIÓN */}
