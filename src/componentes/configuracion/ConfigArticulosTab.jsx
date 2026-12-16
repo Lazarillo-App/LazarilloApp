@@ -343,6 +343,23 @@ export default function ConfigArticulosTab({
               </CardBody>
             </Card>
           </Grid>
+
+          {/* Listas de precios: vuelve a la vista del cliente (Diego 15/12/2026) */}
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card>
+              <CardHeader icon={<PriceChangeIcon />} title="Listas de precios" subtitle="Lista base y las que aplican un % sobre ella" />
+              <CardBody>
+                <Stack spacing={2}>
+                  <Typography variant="body2" color="text.secondary">
+                    Gestioná las listas de precios del negocio (Lista 1, Lista 2, etc.). La base define el precio de partida; las otras aplican un descuento o recargo sobre esa.
+                  </Typography>
+                  <Box>
+                    <PrimaryBtn icon={<PriceChangeIcon />} label="Configurar listas" onClick={() => setPricelistsModalOpen(true)} tc={tc} />
+                  </Box>
+                </Stack>
+              </CardBody>
+            </Card>
+          </Grid>
         </Grid>
       )}
 
@@ -357,10 +374,6 @@ export default function ConfigArticulosTab({
                 <ActionRow icon={<AddIcon />} title="Nuevo artículo"
                   desc="Alta manual cuando el artículo todavía no llegó de tu punto de venta. Se genera un código provisorio que se reemplaza cuando llega.">
                   <PrimaryBtn icon={<AddIcon />} label="Nuevo artículo" onClick={onNuevoArticulo} tc={tc} />
-                </ActionRow>
-                <ActionRow icon={<PriceChangeIcon />} title="Listas de precios"
-                  desc="Gestioná las listas de precios del negocio (Lista 1, Lista 2, etc.). La favorita define el precio base; las otras aplican un % de ajuste sobre esa.">
-                  <PrimaryBtn icon={<PriceChangeIcon />} label="Configurar listas" onClick={() => setPricelistsModalOpen(true)} tc={tc} />
                 </ActionRow>
                 <ActionRow icon={<DeleteForeverIcon />} title="Borrar recetas masivas"
                   desc="Borrá todas las recetas de artículos o las de una agrupación específica. Acción irreversible.">
