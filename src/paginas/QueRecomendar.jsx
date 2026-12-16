@@ -21,6 +21,8 @@ import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasos
 import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
+import ConfigSector from '@/componentes/base/ConfigSector';
+import RepartoMail from '@/componentes/recomendar/RepartoMail';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -218,7 +220,7 @@ const guardarRubro = (v) => { try { localStorage.setItem(CLAVE_RUBRO, v); } catc
 export default function QueRecomendar() {
   const celular = useCelular();
   const navigate = useNavigate();
-  const { activeBusinessId } = useBusiness() || {};
+  const { activeBusinessId, active } = useBusiness() || {};
   const bizId = Number(activeBusinessId) || null;
   const { data, isLoading, isError } = useQueRecomendar(bizId);
   const [rubroElegido, setRubroElegido] = useState(leerRubro);
@@ -243,6 +245,12 @@ export default function QueRecomendar() {
   return (
     <div style={{ padding: celular ? '14px 14px 32px' : '22px 28px 40px', color: T.txt, maxWidth: 1100, margin: '0 auto' }}>
       <EncabezadoPagina titulo={<span data-tour="qr-titulo">Qué recomendar</span>} bajada={bajada} />
+      {/* ⚙ del sector: el reparto por mail de esta sucursal (Diego 16/12/2026). Solo gestión: el Staff no lo ve. */}
+      {data?.conImportes && (
+        <ConfigSector titulo="Qué recomendar">
+          <RepartoMail businessId={bizId} nombreSucursal={active?.name || ''} />
+        </ConfigSector>
+      )}
 
       {isError && (
         <div style={{ padding: 16, border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', fontSize: 14, color: T.txt2 }}>
