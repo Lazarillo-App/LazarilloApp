@@ -35,7 +35,15 @@ export const ConciliacionAPI = {
 // la conciliación y las ventas por artículo. Ver Backend/routes/ventasAnuladasRoutes.js.
 const vaBase = (bid) => `/businesses/${bid}/ventas-anuladas`;
 export const VentasAnuladasAPI = {
-  listar: (bid, suc) => http(`${vaBase(bid)}${suc == null ? '' : q(suc)}`, { cache: false }),
+  // suc null = todas las sucursales; desde/hasta opcionales (AAAA-MM-DD).
+  listar: (bid, suc, desde, hasta) => {
+    const p = new URLSearchParams();
+    if (suc != null) p.set('sucursal', String(suc));
+    if (desde) p.set('desde', desde);
+    if (hasta) p.set('hasta', hasta);
+    const s = p.toString();
+    return http(`${vaBase(bid)}${s ? '?' + s : ''}`, { cache: false });
+  },
   detalle: (bid, suc, comprobante, fecha) =>
     http(`${vaBase(bid)}/detalle${q(suc, `&comprobante=${encodeURIComponent(comprobante)}&fecha=${fecha}`)}`, { cache: false }),
   anular: (bid, suc, body) => http(`${vaBase(bid)}${q(suc)}`, { method: 'POST', body }),

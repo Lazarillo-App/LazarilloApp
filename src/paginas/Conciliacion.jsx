@@ -10,6 +10,7 @@ import { useBusiness } from '@/context/BusinessContext';
 import { useBranch } from '@/hooks/useBranch';
 import { ConciliacionAPI, MercadoPagoAPI, VentasAnuladasAPI, sucursalNum } from '@/servicios/apiConciliacion';
 import AnularComprobanteModal from '@/componentes/conciliacion/AnularComprobanteModal';
+import ComprobantesAnulados from '@/componentes/conciliacion/ComprobantesAnulados';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import ModuloConciliacion from '@/componentes/conciliacion/ModuloConciliacion';
 import { showConfirm } from '@/servicios/appConfirm';
@@ -324,23 +325,9 @@ export default function Conciliacion() {
 
 // Comprobantes anulados de esta sucursal (15/12/2026), con «Deshacer».
 function ListaAnuladas({ filas, onDeshacer }) {
-  const pesos = (n) => '$ ' + (Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const f = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   return (
     <div style={{ maxWidth: ANCHO_CONC, margin: '8px auto 0', padding: '0 22px' }}>
-      <div style={{ background: '#fff', border: '1px solid #e6e9ef', borderRadius: 12, padding: '6px 14px' }}>
-        {filas.map((a) => (
-          <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: '1px solid #f0f2f6', flexWrap: 'wrap', fontFamily: "'Archivo',sans-serif" }}>
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13, color: '#15213E' }}>{a.comprobante} <span style={{ color: '#8a93a3', fontWeight: 600 }}>· {f(a.fecha)}</span></div>
-              <div style={{ fontSize: 12, color: '#5a6478' }}>{[a.motivo, a.creado_nombre].filter(Boolean).join(' · ')}</div>
-            </div>
-            <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13, color: '#8a93a3', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>{pesos(a.importe)}</div>
-            <button type="button" onClick={() => onDeshacer(a)}
-              style={{ minHeight: 36, padding: '0 14px', borderRadius: 18, border: '1px solid #5BC2EA', background: '#5BC2EA14', color: '#2492C8', fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}>Deshacer</button>
-          </div>
-        ))}
-      </div>
+      <ComprobantesAnulados filas={filas} onDeshacer={onDeshacer} />
     </div>
   );
 }
