@@ -2,6 +2,7 @@
 // RRHH › Cronogramas — tema, fechas (semanas AAASS) y piezas chicas compartidas
 // por la página y sus modales.
 import React from 'react';
+import Tooltip from '@mui/material/Tooltip';
 
 /* ───────── tema (modo día del mockup v31, paleta de marca) ───────── */
 const T = {
@@ -30,6 +31,14 @@ const ANCLA = { id: 202641, start: '2026-10-04' }; // domingo
 const idDeSemana = (startIso) =>
   ANCLA.id + Math.round((new Date(startIso + 'T12:00:00') - new Date(ANCLA.start + 'T12:00:00')) / 604800000);
 const startDeId = (id) => sumarDias(ANCLA.start, (Number(id) - ANCLA.id) * 7);
+// Número de semana para mostrar (Diego 16/12/2026): el id es un contador corrido (202654, 202662…) y
+// pasado fin de año daba «Semana 54». Ahora se cuenta en el año de su jueves: la primera semana cuyo
+// jueves cae en el año es la 1 (27/12/2026–02/01/2027 = 53; 03–09/01/2027 = 1).
+const nroSemana = (id) => {
+  const jue = new Date(sumarDias(startDeId(id), 4) + 'T12:00:00');
+  const doy = Math.round((jue - new Date(jue.getFullYear(), 0, 1, 12)) / 86400000) + 1;
+  return Math.floor((doy - 1) / 7) + 1;
+};
 const domingoDeHoy = () => { const d = new Date(); d.setDate(d.getDate() - d.getDay()); return isoDe(d); };
 const rangoLargo = (start) => {
   const a = new Date(start + 'T12:00:00'); const b = new Date(sumarDias(start, 6) + 'T12:00:00');
@@ -70,8 +79,12 @@ const Chip = ({ color, children, onClick, title, activoBg }) => (
   }}>{children}</span>
 );
 
-const Boton = ({ children, onClick, activo, grande, peligro, deshabilitado, prox, title }) => (
-  <button onClick={deshabilitado ? undefined : onClick} title={prox ? 'Próximamente' : title} style={{
+// Todo botón dice qué hace (Diego 16/12/2026): el title se muestra con el Tooltip de MUI (rápido y
+// legible, el nativo del navegador tarda y a veces no aparece); también va como aria-label.
+const Boton = ({ children, onClick, activo, grande, peligro, deshabilitado, prox, title }) => {
+  const ayuda = prox ? 'Próximamente' : title;
+  const boton = (
+  <button onClick={deshabilitado ? undefined : onClick} aria-label={ayuda && typeof children === 'string' && children.length <= 2 ? ayuda : undefined} style={{
     fontFamily: FB, fontWeight: 700, fontSize: grande ? 14 : 12.5,
     padding: grande ? '9px 18px' : '6px 12px', borderRadius: 10, cursor: deshabilitado ? 'default' : 'pointer',
     border: `1px solid ${peligro ? T.bad + '88' : activo ? T.accent : T.border2}`,
@@ -79,7 +92,9 @@ const Boton = ({ children, onClick, activo, grande, peligro, deshabilitado, prox
     color: deshabilitado ? T.text3 : peligro ? T.bad : activo ? T.ink : T.text2,
     opacity: deshabilitado || prox ? 0.5 : 1, whiteSpace: 'nowrap',
   }}>{children}</button>
-);
+  );
+  return ayuda ? <Tooltip title={ayuda} arrow enterDelay={250} disableInteractive><span style={{ display: 'inline-flex' }}>{boton}</span></Tooltip> : boton;
+};
 
 /* ───────── helpers de dominio ───────── */
 const nombreDe = (emp) => (emp ? `${emp.nombre || ''}${emp.apellido ? ` ${emp.apellido}` : ''}`.trim() : '—');
@@ -230,6 +245,7 @@ export {
   ANCLA,
   idDeSemana,
   startDeId,
+  nroSemana,
   domingoDeHoy,
   rangoLargo,
   TIPOS_FECHA,
