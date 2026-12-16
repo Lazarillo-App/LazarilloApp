@@ -16,6 +16,7 @@ import PercentIcon from '@mui/icons-material/Percent';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import LotesPanel from './LotesPanel';
 import LotesPanelInsumos from './LotesPanelInsumos';
 import CategoryIcon from '@mui/icons-material/Category';
@@ -323,6 +324,8 @@ export default function ConfigInsumosTab({
   setAlertasTotal,
   alertasRubros = [],
   setAlertasRubros,
+  alertasConteo = null,
+  setAlertasConteo,
   saveRubrosExcluidos,
   onNuevoInsumo,
   onUploadInsumos,
@@ -398,7 +401,7 @@ export default function ConfigInsumosTab({
   const refreshAlertas = () => {
     setAlertasLoading(true);
     RecetasAPI.getAlertas(Number(businessId))
-      .then(res => { setAlertasInsumos(res?.insumos || []); setAlertasTotal(res?.total || 0); setAlertasRubros?.(res?.rubrosEnRecetas || []); })
+      .then(res => { setAlertasInsumos(res?.insumos || []); setAlertasTotal(res?.total || 0); setAlertasRubros?.(res?.rubrosEnRecetas || []); setAlertasConteo?.(res ? { enRecetas: res.insumosEnRecetas, sinCompra: res.insumosSinCompra } : null); })
       .catch(() => { })
       .finally(() => setAlertasLoading(false));
   };
@@ -541,6 +544,18 @@ export default function ConfigInsumosTab({
                   <Stack alignItems="center" py={3}>
                     <CircularProgress size={22} />
                     <Typography variant="caption" color="text.secondary" mt={1}>Verificando insumos…</Typography>
+                  </Stack>
+                ) : alertasInsumos.length === 0 && alertasConteo && (alertasConteo.enRecetas === 0 || alertasConteo.sinCompra === alertasConteo.enRecetas) ? (
+                  // Sin datos (Diego 15/12/2026): un negocio nuevo no puede decir «todo al día».
+                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{
+                    p: 2, borderRadius: 2, bgcolor: '#f8fafc', border: '1px solid #e2e8f0',
+                  }}>
+                    <InfoOutlinedIcon sx={{ color: '#64748b', fontSize: 20 }} />
+                    <Typography variant="body2" sx={{ color: '#475569', fontWeight: 600, fontSize: '0.82rem' }}>
+                      {alertasConteo.enRecetas === 0
+                        ? 'Todavía no hay recetas con insumos. Cuando cargues recetas y compras, acá vas a ver los insumos que hace mucho no se compran.'
+                        : `Todavía no hay compras cargadas de los ${alertasConteo.enRecetas} insumos de tus recetas. La alerta empieza con la primera compra.`}
+                    </Typography>
                   </Stack>
                 ) : alertasInsumos.length === 0 ? (
                   <Stack direction="row" spacing={1.5} alignItems="center" sx={{

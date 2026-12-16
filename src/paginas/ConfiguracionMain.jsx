@@ -186,6 +186,8 @@ export default function ConfiguracionMain() {
   const [alertasTotal, setAlertasTotal] = useState(0);
   // Rubros de los insumos usados en recetas (para elegir cuáles no alertan)
   const [alertasRubros, setAlertasRubros] = useState([]);
+  // Cuántos insumos de receta hay y cuántos sin ninguna compra (estado sin datos de las alertas).
+  const [alertasConteo, setAlertasConteo] = useState(null);
   const [alertaExpanded, setAlertaExpanded] = useState(null);
   const [recetaModalData, setRecetaModalData] = useState(null);
 
@@ -302,7 +304,7 @@ export default function ConfiguracionMain() {
     if (tab !== 1 || !businessId) return;
     setAlertasLoading(true);
     RecetasAPI.getAlertas(Number(businessId))
-      .then(res => { setAlertasInsumos(res?.insumos || []); setAlertasTotal(res?.total || 0); setAlertasRubros(res?.rubrosEnRecetas || []); })
+      .then(res => { setAlertasInsumos(res?.insumos || []); setAlertasTotal(res?.total || 0); setAlertasRubros(res?.rubrosEnRecetas || []); setAlertasConteo(res ? { enRecetas: res.insumosEnRecetas, sinCompra: res.insumosSinCompra } : null); })
       .catch(() => setAlertasInsumos([]))
       .finally(() => setAlertasLoading(false));
   }, [tab, businessId]);
@@ -320,6 +322,7 @@ export default function ConfiguracionMain() {
         setAlertasInsumos(res.insumos || []);
         setAlertasTotal(res.total || 0);
         setAlertasRubros(res.rubrosEnRecetas || []);
+        setAlertasConteo({ enRecetas: res.insumosEnRecetas, sinCompra: res.insumosSinCompra });
       }
       return true;
     } catch (e) {
@@ -681,6 +684,8 @@ export default function ConfiguracionMain() {
               setAlertasTotal={setAlertasTotal}
               alertasRubros={alertasRubros}
               setAlertasRubros={setAlertasRubros}
+              alertasConteo={alertasConteo}
+              setAlertasConteo={setAlertasConteo}
               saveRubrosExcluidos={saveRubrosExcluidos}
               onNuevoInsumo={() => setShowNuevoInsumo(true)}
               onUploadInsumos={() => setShowUploadInsumos(true)}
@@ -925,6 +930,8 @@ export default function ConfiguracionMain() {
                 setAlertasTotal={setAlertasTotal}
                 alertasRubros={alertasRubros}
                 setAlertasRubros={setAlertasRubros}
+                alertasConteo={alertasConteo}
+                setAlertasConteo={setAlertasConteo}
                 saveRubrosExcluidos={saveRubrosExcluidos}
                 onNuevoInsumo={() => setShowNuevoInsumo(true)}
                 onUploadInsumos={() => setShowUploadInsumos(true)}
