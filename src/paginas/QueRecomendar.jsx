@@ -258,6 +258,15 @@ export default function QueRecomendar() {
       qc.invalidateQueries({ queryKey: ['reparto', bizId] });
     } catch { qc.setQueryData(['que-recomendar', bizId], previo); }
   };
+  // Juntar dos rubros (Diego 16/12/2026): cambia la comparación, así que se vuelve a pedir al servidor.
+  const juntar = async (nombre, destino) => {
+    try {
+      await http(`/businesses/${bizId}/que-recomendar/rubros`, { method: 'PUT', body: { rubro: nombre, junto_a: destino }, withBusinessId: false });
+      if (destino) elegir(destino);
+      await qc.invalidateQueries({ queryKey: ['que-recomendar', bizId] });
+      qc.invalidateQueries({ queryKey: ['reparto', bizId] });
+    } catch { /* queda como estaba */ }
+  };
   const gestion = !!datos?.conImportes && !vacio;
   const rubroApagado = rubro?.activo === false;
   const tope = Number(rubro?.tope) || VISIBLES;
@@ -335,7 +344,7 @@ export default function QueRecomendar() {
               display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, padding: '8px 12px',
               border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', fontSize: 13, color: T.txt2,
             }}>
-              <span style={{ flex: celular ? '1 1 100%' : 1, minWidth: 0 }}>
+              <span style={{ flex: '1 1 100%', minWidth: 0 }}>
                 {rubroApagado
                   ? <><b style={{ color: T.txt }}>{lindo(rubro.nombre)}</b> no se recomienda: no sale en el mail ni lo ven los mozos.</>
                   : 'Así sale en el mail y lo ven los mozos.'}
@@ -367,6 +376,21 @@ export default function QueRecomendar() {
                 height: celular ? 44 : 36, padding: '0 14px', borderRadius: 9, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
                 border: rubroApagado ? 'none' : `1px solid ${T.line}`, background: rubroApagado ? T.celeste : '#fff', color: rubroApagado ? '#fff' : T.txt2,
               }}>{rubroApagado ? '+ Volver a recomendar' : '✕ No recomendar este rubro'}</button>
+              {(rubro.juntados || []).map((n) => (
+                <button key={n} type="button" title={`${lindo(n)} vuelve a ir solo`} onClick={() => juntar(n, null)} style={{
+                  height: celular ? 44 : 36, padding: '0 12px', borderRadius: 9, fontFamily: 'inherit', fontSize: 12.5, cursor: 'pointer',
+                  border: `1px dashed ${T.line}`, background: '#fff', color: T.txt2,
+                }}>+ {lindo(n)} <span style={{ color: T.celesteDeep, fontWeight: 700 }}>· separar</span></button>
+              ))}
+              {rubros.length > 1 && (
+                <select aria-label="Juntar este rubro con otro" value="" onChange={(e) => e.target.value && juntar(rubro.nombre, e.target.value)} style={{
+                  height: celular ? 44 : 36, padding: '0 10px', borderRadius: 9, border: `1px solid ${T.line}`, background: '#fff',
+                  color: T.txt2, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
+                }}>
+                  <option value="">⇄ Juntar con…</option>
+                  {rubros.filter((r) => r.nombre !== rubro.nombre).map((r) => <option key={r.nombre} value={r.nombre}>{lindo(r.nombre)}</option>)}
+                </select>
+              )}
             </div>
           )}
 
