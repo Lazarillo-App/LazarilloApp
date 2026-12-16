@@ -59,12 +59,32 @@ const pct = (p) => `${Math.abs(p).toLocaleString('es-AR', { maximumFractionDigit
 const hoyISO = (menosDias = 0) => { const d = new Date(Date.now() - menosDias * 864e5); return d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }); };
 const recetasTxt = (n) => (n === 1 ? '1 receta' : `${n} recetas`);
 
+const EVENTOS_REFRESCO_HOY = [
+  'articulos:updated',
+  'receta:saved',
+  'insumos:updated',
+  'insumo:reemplazado',
+  'recetas:bulk-deleted',
+  'business:synced',
+];
+
+// eslint-disable-next-line react-refresh/only-export-components
 export function useHoyEnTuNegocio(businessId) {
+  const queryClient = useQueryClient();
+  React.useEffect(() => {
+    if (!businessId) return undefined;
+    const refrescar = () => queryClient.invalidateQueries({ queryKey: ['hoy-en-tu-negocio', businessId] });
+    EVENTOS_REFRESCO_HOY.forEach((ev) => window.addEventListener(ev, refrescar));
+    return () => EVENTOS_REFRESCO_HOY.forEach((ev) => window.removeEventListener(ev, refrescar));
+  }, [businessId, queryClient]);
+
   return useQuery({
     queryKey: ['hoy-en-tu-negocio', businessId],
-    queryFn: () => http(`/businesses/${businessId}/hoy`, { withBusinessId: false }),
+    queryFn: () => http(`/businesses/${businessId}/hoy`, { withBusinessId: false, cache: false }),
     enabled: !!businessId,
-    staleTime: 10 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
     keepPreviousData: true,
     retry: 1,
   });
@@ -501,12 +521,17 @@ export default function HoyEnTuNegocio({ businessId, celular, style }) {
 
       {receta && (
         <React.Suspense fallback={null}>
-          <RecetaModal open onClose={() => setReceta(null)} articulo={receta}
+          <RecetaModal open
+            onClose={() => { setReceta(null); queryClient.invalidateQueries({ queryKey: ['hoy-en-tu-negocio', businessId] }); }}
+            articulo={receta}
             businessId={businessId} activeBizId={businessId} recetasElaborados={{}}
             onSaved={() => queryClient.invalidateQueries({ queryKey: ['hoy-en-tu-negocio', businessId] })} />
         </React.Suspense>
       )}
-      {insumo && <ComprasDeInsumo insumo={insumo} businessId={businessId} celular={celular} onClose={() => setInsumo(null)} />}
+      {insumo && (
+        <ComprasDeInsumo insumo={insumo} businessId={businessId} celular={celular}
+          onClose={() => { setInsumo(null); queryClient.invalidateQueries({ queryKey: ['hoy-en-tu-negocio', businessId] }); }} />
+      )}
     </section>
   );
 }
