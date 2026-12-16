@@ -2,7 +2,7 @@
 // src/componentes/configuracion/ConfigArticulosTab.jsx
 import React from 'react';
 import {
-  Grid, Stack, Tabs, Tab, Box, Button, Typography, Alert,
+  Grid, Stack, Box, Button, Typography, Alert,
   TextField, InputAdornment, Chip, CircularProgress, Divider,
   Dialog, DialogTitle, DialogContent, DialogActions,
 } from '@mui/material';
@@ -178,7 +178,9 @@ function HowItWorks({ steps, tc }) {
 }
 
 export default function ConfigArticulosTab({
-  subTab = 0, setSubTab,
+  // Config sin uso (Diego 15/12/2026): sinUso=true dibuja lo que se sacó de la vista de los
+  // clientes (gestión de artículos y de ventas); false, solo lo general.
+  sinUso = false,
   config = {},
   setConfig,
   saving = {},
@@ -219,19 +221,8 @@ export default function ConfigArticulosTab({
     setConfirmDlg(null);
   }; return (
     <Box>
-      <Tabs value={subTab ?? 0} onChange={(_, v) => setSubTab(v)} sx={{
-        mb: 3, borderBottom: '1px solid #eee',
-        '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, minHeight: 40, fontSize: '0.85rem', px: 2, color: 'text.secondary' },
-        '& .Mui-selected': { color: tc },
-        '& .MuiTabs-indicator': { bgcolor: tc, height: 2 },
-      }}>
-        <Tab label="General" />
-        <Tab label="Gestión de artículos" />
-        <Tab label="Gestión de ventas" />
-      </Tabs>
-
       {/* ── General ── */}
-      {subTab === 0 && (
+      {!sinUso && (
         <Grid container spacing={2.5}>
           <Grid size={{ xs: 12, md: 6 }}>
             <Card accent>
@@ -356,7 +347,8 @@ export default function ConfigArticulosTab({
       )}
 
       {/* ── Gestión de artículos ── */}
-      {subTab === 1 && (
+      {sinUso && (<>
+        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', mb: 1.5, mt: 1 }}>Gestión de artículos</Typography>
         <Grid container spacing={2.5}>
           <Grid size={{ xs: 12, md: 7 }}>
             <Card>
@@ -420,10 +412,11 @@ export default function ConfigArticulosTab({
             <LotesPanelArticulos businessId={businessId} />
           </Grid>
         </Grid>
-      )}
+      </>)}
 
       {/* ── Gestión de ventas ── */}
-      {subTab === 2 && (
+      {sinUso && (<>
+        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', mb: 1.5, mt: 3 }}>Gestión de ventas</Typography>
         <Grid container spacing={2.5}>
           <Grid size={{ xs: 12, md: 7 }}>
             <Card>
@@ -486,7 +479,7 @@ export default function ConfigArticulosTab({
             </Card>
           </Grid>
         </Grid>
-      )}
+      </>)}
 
       {/* Modal de borrado masivo de recetas */}
       <DeleteRecetasModal

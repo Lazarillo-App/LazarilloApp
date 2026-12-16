@@ -1,7 +1,7 @@
 // src/componentes/configuracion/ConfigInsumosTab.jsx
 import React from 'react';
 import {
-  Grid, Stack, Tabs, Tab, Box, Button, Typography, Alert,
+  Grid, Stack, Box, Button, Typography, Alert,
   TextField, InputAdornment, Chip, CircularProgress, Divider,
   Dialog, DialogTitle, DialogContent, DialogActions, Autocomplete,
 } from '@mui/material';
@@ -300,7 +300,9 @@ function BloqueRubroAlertas({ rubro, insumos, expanded, onToggle, alertaExpanded
    COMPONENTE PRINCIPAL
 ══════════════════════════════════════════════════ */
 export default function ConfigInsumosTab({
-  subTab = 0, setSubTab,
+  // Config sin uso (Diego 15/12/2026): sinUso=true dibuja gestión de insumos e importación de
+  // compras (solo super usuarios); false, lo general + el umbral y los insumos con compras vencidas.
+  sinUso = false,
   config = {},
   setConfig,
   saving = {},
@@ -391,19 +393,8 @@ export default function ConfigInsumosTab({
 
   return (
     <Box>
-      <Tabs value={subTab ?? 0} onChange={(_, v) => setSubTab(v)} sx={{
-        mb: 3, borderBottom: '1px solid #eee',
-        '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, minHeight: 40, fontSize: '0.85rem', px: 2, color: 'text.secondary' },
-        '& .Mui-selected': { color: tc },
-        '& .MuiTabs-indicator': { bgcolor: tc, height: 2 },
-      }}>
-        <Tab label="General" />
-        <Tab label="Gestión de insumos" />
-        <Tab label="Compras y alertas" />
-      </Tabs>
-
       {/* ══ SUB-TAB 0 — GENERAL ══ */}
-      {subTab === 0 && (
+      {!sinUso && (
         <Grid container spacing={2.5}>
           {/* % Costo ideal */}
           <Grid size={{ xs: 12, md: 6 }}>
@@ -522,7 +513,8 @@ export default function ConfigInsumosTab({
       )}
 
       {/* ══ SUB-TAB 1 — GESTIÓN DE INSUMOS ══ */}
-      {subTab === 1 && (
+      {sinUso && (<>
+        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', mb: 1.5, mt: 1 }}>Gestión de insumos</Typography>
         <Grid container spacing={2.5}>
           {/* Acciones — espejo de artículos */}
           <Grid size={{ xs: 12, md: 7 }}>
@@ -578,11 +570,14 @@ export default function ConfigInsumosTab({
             <LotesPanelInsumos businessId={businessId} onUpload={onUploadInsumos} />
           </Grid>
         </Grid>
-      )}
+      </>)}
 
-      {/* ══ SUB-TAB 2 — COMPRAS Y ALERTAS ══ */}
-      {subTab === 2 && (
-        <Grid container spacing={2.5}>
+      {/* ══ COMPRAS (sin uso) Y ALERTAS (general) ══ */}
+      {sinUso && (
+        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', mb: 1.5, mt: 3 }}>Compras</Typography>
+      )}
+      <Grid container spacing={2.5} sx={{ mt: sinUso ? 0 : 2.5 }}>
+          {sinUso && (<>
           {/* Importar compras — espejo de "Importar ventas" */}
           <Grid size={{ xs: 12, md: 7 }}>
             <Card>
@@ -619,6 +614,8 @@ export default function ConfigInsumosTab({
             </Card>
           </Grid>
 
+          </>)}
+          {!sinUso && (<>
           {/* Umbral de alerta — ancho completo */}
           <Grid size={{ xs: 12 }}>
             <Card>
@@ -774,7 +771,9 @@ export default function ConfigInsumosTab({
             </Card>
           </Grid>
 
+          </>)}
           {/* Lotes de compras — ancho completo, espejo de lotes de ventas */}
+          {sinUso && (
           <Grid size={{ xs: 12 }}>
             <Card>
               <CardHeader icon={<ReceiptLongIcon />} title="Lotes de compras importados"
@@ -784,8 +783,8 @@ export default function ConfigInsumosTab({
               </CardBody>
             </Card>
           </Grid>
-        </Grid>
-      )}
+          )}
+      </Grid>
 
       <DeleteRecetasModal
         open={deleteRecetasOpen}
