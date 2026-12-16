@@ -28,6 +28,8 @@ import AddIcon from '@mui/icons-material/Add';
 import PersonIcon from '@mui/icons-material/Person';
 import EmailIcon from '@mui/icons-material/Email';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import { useAuth } from '@/context/AuthContext';
 import { useActiveBusiness, useBusiness } from '../context/BusinessContext';
 import { BusinessesAPI, RecetasAPI, PriceConfigAPI } from '../servicios/apiBusinesses';
 import { showConfirm } from '../servicios/appConfirm';
@@ -80,6 +82,11 @@ export default function ConfiguracionMain() {
   // se controla aparte en teamController. Borrar un negocio queda exclusivo del
   // owner (irreversible, confirmado explícitamente).
   const puedeGestionarNegocio = isOwner || isAdmin;
+  // «Config sin uso» (Diego 15/12/2026): lo que dejó de usarse (importar/exportar a mano, gestión
+  // de artículos, ventas e insumos, aviso al crear) sale de la vista de los clientes y queda en
+  // una pestaña que solo ven los super usuarios (value 8).
+  const { user: usuarioAuth } = useAuth() || {};
+  const esSuper = usuarioAuth?.es_superusuario === true;
 
   // Badge de la pestaña "Aprobaciones" — cuántas propuestas de Staff están
   // pendientes, sin necesidad de entrar a la pestaña para enterarse.
@@ -106,13 +113,13 @@ export default function ConfiguracionMain() {
   const tabDesdeParam = (raw) => {
     if (raw === 'conexiones') return 7;
     const t = Number(raw);
-    return raw != null && Number.isFinite(t) && t >= 0 && t <= 7 ? t : null;
+    return raw != null && Number.isFinite(t) && t >= 0 && t <= 8 ? t : null;
   };
   const [tab, setTab] = useState(() => {
     const t = tabDesdeParam(searchParams.get('tab'));
     if (t != null) return t;
     const g = leerPantalla('tab');
-    return g <= 7 ? g : 0;
+    return g <= 8 ? g : 0;
   });
   // Si ya está abierta y llega otro ?tab= (ej. desde un aviso de aprobación o IA), cambia de pestaña
   useEffect(() => {
@@ -122,20 +129,17 @@ export default function ConfiguracionMain() {
   }, [searchParams]);
   useAbrirGuia('ia_cliente', () => { if (!verConexiones) return false; setTab(7); }, verConexiones);
   useAbrirGuia('waitry_conexion', () => { if (!verConexiones) return false; setTab(7); }, verConexiones);
-  const [subTabArt, setSubTabArt] = useState(() => leerPantalla('subArt'));
-  const [subTabIns, setSubTabIns] = useState(() => leerPantalla('subIns'));
   useEffect(() => {
     try {
       sessionStorage.setItem('lz-config-tab', String(tab));
-      sessionStorage.setItem('lz-config-subArt', String(subTabArt));
-      sessionStorage.setItem('lz-config-subIns', String(subTabIns));
     } catch { /* sin storage: arranca en la primera pestaña */ }
-  }, [tab, subTabArt, subTabIns]);
+  }, [tab]);
   // Si la pestaña recordada no existe en este negocio (otro rol), vuelve a la primera
   useEffect(() => {
     if (tab >= 4 && !puedeGestionarNegocio) setTab(0);
     else if (tab === 7 && !verConexiones) setTab(0);
-  }, [tab, puedeGestionarNegocio, verConexiones]);
+    else if (tab === 8 && !esSuper) setTab(0);
+  }, [tab, puedeGestionarNegocio, verConexiones, esSuper]);
 
   // ── Config global ──
   const [config, setConfig] = useState({
@@ -275,13 +279,13 @@ export default function ConfiguracionMain() {
   }, [businessId, notify]);
 
   useEffect(() => {
-    if (tab !== 1 || subTabIns !== 0 || !businessId) return;
+    if (tab !== 1 || !businessId) return;
     setAlertasLoading(true);
     RecetasAPI.getAlertas(Number(businessId))
       .then(res => { setAlertasInsumos(res?.insumos || []); setAlertasTotal(res?.total || 0); setAlertasRubros(res?.rubrosEnRecetas || []); })
       .catch(() => setAlertasInsumos([]))
       .finally(() => setAlertasLoading(false));
-  }, [tab, subTabIns, businessId]);
+  }, [tab, businessId]);
 
   // ── Rubros de insumo que no generan la alerta de compras (se guarda al elegir) ──
   const saveRubrosExcluidos = useCallback(async (lista) => {
@@ -515,9 +519,9 @@ export default function ConfiguracionMain() {
   const pasosHeaderConfig = usePasosHeader();
   const sectorConfig = useSectorGuia('configuracion');
   const pasosTabs = pasosDelSector([
-    { k: 'art', t: <><b>Artículos y ventas</b>: tus artículos, las listas de precios (y qué lista del POS cobra cada sucursal), el redondeo y la importación de ventas y del paso a paso de las recetas.</> },
-    { k: 'ins', t: <><b>Insumos y compras</b>: tus insumos, rubros y la importación de compras. También las alertas, por ejemplo cuando un insumo pasa semanas sin compra.</> },
-    { k: 'gral', t: <><b>General</b>: moneda, formato de los nombres y los avisos de la app.</> },
+    { k: 'art', t: <><b>Artículos y ventas</b>: el % de costo ideal de tus recetas, el redondeo al aplicar aumentos y el aviso cuando dejan de llegar ventas.</> },
+    { k: 'ins', t: <><b>Insumos y compras</b>: el costo ideal y el desperdicio de los elaborados, qué precio se usa para costear y las alertas, por ejemplo cuando un insumo pasa semanas sin compra.</> },
+    { k: 'gral', t: <><b>General</b>: moneda y formato de los nombres.</> },
     { k: 'org', t: <><b>Organización</b>: tus locales y sucursales.</> },
     ...(puedeGestionarNegocio && verConexiones ? [{ k: 'con', t: <><b>Conexiones</b>: para conectar tu sistema de ventas (MaxiRest) y que los datos lleguen solos.</> }] : []),
     ...(puedeGestionarNegocio ? [
@@ -595,13 +599,14 @@ export default function ConfiguracionMain() {
                 label="Aprobaciones"
               />
             )}
+            {esSuper && (
+              <Tab value={8} icon={<Inventory2OutlinedIcon fontSize="small" />} iconPosition="start" label="Config sin uso" />
+            )}
           </Tabs>
 
           {/* TAB 0 — ARTÍCULOS Y VENTAS */}
           <TabPanel value={tab} index={0}>
-            <ImportarExportarDatos tipo="ventas" businessId={businessId} themeColor={themeColor} />
             <ConfigArticulosTab
-              subTab={subTabArt} setSubTab={setSubTabArt}
               config={config} setConfig={setConfig}
               saving={saving}
               saveConfig={saveConfig}
@@ -619,9 +624,7 @@ export default function ConfiguracionMain() {
 
           {/* TAB 1 — INSUMOS Y COMPRAS */}
           <TabPanel value={tab} index={1}>
-            <ImportarExportarDatos tipo="compras" businessId={businessId} themeColor={themeColor} />
             <ConfigInsumosTab
-              subTab={subTabIns} setSubTab={setSubTabIns}
               config={config} setConfig={setConfig}
               saving={saving}
               saveConfig={saveConfig}
@@ -730,24 +733,6 @@ export default function ConfiguracionMain() {
                 </SectionCard>
               </Grid>
 
-              <Grid size={{ xs: 12, md: 6 }}>
-                <SectionCard icon={<NotificationsActiveIcon />} title="Notificaciones" accent>
-                  <Stack spacing={1}>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={config.notificar_alta_articulo_insumo ?? true}
-                          onChange={e => handleToggleNotificarAlta(e.target.checked)}
-                        />
-                      }
-                      label="Avisar al crear un artículo o insumo"
-                    />
-                    <Typography variant="body2" color="text.secondary">
-                      Muestra una notificación con la opción de "Ir al artículo/insumo" apenas lo das de alta manualmente.
-                    </Typography>
-                  </Stack>
-                </SectionCard>
-              </Grid>
             </Grid>
           </TabPanel>
 
@@ -906,6 +891,80 @@ export default function ConfiguracionMain() {
                   setRecetaModalData({ id, nombre, esElaborado, sinReceta: !!p.sinReceta });
                 }}
               />
+            </TabPanel>
+          )}
+          {/* TAB 8 — CONFIG SIN USO (solo super usuarios, Diego 15/12/2026) */}
+          {esSuper && (
+            <TabPanel value={tab} index={8}>
+              <Alert severity="info" sx={{ mb: 2.5 }}>
+                Solo la ven los super usuarios. Es lo que los clientes ya no usan (los datos llegan solos del kit o del POS); queda acá por si hace falta subir o bajar algo puntual.
+              </Alert>
+              <Typography sx={{ fontFamily: 'Sora, sans-serif', fontWeight: 700, fontSize: '1.1rem', mb: 1.5 }}>Artículos y ventas</Typography>
+              <ImportarExportarDatos tipo="ventas" businessId={businessId} themeColor={themeColor} />
+              <ConfigArticulosTab
+                sinUso
+                config={config} setConfig={setConfig}
+                saving={saving}
+                saveConfig={saveConfig}
+                saveRedondeo={saveRedondeo}
+                allBusinesses={allBusinesses}
+                businessId={businessId}
+                onNuevoArticulo={() => setShowNuevoArticulo(true)}
+                onUploadArticulos={() => setShowUploadArticulos(true)}
+                abrirEquivalencias={abrirEquivalencias}
+                themeColor={themeColor}
+                mostrarModalRedondeo={config.redondeo_mostrar_modal ?? true}
+                onToggleMostrarModal={handleToggleMostrarModal}
+              />
+              <Typography sx={{ fontFamily: 'Sora, sans-serif', fontWeight: 700, fontSize: '1.1rem', mt: 5, mb: 1.5 }}>Insumos y compras</Typography>
+              <ImportarExportarDatos tipo="compras" businessId={businessId} themeColor={themeColor} />
+              <ConfigInsumosTab
+                sinUso
+                config={config} setConfig={setConfig}
+                saving={saving}
+                saveConfig={saveConfig}
+                saveConfigCosteo={saveConfigCosteo}
+                businessId={businessId}
+                allBusinesses={allBusinesses}
+                alertasInsumos={alertasInsumos}
+                alertasLoading={alertasLoading}
+                alertasTotal={alertasTotal}
+                alertaExpanded={alertaExpanded}
+                setAlertaExpanded={setAlertaExpanded}
+                setAlertasLoading={setAlertasLoading}
+                setAlertasInsumos={setAlertasInsumos}
+                setAlertasTotal={setAlertasTotal}
+                alertasRubros={alertasRubros}
+                setAlertasRubros={setAlertasRubros}
+                saveRubrosExcluidos={saveRubrosExcluidos}
+                onNuevoInsumo={() => setShowNuevoInsumo(true)}
+                onUploadInsumos={() => setShowUploadInsumos(true)}
+                onOpenReceta={rec => setRecetaModalData({ id: rec.articleId, nombre: rec.nombre })}
+                abrirEquivalencias={abrirEquivalencias}
+                RecetasAPI={RecetasAPI}
+                themeColor={themeColor}
+              />
+              <Typography sx={{ fontFamily: 'Sora, sans-serif', fontWeight: 700, fontSize: '1.1rem', mt: 5, mb: 1.5 }}>General</Typography>
+              <Grid container spacing={2.5}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <SectionCard icon={<NotificationsActiveIcon />} title="Notificaciones" accent>
+                    <Stack spacing={1}>
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={config.notificar_alta_articulo_insumo ?? true}
+                            onChange={e => handleToggleNotificarAlta(e.target.checked)}
+                          />
+                        }
+                        label="Avisar al crear un artículo o insumo"
+                      />
+                      <Typography variant="body2" color="text.secondary">
+                        Muestra una notificación con la opción de "Ir al artículo/insumo" apenas lo das de alta manualmente.
+                      </Typography>
+                    </Stack>
+                  </SectionCard>
+                </Grid>
+              </Grid>
             </TabPanel>
           )}
         </>
