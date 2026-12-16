@@ -12,7 +12,7 @@
 // servidor ni se los manda). Dueño y admin ven además la matriz y cuánto deja cada plato.
 // Nada atado a un POS: ventas, artículos y recetas que ya están en Lazarillo. Solo lectura.
 import React, { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useBusiness } from '@/context/BusinessContext';
 import { http } from '@/servicios/apiBusinesses';
@@ -135,7 +135,7 @@ function Matriz({ rubro }) {
 }
 
 // ── Tarjeta de un cuadrante: los platos ordenados por lo que mueven; tocar uno abre sus ingredientes ──
-function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera }) {
+function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar }) {
   const [abierto, setAbierto] = useState(null);
   const [todos, setTodos] = useState(false);
   const vista = todos ? platos : platos.slice(0, VISIBLES);
@@ -178,6 +178,15 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera }) {
                 {abre && (
                   <div style={{ padding: '2px 14px 12px', background: T.fondo, fontSize: 12.5, color: T.txt2, lineHeight: 1.6 }}>
                     {ingr.length ? <><b style={{ color: T.txt }}>Lleva:</b> {ingr.join(' · ')}</> : 'La receta no tiene ingredientes para mostrar.'}
+                    {onSacar && (
+                      // «Este no» (Diego 16/12/2026): sale de la lista y del mail, entra el que sigue.
+                      <div style={{ marginTop: 8 }}>
+                        <button type="button" onClick={() => { setAbierto(null); onSacar(p); }} style={{
+                          height: celular ? 44 : 32, padding: '0 12px', borderRadius: 8, border: `1px solid ${T.line}`, background: '#fff',
+                          color: T.txt2, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
+                        }}>✕ No recomendar este plato</button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -232,9 +241,23 @@ export default function QueRecomendar() {
   useEffect(() => { if (rubro && rubro.nombre !== rubroElegido && !vacio) setRubroElegido(rubro.nombre); }, [rubro, rubroElegido, vacio]);
   const elegir = (n) => { setRubroElegido(n); guardarRubro(n); };
 
+  // «Este no»: se ve al instante (el cache cambia antes que el servidor) y se corrige solo si falla.
+  const qc = useQueryClient();
+  const marcar = (articleId, excluido) => qc.setQueryData(['que-recomendar', bizId], (v) => (v ? {
+    ...v, rubros: v.rubros.map((r) => ({ ...r, platos: r.platos.map((p) => (p.articleId === articleId ? { ...p, excluido } : p)) })),
+  } : v));
+  const cambiarSacado = async (p, sacar) => {
+    marcar(p.articleId, sacar);
+    try {
+      await http(`/businesses/${bizId}/que-recomendar/excluidos/${p.articleId}`, { method: sacar ? 'POST' : 'DELETE', withBusinessId: false });
+      qc.invalidateQueries({ queryKey: ['reparto', bizId] });
+    } catch { marcar(p.articleId, !sacar); }
+  };
+  const sacados = (rubro?.platos || []).filter((p) => p.excluido);
+
   const porCuadrante = useMemo(() => {
     const m = Object.fromEntries(CUADRANTES.map((c) => [c.id, []]));
-    for (const p of rubro?.platos || []) m[p.cuadrante]?.push(p);
+    for (const p of rubro?.platos || []) if (!p.excluido) m[p.cuadrante]?.push(p);
     return m;
   }, [rubro]);
 
@@ -298,9 +321,22 @@ export default function QueRecomendar() {
           <div style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             {EN_EL_SALON.map((c, i) => (
               <Tarjeta key={`${rubro.nombre}-${c.id}`} c={c} platos={porCuadrante[c.id]} conImportes={!!datos.conImportes}
-                ejemplo={vacio} celular={celular} primera={i === 0} />
+                ejemplo={vacio} celular={celular} primera={i === 0}
+                onSacar={datos.conImportes && !vacio ? (p) => cambiarSacado(p, true) : null} />
             ))}
           </div>
+
+          {sacados.length > 0 && (
+            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: T.txt2 }}>Sacados ({sacados.length}):</span>
+              {sacados.map((p) => (
+                <button key={p.articleId} type="button" title="Volver a ponerlo en la lista" onClick={() => cambiarSacado(p, false)} style={{
+                  height: celular ? 44 : 32, padding: '0 12px', borderRadius: 999, border: `1px dashed ${T.line}`, background: '#fff',
+                  color: T.txt2, fontFamily: 'inherit', fontSize: 12.5, cursor: 'pointer',
+                }}>{lindo(p.nombre)} <span style={{ color: T.celesteDeep, fontWeight: 700 }}>↺ volver a poner</span></button>
+              ))}
+            </div>
+          )}
 
           {!vacio && (
             <div style={{ fontSize: 12, color: T.txt3, marginTop: 12, lineHeight: 1.5 }}>
