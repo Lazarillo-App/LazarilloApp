@@ -13,6 +13,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { PRIMARY, ON_PRIMARY } from './helpers';
 import { showConfirm } from '@/servicios/appConfirm';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 
 // Negativos con menos adelante: «−$ 435» (regla Importes).
 const pesos = (v, d = 2) => `${Number(v) < 0 ? '−' : ''}$ ${Math.abs(Number(v || 0)).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
@@ -127,7 +128,7 @@ export default function RecetaConsultaCelular({
           <IconButton disabled={!canNavigate?.prev || !onNavigate} onClick={() => onNavigate?.('prev')}
             sx={{ color: 'inherit', width: 44, height: 44, '&.Mui-disabled': { color: 'inherit', opacity: 0.3 } }} aria-label="Anterior"><ChevronLeftIcon /></IconButton>
           <Box sx={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-            <Typography sx={{ fontSize: 11, opacity: 0.75, letterSpacing: '.06em', lineHeight: 1.2 }}>{`${tipo}${id != null ? ` · #${id}` : ''}`}</Typography>
+            <Typography sx={{ fontSize: 11, opacity: 0.75, letterSpacing: '.06em', lineHeight: 1.2 }}>{`${tipo}${id != null ? ` · #${tipo === 'INSUMO' ? id : codigoPosArticulo(id)}` : ''}`}</Typography>
             <Typography sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nombre || 'Sin nombre'}</Typography>
           </Box>
           <IconButton disabled={!canNavigate?.next || !onNavigate} onClick={() => onNavigate?.('next')}

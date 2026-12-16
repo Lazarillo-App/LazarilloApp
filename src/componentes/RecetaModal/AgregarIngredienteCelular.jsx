@@ -10,6 +10,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import SearchIcon from '@mui/icons-material/Search';
 import { PRIMARY, ON_PRIMARY, canonicalUnit, ordenarInsumosBusqueda, unidadesParaInsumo, unidadesValidasElaborado } from './helpers';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 
 const NUM = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const pesos = (v) => `$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -51,7 +52,11 @@ export default function AgregarIngredienteCelular({ open, onClose, onAgregar, in
 
   const resultados = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const coincide = (x) => !t || String(x.nombre || '').toLowerCase().includes(t) || String(x.id).includes(t) || String(x.codigo_maxi || x.codigo || '').includes(t);
+    const coincide = (x) => !t
+      || String(x.nombre || '').toLowerCase().includes(t)
+      || String(x.id).includes(t)
+      || String(x.codigo_pos || codigoPosArticulo(x.id, x)).includes(t)
+      || String(x.codigo_maxi || x.codigo || '').includes(t);
     const arts = conArticulos
       ? (articulos || []).filter((a) => Number(a.id) !== Number(excluirArticuloId) && coincide(a)).slice(0, 30).map((a) => ({ ...a, _tipo: 'articulo' }))
       : [];
@@ -137,7 +142,7 @@ export default function AgregarIngredienteCelular({ open, onClose, onAgregar, in
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{x.nombre || 'Sin nombre'}</Typography>
                     <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-                      {esArt ? `Artículo · #${x.id}` : `Insumo${x.codigo_maxi ? ` · #${x.codigo_maxi}` : ''}${x.fecha_ultima_compra ? '' : ' · sin compras'}`}
+                      {esArt ? `Artículo · #${codigoPosArticulo(x.id, x)}` : `Insumo${x.codigo_maxi ? ` · #${x.codigo_maxi}` : ''}${x.fecha_ultima_compra ? '' : ' · sin compras'}`}
                     </Typography>
                   </Box>
                   {p > 0 && (

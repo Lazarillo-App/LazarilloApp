@@ -3,6 +3,7 @@ import { Tooltip } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import useCelular from '@/componentes/base/useCelular';
+import { codigoPosArticulo } from '@/utils/codigoArticulo';
 
 // Link único de cada artículo e insumo (Diego 07/12/2026: «que cada artículo tenga un link único en
 // Lazarillo, así si me lo pasás y lo clickeo me lleva»). Formato corto: <sitio>/a/<negocio>-<código>
@@ -11,7 +12,7 @@ import useCelular from '@/componentes/base/useCelular';
 // Las rutas /a/:clave e /i/:clave (IrAlArticulo.jsx) cambian al negocio si hace falta y abren el ítem.
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const codigoArticulo = (id) => (Number(id) < 0 ? `L-${-Number(id)}` : String(id));
+export const codigoArticulo = (id, item = null) => codigoPosArticulo(id, item);
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function linkArticulo(id, bizId, tipo = 'articulo') {
