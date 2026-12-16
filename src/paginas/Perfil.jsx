@@ -958,6 +958,7 @@ function PerfilContenido() {
             </Stack>
           </Box>
         </Paper>
+
         {/* ── Crear primer negocio (solo cuando no hay ninguno) ── */}
         {sinNegocios && (
           <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: 'hidden' }}>
