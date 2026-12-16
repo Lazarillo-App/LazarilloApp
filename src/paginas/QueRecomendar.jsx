@@ -21,7 +21,7 @@ import { usePasosHeader, usePasosPresentes } from '@/componentes/asistente/pasos
 import { useSectorGuia } from '@/componentes/asistente/guias';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
-import ConfigSector from '@/componentes/base/ConfigSector';
+import ConfigSector, { EVENTO_CONFIG_SECTOR } from '@/componentes/base/ConfigSector';
 import RepartoMail from '@/componentes/recomendar/RepartoMail';
 
 const T = {
@@ -135,16 +135,16 @@ function Matriz({ rubro }) {
 }
 
 // ── Tarjeta de un cuadrante: los platos ordenados por lo que mueven; tocar uno abre sus ingredientes ──
-function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar }) {
-  const [abierto, setAbierto] = useState(null);
-  const [todos, setTodos] = useState(false);
-  const vista = todos ? platos : platos.slice(0, VISIBLES);
+function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar, onAbrir, tope = VISIBLES }) {
+  // Se ve igual a como sale en el mail y lo ven los mozos: hasta el tope del rubro (Diego 16/12/2026).
+  const vista = platos.slice(0, tope);
+  const afuera = platos.length - vista.length;
   return (
     <div data-tour={primera ? 'qr-recomenda' : undefined} style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '12px 14px 10px', background: c.fondo, borderBottom: `1px solid ${T.line2}` }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 15.5, color: c.color }}>{c.titulo}</span>
-          <span style={{ fontSize: 12.5, color: T.txt3 }}>{platos.length}</span>
+          <span style={{ fontSize: 12.5, color: T.txt3 }}>{vista.length}</span>
         </div>
         <div style={{ fontSize: 12.5, color: T.txt2, marginTop: 3, lineHeight: 1.45 }}>{c.que}</div>
       </div>
@@ -152,51 +152,39 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar })
         <div style={{ padding: '14px', fontSize: 13, color: T.txt3 }}>Ningún plato de este rubro cae acá.</div>
       ) : (
         <div>
-          {vista.map((p) => {
-            const abre = abierto === p.articleId;
-            const ingr = (p.ingredientes || []).map(lindo).filter(Boolean);
-            return (
-              <div key={p.articleId} style={{ borderTop: `1px solid ${T.line2}` }}>
-                <button type="button" disabled={ejemplo} aria-expanded={abre}
-                  onClick={() => setAbierto(abre ? null : p.articleId)}
-                  style={{
-                    width: '100%', minHeight: celular ? 48 : 42, padding: '8px 14px', border: 'none', background: abre ? T.fondo : '#fff',
-                    display: 'flex', alignItems: 'center', gap: 10, cursor: ejemplo ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left',
-                  }}>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(p.nombre)}</span>
-                  <span style={{ fontSize: 12, color: T.txt3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    {unidades(p.unidades)}
-                    {p.comensales > 1 && <span title={p.comensalesSugerido ? 'Para cuántos rinde, sugerido por el precio: se corrige en la receta' : 'Para cuántos rinde, cargado en la receta'}
-                      style={{ fontStyle: p.comensalesSugerido ? 'italic' : 'normal' }}>{` · para ${p.comensales}`}</span>}
+          {vista.map((p) => (
+            // Tocar el plato abre su receta; la ✕ lo saca de la lista sin abrir nada (Diego 16/12/2026).
+            <div key={p.articleId} style={{ borderTop: `1px solid ${T.line2}`, display: 'flex', alignItems: 'stretch' }}>
+              <button type="button" disabled={ejemplo} onClick={() => onAbrir?.(p)} title="Abrir la receta"
+                style={{
+                  flex: 1, minWidth: 0, minHeight: celular ? 48 : 42, padding: '8px 14px', border: 'none', background: '#fff',
+                  display: 'flex', alignItems: 'center', gap: 10, cursor: ejemplo ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(p.nombre)}</span>
+                <span style={{ fontSize: 12, color: T.txt3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                  {unidades(p.unidades)}
+                  {p.comensales > 1 && <span title={p.comensalesSugerido ? 'Para cuántos rinde, sugerido por el precio: se corrige en la receta' : 'Para cuántos rinde, cargado en la receta'}
+                    style={{ fontStyle: p.comensalesSugerido ? 'italic' : 'normal' }}>{` · para ${p.comensales}`}</span>}
+                </span>
+                {conImportes && (
+                  <span title="Lo que deja por persona: precio cobrado menos el costo de la receta, dividido por para cuántos rinde" style={{ fontSize: 12, fontWeight: 700, color: p.deja < 0 ? '#c2410c' : T.txt2, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    {plata(p.deja)}
                   </span>
-                  {conImportes && (
-                    <span title="Lo que deja por persona: precio cobrado menos el costo de la receta, dividido por para cuántos rinde" style={{ fontSize: 12, fontWeight: 700, color: p.deja < 0 ? '#c2410c' : T.txt2, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                      {plata(p.deja)}
-                    </span>
-                  )}
-                </button>
-                {abre && (
-                  <div style={{ padding: '2px 14px 12px', background: T.fondo, fontSize: 12.5, color: T.txt2, lineHeight: 1.6 }}>
-                    {ingr.length ? <><b style={{ color: T.txt }}>Lleva:</b> {ingr.join(' · ')}</> : 'La receta no tiene ingredientes para mostrar.'}
-                    {onSacar && (
-                      // «Este no» (Diego 16/12/2026): sale de la lista y del mail, entra el que sigue.
-                      <div style={{ marginTop: 8 }}>
-                        <button type="button" onClick={() => { setAbierto(null); onSacar(p); }} style={{
-                          height: celular ? 44 : 32, padding: '0 12px', borderRadius: 8, border: `1px solid ${T.line}`, background: '#fff',
-                          color: T.txt2, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
-                        }}>✕ No recomendar este plato</button>
-                      </div>
-                    )}
-                  </div>
                 )}
-              </div>
-            );
-          })}
-          {platos.length > VISIBLES && (
-            <button type="button" onClick={() => setTodos(!todos)} style={{
-              width: '100%', minHeight: 44, border: 'none', borderTop: `1px solid ${T.line2}`, background: '#fff',
-              color: T.celesteDeep, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit',
-            }}>{todos ? 'Ver menos' : `Ver los ${platos.length}`}</button>
+              </button>
+              {onSacar && (
+                <button type="button" onClick={() => onSacar(p)} aria-label={`No recomendar ${lindo(p.nombre)}`} title="No recomendar: sale de la lista y del mail, entra el que sigue"
+                  style={{
+                    width: celular ? 44 : 38, flexShrink: 0, border: 'none', borderLeft: `1px solid ${T.line2}`, background: '#fff',
+                    color: T.txt3, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit',
+                  }}>✕</button>
+              )}
+            </div>
+          ))}
+          {afuera > 0 && (
+            <div style={{ minHeight: 40, padding: '10px 14px', borderTop: `1px solid ${T.line2}`, fontSize: 12, color: T.txt3, display: 'flex', alignItems: 'center' }}>
+              {afuera === 1 ? 'Queda 1 plato afuera' : `Quedan ${afuera} platos afuera`}{onSacar ? ': subí el tope con +' : ''}
+            </div>
           )}
         </div>
       )}
@@ -255,6 +243,19 @@ export default function QueRecomendar() {
   };
   const sacados = (rubro?.platos || []).filter((p) => p.excluido);
 
+  // Tope por grupo (− / +) y si el rubro se recomienda: por sucursal (Diego 16/12/2026).
+  const cambiarRubro = async (nombre, cambios) => {
+    const previo = qc.getQueryData(['que-recomendar', bizId]);
+    qc.setQueryData(['que-recomendar', bizId], (v) => (v ? { ...v, rubros: v.rubros.map((r) => (r.nombre === nombre ? { ...r, ...cambios } : r)) } : v));
+    try {
+      await http(`/businesses/${bizId}/que-recomendar/rubros`, { method: 'PUT', body: { rubro: nombre, ...cambios }, withBusinessId: false });
+      qc.invalidateQueries({ queryKey: ['reparto', bizId] });
+    } catch { qc.setQueryData(['que-recomendar', bizId], previo); }
+  };
+  const gestion = !!datos?.conImportes && !vacio;
+  const rubroApagado = rubro?.activo === false;
+  const tope = Number(rubro?.tope) || VISIBLES;
+
   const porCuadrante = useMemo(() => {
     const m = Object.fromEntries(CUADRANTES.map((c) => [c.id, []]));
     for (const p of rubro?.platos || []) if (!p.excluido) m[p.cuadrante]?.push(p);
@@ -305,24 +306,68 @@ export default function QueRecomendar() {
             <div data-tour="qr-rubros" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 12 }}>
               {rubros.map((r) => {
                 const on = r.nombre === rubro.nombre;
+                const apagado = r.activo === false;
                 return (
-                  <button key={r.nombre} type="button" aria-pressed={on} onClick={() => elegir(r.nombre)} style={{
+                  <button key={r.nombre} type="button" aria-pressed={on} onClick={() => elegir(r.nombre)}
+                    title={apagado ? 'No se recomienda: no sale en el mail ni lo ven los mozos' : undefined} style={{
                     flexShrink: 0, height: celular ? 44 : 36, padding: '0 14px', borderRadius: 999, fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                    border: `1.5px solid ${on ? T.celeste : T.line}`, background: on ? T.celeste : '#fff', color: on ? '#fff' : T.txt2,
+                    border: `1.5px ${apagado ? 'dashed' : 'solid'} ${on ? (apagado ? T.gris : T.celeste) : T.line}`,
+                    background: on ? (apagado ? T.grisBg : T.celeste) : '#fff', color: on && !apagado ? '#fff' : apagado ? T.gris : T.txt2,
+                    textDecoration: apagado ? 'line-through' : 'none',
                   }}>{lindo(r.nombre)} <span style={{ fontWeight: 500, opacity: 0.8 }}>{r.n}</span></button>
                 );
               })}
             </div>
           )}
 
+          {gestion && (
+            <div data-tour="qr-tope" style={{
+              display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, padding: '8px 12px',
+              border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', fontSize: 13, color: T.txt2,
+            }}>
+              <span style={{ flex: celular ? '1 1 100%' : 1, minWidth: 0 }}>
+                {rubroApagado
+                  ? <><b style={{ color: T.txt }}>{lindo(rubro.nombre)}</b> no se recomienda: no sale en el mail ni lo ven los mozos.</>
+                  : 'Así sale en el mail y lo ven los mozos.'}
+              </span>
+              {!rubroApagado && <b style={{ color: T.txt }}>Hasta</b>}
+              {!rubroApagado && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', border: `1px solid ${T.line}`, borderRadius: 9, overflow: 'hidden', height: celular ? 44 : 36 }}>
+                  {[-1, 1].map((d, i) => {
+                    const sig = tope + d;
+                    const puede = sig >= 1 && sig <= 20;
+                    const btn = (
+                      <button key={d} type="button" aria-label={d < 0 ? 'Menos platos por grupo' : 'Más platos por grupo'} disabled={!puede}
+                        onClick={() => cambiarRubro(rubro.nombre, { tope: sig })} style={{
+                          width: celular ? 44 : 36, height: '100%', border: 'none', background: puede ? '#fff' : T.grisBg,
+                          color: puede ? T.celesteDeep : T.gris, fontSize: 18, fontWeight: 700, cursor: puede ? 'pointer' : 'default', fontFamily: 'inherit',
+                        }}>{d < 0 ? '−' : '+'}</button>
+                    );
+                    return i === 0 ? [btn, <span key="n" style={{ minWidth: 34, textAlign: 'center', fontWeight: 700, color: T.txt, fontVariantNumeric: 'tabular-nums', borderLeft: `1px solid ${T.line}`, borderRight: `1px solid ${T.line}`, lineHeight: celular ? '44px' : '36px' }}>{tope}</span>] : btn;
+                  })}
+                </span>
+              )}
+              {!rubroApagado && <span>por grupo</span>}
+              {/* El reparto vive en la ⚙ del sector; este botón la abre (Diego no encontraba cómo mandar la prueba). */}
+              <button type="button" onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new Event(EVENTO_CONFIG_SECTOR)); }} style={{
+                height: celular ? 44 : 36, padding: '0 14px', borderRadius: 9, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
+                border: `1px solid ${T.celeste}`, background: T.celesteBg, color: T.celesteDeep, marginLeft: celular ? 0 : 'auto',
+              }}>✉ Mail y prueba</button>
+              <button type="button" onClick={() => cambiarRubro(rubro.nombre, { activo: rubroApagado })} style={{
+                height: celular ? 44 : 36, padding: '0 14px', borderRadius: 9, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
+                border: rubroApagado ? 'none' : `1px solid ${T.line}`, background: rubroApagado ? T.celeste : '#fff', color: rubroApagado ? '#fff' : T.txt2,
+              }}>{rubroApagado ? '+ Volver a recomendar' : '✕ No recomendar este rubro'}</button>
+            </div>
+          )}
+
           {/* En el celular la matriz no se lee: quedan las tarjetas (lo que se usa en el salón). */}
           {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} /></div>}
 
-          <div style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12, opacity: rubroApagado ? 0.45 : 1 }}>
             {EN_EL_SALON.map((c, i) => (
               <Tarjeta key={`${rubro.nombre}-${c.id}`} c={c} platos={porCuadrante[c.id]} conImportes={!!datos.conImportes}
                 ejemplo={vacio} celular={celular} primera={i === 0}
-                onSacar={datos.conImportes && !vacio ? (p) => cambiarSacado(p, true) : null} />
+                onSacar={gestion ? (p) => cambiarSacado(p, true) : null} tope={tope} />
             ))}
           </div>
 
