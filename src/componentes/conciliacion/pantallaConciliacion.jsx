@@ -44,7 +44,7 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
             </select>)}
           {fila("Auto-conciliar", "Con esta diferencia o menos, se concilia solo.", margen(autoMargenVal, setAutoMargenVal, autoMargenTipo, setAutoMargenTipo, false))}
           {fila("Sugerencias", "Hasta esta diferencia, te lo propone para que lo revises.", margen(margenVal, setMargenVal, margenTipo, setMargenTipo, true))}
-          {allLoaded && (
+          {!setupOpen && (
             <button type="button" onClick={() => { setSetupOpen(true); cerrar(); }}
               style={{ marginTop: 10, minHeight: 40, padding: "0 12px", borderRadius: 8, border: "1px solid " + C.line2, background: C.white, color: C.txt2, fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
               Subir archivos a mano (sin integración)
@@ -55,7 +55,7 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
     </ConfigSector>
   );
   return (
-    allLoaded && !setupOpen ? config : (
+    !setupOpen ? config : (
 
           <>
             {config}
@@ -116,9 +116,9 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
               </div>
             )}
             {!xlsxReady && <div style={{ marginBottom: 14 }}><span style={{ fontSize: 13.5, color: C.amber }}>⚠️ Falta cargar SheetJS (window.XLSX) para leer archivos.</span></div>}
-            {allLoaded && (
+            {(
               <div style={{ marginBottom: 16, display: "flex", justifyContent: "flex-end" }}>
-                <button onClick={() => setSetupOpen(false)} style={{ fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, padding: "5px 12px", borderRadius: 8, border: "1px solid " + C.line2, background: "transparent", color: C.txt3, cursor: "pointer" }}>▴ Minimizar</button>
+                <button onClick={() => setSetupOpen(false)} style={{ fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, padding: "5px 12px", borderRadius: 8, border: "1px solid " + C.line2, background: "transparent", color: C.txt3, cursor: "pointer" }}>▴ Cerrar la carga a mano</button>
               </div>
             )}
           </>
@@ -155,7 +155,7 @@ export function renderCuerpo({ marcarDif, deshacerDia, deshaciendo, saldarMano, 
             {/* Barra comparativa: sticky para no perderla (ni Conciliar) al scrollear.
                 Se destaca con una sombra celeste más fuerte cuando hay selección. */}
             <div data-keep-sel data-tour="conc-barra" style={{ position: "sticky", top: 8, zIndex: 40, filter: (haySeleccion || hayHighlight) ? "drop-shadow(0 8px 26px rgba(91,194,234,.5))" : "drop-shadow(0 5px 16px rgba(21,33,62,.18))", transition: "filter .18s" }}>
-            <DayCompareBar dia={dayView ? dayCenter : diaFiltro} periodo={!dayView && !diaFiltro} ing={barTotals.ing} ban={barTotals.ban} ctxIng={barTotals.ctxIng} ctxBan={barTotals.ctxBan}
+            <DayCompareBar vista={activeTab} onVista={goTab} dia={dayView ? dayCenter : diaFiltro} periodo={!dayView && !diaFiltro} ing={barTotals.ing} ban={barTotals.ban} ctxIng={barTotals.ctxIng} ctxBan={barTotals.ctxBan}
               refIng={barTotals.refIng} refBan={barTotals.refBan}
               cntIng={barTotals.cntIng} cntBan={barTotals.cntBan} cntIngRef={barTotals.cntIngRef} cntBanRef={barTotals.cntBanRef}
               conc={kpis} onDif={filtrarPorDif} difFiltro={difFiltro} tipsTotal={tipsInfo.total} tipsDia={(dayView && filterV === "pend" && dayCenter) ? (tipsInfo.porDia[dayCenter] || 0) : null}

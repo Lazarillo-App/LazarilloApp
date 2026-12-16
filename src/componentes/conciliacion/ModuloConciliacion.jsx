@@ -58,6 +58,7 @@ export default function ModuloConciliacion({
   embedded = false, // cuando va dentro del Shell (que ya trae su header), se oculta el header propio
   pagadorMap = {}, // memoria de pagadores (formato nuevo por cuenta, o el viejo pagador → cliente)
   onPagadorMap, // callback(memoria) para que el Shell la persista
+  abrirCargas = false, // 16/12: las tarjetas para subir archivos solo se ven si se piden («Subí los informes a mano» o la ⚙)
   abrirClientes = 0, // CLIENTES del header (19/11): cada vez que sube, abre el modal del cliente vacío
   destinos = [], // otros PDV del negocio a los que se puede mandar un registro (20/11): [{ suc, nombre }]
   onTrasladar = null, // (items, hacia) → manda lo tildado a otro PDV
@@ -280,7 +281,7 @@ export default function ModuloConciliacion({
   const [sugerir, setSugerir] = React.useState(true); // panel de sugerencias (activo por defecto en pendientes)
   const [margenTipo, setMargenTipo] = React.useState("pct"); // 'monto' | 'pct'
   const [margenVal, setMargenVal] = React.useState(10); // default 10% (escala con el monto); 0 = solo exactas
-  const [setupOpen, setSetupOpen] = React.useState(false); // sector de fuentes+período: se minimiza cuando está todo cargado
+  const [setupOpen, setSetupOpen] = React.useState(!!abrirCargas); // sector de fuentes+período: se minimiza cuando está todo cargado
   const [aprobOpen, setAprobOpen] = React.useState(true);   // panel de conciliados manuales (minimizar/maximizar)
   const [aprobExp, setAprobExp] = React.useState(new Set()); // conciliaciones manuales desplegadas (para ver las relaciones)
   const estadoFileRef = React.useRef(null); // input oculto para cargar estado guardado

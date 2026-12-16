@@ -246,7 +246,7 @@ export function DesgloseDiferencia({ detalle, dif, onMarcar, onCerrar }) {
   );
 }
 
-export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, refBan, cntIng, cntBan, cntIngRef, cntBanRef, conc, onDif, difFiltro, tipsTotal, tipsDia, haySeleccion, readonly, selIngTotal, selBanTotal, selIngCount, selBanCount, onConciliar, onLimpiar, onDesarmar, onEditar, detalle, onMarcarDif }) {
+export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, refBan, cntIng, cntBan, cntIngRef, cntBanRef, conc, onDif, difFiltro, tipsTotal, tipsDia, haySeleccion, readonly, selIngTotal, selBanTotal, selIngCount, selBanCount, onConciliar, onLimpiar, onDesarmar, onEditar, detalle, onMarcarDif, vista, onVista }) {
   const [desglose, setDesglose] = React.useState(false);
   const cerrarDesglose = React.useCallback(() => setDesglose(false), []);
   React.useEffect(() => { setDesglose(false); }, [dia]);
@@ -289,25 +289,37 @@ export function DayCompareBar({ dia, periodo, ing, ban, ctxIng, ctxBan, refIng, 
   const chip = { fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 12, background: "#c77d0818", color: C.amber, borderRadius: 7, padding: "1px 7px", marginLeft: 7, verticalAlign: "middle" };
   const subPend = (ref, cntRef, cnt) => ref != null ? (cntRef + " mov · " + fmt(ref) + " en el período") : (cnt + " movimiento" + (cnt === 1 ? "" : "s"));
   const escala = refIng != null ? "del día" : "del período";
+  // 16/12 (Diego: «cuando aprieto en conciliados debería aplicar el mismo filtro de Conciliadas; ídem
+  // pendientes» — regla de la Guía: los KPI se tocan). Tocar el KPI aplica la pestaña y la marca.
+  const kpiBox = (k, extra) => ({
+    flex: 1, padding: "11px 18px", cursor: onVista ? "pointer" : "default", transition: "background .12s",
+    background: vista === k ? "#5BC2EA14" : undefined, boxShadow: vista === k ? "inset 0 -3px 0 " + C.celeste : undefined, ...extra,
+  });
+  const kpiProps = (k, titulo) => onVista ? {
+    role: "button", tabIndex: 0, title: titulo, onClick: (e) => { if (e.target.closest("button")) return; onVista(k); },
+    onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onVista(k); } },
+    onMouseEnter: (e) => { if (vista !== k) e.currentTarget.style.background = "#5BC2EA0d"; },
+    onMouseLeave: (e) => { e.currentTarget.style.background = vista === k ? "#5BC2EA14" : ""; },
+  } : {};
   return (
     <div style={{ position: "relative", marginBottom: 14 }}>
     {desglose && detalle && onMarcarDif && dif !== 0 && <DesgloseDiferencia detalle={detalle} dif={dif} onMarcar={onMarcarDif} onCerrar={cerrarDesglose} />}
     <div style={{ display: "flex", alignItems: "stretch", background: C.white, border: "1px solid " + C.line2, borderRadius: 12, overflow: "hidden" }}>
       <DiaFlotante dia={dia} periodo={periodo} />
       {conc && (
-        <div style={{ flex: 1, padding: "11px 18px" }}>
+        <div {...kpiProps("ok", "Ver lo conciliado")} style={kpiBox("ok")}>
           <div style={lbl}>Conciliados</div>
           <div style={{ ...big, color: C.green }}>{conc.ok}</div>
           {conc.ok > 0 && <div style={sub}><b style={{ color: C.green }}>{conc.uno}</b> uno a uno · <span style={{ color: C.celesteDeep }}>{conc.varios}</span> compuestas</div>}
           {(conc.deMas > 0 || conc.deMenos > 0) && <div style={{ ...sub, marginTop: 2 }}>dif: <button onClick={() => onDif && onDif("mas")} title="Ver conciliaciones a favor (de más)" style={{ border: "none", background: difFiltro === "mas" ? C.greenBg : "transparent", color: C.green, fontWeight: 800, fontSize: 10.5, fontFamily: "'Archivo',sans-serif", cursor: "pointer", padding: "1px 5px", borderRadius: 6, boxShadow: difFiltro === "mas" ? "inset 0 0 0 1px " + C.green : "none" }}>{fmt(conc.deMas)} de más</button> · <button onClick={() => onDif && onDif("menos")} title="Ver conciliaciones en contra (de menos)" style={{ border: "none", background: difFiltro === "menos" ? "#d94f6314" : "transparent", color: C.red, fontWeight: 800, fontSize: 10.5, fontFamily: "'Archivo',sans-serif", cursor: "pointer", padding: "1px 5px", borderRadius: 6, boxShadow: difFiltro === "menos" ? "inset 0 0 0 1px " + C.red : "none" }}>{fmt(conc.deMenos)} de menos</button></div>}
         </div>
       )}
-      <div style={{ flex: 1, padding: "11px 18px", borderLeft: "1px solid " + C.line }}>
+      <div {...kpiProps("pend", "Ver lo pendiente")} style={kpiBox("pend", { borderLeft: "1px solid " + C.line })}>
         <div style={lbl}>Pendientes ingresos <span style={{ color: C.celesteDeep }}>· {escala}</span></div>
         <div style={big}>{fmt(ing)}{cntIng != null && <span style={chip}>{cntIng}</span>}</div>
         <div style={sub}>{subPend(refIng, cntIngRef, cntIng)}</div>
       </div>
-      <div style={{ flex: 1, padding: "11px 18px", borderLeft: "1px solid " + C.line }}>
+      <div {...kpiProps("pend", "Ver lo pendiente")} style={kpiBox("pend", { borderLeft: "1px solid " + C.line })}>
         <div style={lbl}>Pendientes banco <span style={{ color: C.celesteDeep }}>· {escala}</span></div>
         <div style={big}>{fmt(ban)}{cntBan != null && <span style={chip}>{cntBan}</span>}</div>
         <div style={sub}>{subPend(refBan, cntBanRef, cntBan)}</div>
