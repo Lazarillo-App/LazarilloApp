@@ -118,8 +118,12 @@ export default function ConfiguracionMain() {
   const [tab, setTab] = useState(() => {
     const t = tabDesdeParam(searchParams.get('tab'));
     if (t != null) return t;
+    // Sin pestaña recordada arranca en General, que es la primera (Diego 15/12/2026)
+    let guardada = null;
+    try { guardada = sessionStorage.getItem('lz-config-tab'); } catch { /* sin storage */ }
+    if (guardada == null) return 2;
     const g = leerPantalla('tab');
-    return g <= 8 ? g : 0;
+    return g <= 8 ? g : 2;
   });
   // Si ya está abierta y llega otro ?tab= (ej. desde un aviso de aprobación o IA), cambia de pestaña
   useEffect(() => {
@@ -136,9 +140,9 @@ export default function ConfiguracionMain() {
   }, [tab]);
   // Si la pestaña recordada no existe en este negocio (otro rol), vuelve a la primera
   useEffect(() => {
-    if (tab >= 4 && !puedeGestionarNegocio) setTab(0);
-    else if (tab === 7 && !verConexiones) setTab(0);
-    else if (tab === 8 && !esSuper) setTab(0);
+    if (tab >= 4 && !puedeGestionarNegocio) setTab(2);
+    else if (tab === 7 && !verConexiones) setTab(2);
+    else if (tab === 8 && !esSuper) setTab(2);
   }, [tab, puedeGestionarNegocio, verConexiones, esSuper]);
 
   // ── Config global ──
@@ -519,9 +523,9 @@ export default function ConfiguracionMain() {
   const pasosHeaderConfig = usePasosHeader();
   const sectorConfig = useSectorGuia('configuracion');
   const pasosTabs = pasosDelSector([
+    { k: 'gral', t: <><b>General</b>: moneda y formato de los nombres.</> },
     { k: 'art', t: <><b>Artículos y ventas</b>: el % de costo ideal de tus recetas, las listas de precios, el redondeo al aplicar aumentos y el aviso cuando dejan de llegar ventas.</> },
     { k: 'ins', t: <><b>Insumos y compras</b>: el costo ideal y el desperdicio de los elaborados, qué precio se usa para costear y las alertas, por ejemplo cuando un insumo pasa semanas sin compra.</> },
-    { k: 'gral', t: <><b>General</b>: moneda y formato de los nombres.</> },
     { k: 'org', t: <><b>Organización</b>: tus locales y sucursales.</> },
     ...(puedeGestionarNegocio && verConexiones ? [{ k: 'con', t: <><b>Conexiones</b>: para conectar tu sistema de ventas (MaxiRest) y que los datos lleguen solos.</> }] : []),
     ...(puedeGestionarNegocio ? [
@@ -566,15 +570,11 @@ export default function ConfiguracionMain() {
             onChange={(_, v) => { setTab(v); setSearchParams({}, { replace: true }); }}
             sx={sxPestanas}
           >
-            <Tab ref={refsTabs.art} icon={<RestaurantMenuIcon fontSize="small" />} iconPosition="start"
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                  Artículos y ventas
-                </Box>
-              } />
-            <Tab ref={refsTabs.ins} icon={<ShoppingCartIcon fontSize="small" />} iconPosition="start" label="Insumos y compras" />
-            <Tab ref={refsTabs.gral} icon={<PublicIcon fontSize="small" />} iconPosition="start" label="General" />
-            <Tab ref={refsTabs.org} icon={<BusinessIcon fontSize="small" />} iconPosition="start" label="Organización" />
+            {/* General va primero (Diego 15/12/2026). Cada pestaña lleva su value fijo: los ?tab= no cambian. */}
+            <Tab ref={refsTabs.gral} value={2} icon={<PublicIcon fontSize="small" />} iconPosition="start" label="General" />
+            <Tab ref={refsTabs.art} value={0} icon={<RestaurantMenuIcon fontSize="small" />} iconPosition="start" label="Artículos y ventas" />
+            <Tab ref={refsTabs.ins} value={1} icon={<ShoppingCartIcon fontSize="small" />} iconPosition="start" label="Insumos y compras" />
+            <Tab ref={refsTabs.org} value={3} icon={<BusinessIcon fontSize="small" />} iconPosition="start" label="Organización" />
             {/* Conexiones (kit vinculado sin Drive, Diego 08/11/2026): va al lado de Organización pero
                 con value 7, así no cambian los ?tab= de las pestañas que ya existían (4, 5, 6). */}
             {puedeGestionarNegocio && verConexiones && (
