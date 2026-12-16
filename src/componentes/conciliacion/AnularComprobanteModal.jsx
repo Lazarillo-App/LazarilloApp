@@ -79,8 +79,24 @@ export default function AnularComprobanteModal({ bid, suc, venta, onCerrar, onAn
               <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 14, color: T.tinta }}>{venta.comp}</div>
               <div style={{ fontSize: 12.5, color: T.txt2 }}>{[ddmmaaaa(venta.fecha), venta.hora, venta.mesa && 'mesa ' + venta.mesa, det?.venta?.cobro || venta.cobro].filter(Boolean).join(' · ')}</div>
             </div>
-            <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 16, color: T.tinta, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{pesos(importe)}</div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 16, color: T.tinta, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{pesos(importe)}</div>
+              {det?.venta?.cobros?.length > 1 && <div style={{ fontSize: 11.5, color: T.txt3 }}>{det.venta.cobros.length} cobros</div>}
+            </div>
           </div>
+
+          {/* Diego 15/12/2026: «al anularlo debería avisarlo»: si el ticket se cobró en varias partes, salen todas. */}
+          {det?.venta?.cobros?.length > 1 && !det.anulado && (
+            <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: '#fff6e5', border: '1px solid #f3d9a4', fontSize: 12.5, color: '#7a5a12', lineHeight: 1.45 }}>
+              <b>Este comprobante tiene {det.venta.cobros.length} cobros y se anulan todos:</b>
+              {det.venta.cobros.map((c, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 2 }}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.cobro}</span>
+                  <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{pesos(c.importe)}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {!det && <div style={{ fontSize: 13, color: T.txt3, padding: '14px 2px' }}>Buscando el comprobante…</div>}
           {sinVenta && <div style={{ fontSize: 13, color: T.red, padding: '12px 2px' }}>{ERRORES.comprobante_no_encontrado}</div>}
