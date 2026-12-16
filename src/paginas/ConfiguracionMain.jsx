@@ -998,7 +998,7 @@ export default function ConfiguracionMain() {
         onClose={() => setShowUploadInsumos(false)}
         businessId={businessId}
         tipo="insumos"
-        onSuccess={() => { setShowUploadInsumos(false); notify('Insumos importados correctamente'); setSubTabIns(2); }}
+        onSuccess={() => { setShowUploadInsumos(false); notify('Insumos importados correctamente'); }}
       />
 
       <UploadArticulosModal
