@@ -172,6 +172,10 @@ export default function VistaCelularConciliacion(p) {
             </span>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
+            {p.anularSel && (
+              <button type="button" onClick={p.anularSel} aria-label="Anular comprobante"
+                style={{ minHeight: 46, padding: "0 12px", borderRadius: 12, border: "1px solid " + C.red, background: C.white, color: C.red, fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}>Anular</button>
+            )}
             <button type="button" onClick={limpiarSeleccion} aria-label={"Destildar " + nSel}
               style={{ minHeight: 46, padding: "0 16px", borderRadius: 12, border: "1px solid " + C.line2, background: C.white, color: C.txt2, fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>✕ Destildar</button>
             <button type="button" onClick={conciliarManual} disabled={!puede}
