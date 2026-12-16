@@ -114,6 +114,8 @@ export default function Conciliacion() {
   // Mandar registros a otro PDV (Diego 20/11/2026: «lo tildo y aprieto el PDV donde lo quiero mandar»).
   // Se sacan de esta sucursal en el momento y el módulo se rearma con lo que queda (sin volver a pedir todo).
   const [rearme, setRearme] = useState(0);
+  const [aMano, setAMano] = useState(false); // «subir los archivos a mano» (negocio sin integración)
+  useEffect(() => { setAMano(false); }, [bid, suc]);
   // 20/11 (Diego: «otro PDV puede ser cualquiera de la organización, incluso el Bar»): los destinos son
   // todas las sucursales de todos los negocios de la organización (los trae el servidor).
   const [destinosOrg, setDestinosOrg] = useState([]);
@@ -248,6 +250,7 @@ export default function Conciliacion() {
 
   if (error) return <div style={{ padding: 32, color: '#991b1b' }}>{error}</div>;
   if (!inicial) return <div style={{ padding: 32, color: '#64748b' }}>Cargando la conciliación…</div>;
+  const faltaParaConciliar = !(inicial.fuentes.ventas?.length && inicial.fuentes.banco?.length);
 
   const business = {
     id: `${bid}:${suc}`, // para recordar período, día y corte por negocio y sucursal
@@ -282,7 +285,7 @@ export default function Conciliacion() {
         );
       })()}
       {guiaConc}
-      <TraerSolo bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxi}
+      <TraerSolo enTarjeta={faltaParaConciliar && !aMano} bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxi}
         guardadas={inicial.fuentes} onTraido={() => setVer((n) => n + 1)} avisar={avisar} />
       {(inicial.fuentes.banco?.length > 0 || inicial.egresos.length > 0 || inicial.anuladas?.length > 0) && (
         <div data-tour="conc-extras" style={{ maxWidth: ANCHO_CONC, margin: '6px auto 0', padding: '0 22px', display: 'flex', gap: 16, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -316,9 +319,14 @@ export default function Conciliacion() {
       {verEgresos && inicial.egresos.length > 0 && <ListaEgresos filas={inicial.egresos} />}
       {verBanco && inicial.fuentes.banco?.length > 0 && <ListaBanco filas={inicial.fuentes.banco} />}
       {/* key: al cambiar de negocio o sucursal (o al traer cobros nuevos) se arma de cero */}
-      <ModuloConciliacion key={`${bid}:${suc}:${ver}:${rearme}`} business={business} embedded persist={persist}
-        pagadorMap={inicial.pagadores} onPagadorMap={onPagadorMap} abrirClientes={abrirClientes}
-        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} onAnular={setAnulando} />
+      {/* Sin ventas o sin banco (Diego 16/12/2026: «esto ya no debería aparecer: venta detallada y cta. cte.
+          vienen del POS y Mercado Pago de la API»): en vez de las tarjetas para subir archivos, qué falta
+          conectar, como en Clientes. Los archivos a mano quedan a un clic (negocios sin integración). */}
+      {faltaParaConciliar && !aMano
+        ? <SinFuentes maxi={maxi} mp={mp} sucNombre={reales.length ? sucNombre : ''} fuentes={inicial.fuentes} onAMano={() => setAMano(true)} />
+        : <ModuloConciliacion key={`${bid}:${suc}:${ver}:${rearme}`} business={business} embedded persist={persist}
+        pagadorMap={inicial.pagadores} onPagadorMap={onPagadorMap} abrirClientes={abrirClientes} abrirCargas={aMano}
+        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} onAnular={setAnulando} />}
     </div>
   );
 }
@@ -463,7 +471,51 @@ const MAX_MESES_HISTORIAL = 36;
 // Una vez por sucursal mientras la app está abierta: al recargar las fuentes la pantalla se rearma (y este
 // componente también), y un día sin ventas al final no tiene que hacer que se vuelva a traer en bucle.
 const yaTraido = new Set();
-function TraerSolo({ bid, suc, sucNombre, mp, maxi, guardadas, onTraido, avisar }) {
+// Qué falta para conciliar (16/12/2026), con el mismo estilo que el vacío de Clientes: cada fuente con
+// su estado y, si falta, cómo se conecta. Nada se sube a mano salvo que se elija.
+function SinFuentes({ maxi, mp, sucNombre, fuentes, onAMano }) {
+  const T = { txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', celeste: '#5BC2EA', verde: '#1a9c6e', ambar: '#B7791F' };
+  const pos = maxi == null ? null : !!maxi.disponible;
+  const mpOk = mp == null ? null : !!mp.conectado;
+  const nV = fuentes.ventas?.length || 0, nB = fuentes.banco?.length || 0;
+  const fila = (ok, titulo, detalle, accion) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: '1px solid ' + T.line }}>
+      <span style={{ width: 26, height: 26, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13,
+        background: ok ? '#1a9c6e1c' : ok === false ? '#B7791F1c' : '#00000008', color: ok ? T.verde : ok === false ? T.ambar : T.txt3 }}>{ok ? '✓' : ok === false ? '!' : '…'}</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 700, fontSize: 14, color: T.txt }}>{titulo}</div>
+        <div style={{ fontSize: 13, color: T.txt2 }}>{detalle}</div>
+      </div>
+      {accion}
+    </div>
+  );
+  const boton = (to, texto) => (
+    <RouterLink to={to} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 16px', borderRadius: 8, background: T.celeste, color: '#12111F', fontWeight: 700, textDecoration: 'none', fontSize: 13.5, whiteSpace: 'nowrap' }}>{texto}</RouterLink>
+  );
+  return (
+    <div style={{ maxWidth: ANCHO_CONC, margin: '14px auto 0', padding: '0 22px' }}>
+      <div style={{ background: '#fff', border: '1px solid ' + T.line, borderRadius: 14, padding: '22px 24px', maxWidth: 620 }}>
+        <div style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 16, marginBottom: 6, color: T.txt }}>Todavía no hay nada para conciliar{sucNombre ? ` en ${sucNombre}` : ''}</div>
+        <div style={{ color: T.txt2, fontSize: 14, marginBottom: 12 }}>
+          La conciliación se arma sola: las <b>ventas</b> y las <b>cobranzas de cuenta corriente</b> llegan de tu POS, y lo que <b>entró al banco</b>, de tu cuenta de Mercado Pago conectada. Con las dos, se cruzan todos los días.
+        </div>
+        {fila(pos, 'Tu POS',
+          pos ? (nV ? `Integrado · ${nV.toLocaleString('es-AR')} ventas en Lazarillo` : 'Integrado · trayendo las ventas…')
+            : pos === false ? 'Este negocio no está integrado con tu POS.' : 'Revisando…',
+          pos === false ? boton('/configuracion?tab=7', 'Ver conexiones') : null)}
+        {fila(mpOk, 'Mercado Pago',
+          mpOk ? (nB ? `Conectado · ${nB.toLocaleString('es-AR')} movimientos en Lazarillo` : 'Conectado · trayendo los movimientos…')
+            : mpOk === false ? `Sin conectar${sucNombre ? ` en ${sucNombre}` : ''}: cada sucursal cobra en su propia cuenta.` : 'Revisando…',
+          mpOk === false ? boton('/configuracion?tab=7', 'Conectar') : null)}
+        <div style={{ borderTop: '1px solid ' + T.line, paddingTop: 12, fontSize: 12.5, color: T.txt3 }}>
+          ¿Tu POS no se integra todavía? <button type="button" onClick={onAMano} style={{ border: 'none', background: 'none', padding: 0, color: '#2492C8', fontWeight: 700, cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' }}>Subí los informes a mano</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TraerSolo({ enTarjeta, bid, suc, sucNombre, mp, maxi, guardadas, onTraido, avisar }) {
   const [avance, setAvance] = useState(null); // { mes } mientras trae
   const cb = useRef({ avisar, onTraido });
   cb.current = { avisar, onTraido };
@@ -526,8 +578,8 @@ function TraerSolo({ bid, suc, sucNombre, mp, maxi, guardadas, onTraido, avisar 
   const linea = { maxWidth: ANCHO_CONC, margin: '10px auto 0', padding: '0 22px', fontSize: 13, color: '#5b6577', display: 'flex', gap: 16, flexWrap: 'wrap' };
   const avisos = [];
   if (avance) avisos.push(<span key="t">{avance.mes === 'guardando' ? 'Guardando las ventas del POS…' : <>Trayendo las ventas del POS · <b style={{ color: '#15213E' }}>{avance.mes}</b>…</>}</span>);
-  if (maxi && !conMaxi) avisos.push(<span key="p">Este negocio no está integrado con tu POS: subí las ventas con su archivo en las tarjetas de abajo.</span>);
-  if (mp && !mp.conectado) avisos.push(<span key="m">Mercado Pago sin conectar{sucNombre ? ` en ${sucNombre}` : ''} · <RouterLink to="/configuracion?tab=7" style={{ fontWeight: 700 }}>Conectar</RouterLink></span>);
+  if (!enTarjeta && maxi && !conMaxi) avisos.push(<span key="p">Este negocio no está integrado con tu POS.</span>);
+  if (!enTarjeta && mp && !mp.conectado) avisos.push(<span key="m">Mercado Pago sin conectar{sucNombre ? ` en ${sucNombre}` : ''} · <RouterLink to="/configuracion?tab=7" style={{ fontWeight: 700 }}>Conectar</RouterLink></span>);
   if (!avisos.length) return null;
   return <div data-tour="conc-traer" style={linea}>{avisos}</div>;
 }
