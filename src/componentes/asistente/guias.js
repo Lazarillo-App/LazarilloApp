@@ -6,6 +6,9 @@
 // 14/11/2026 (Diego): están las 10, agrupadas por módulo. Las que viven en un modal o menú se abren
 // solas al tocar «Ver» (useAbrirGuia en la pantalla que abre ese modal).
 import { useEffect, useRef, useState } from 'react';
+import { iaHabilitadaEnEntorno } from '@/utils/iaDisponible';
+
+const IA_ACTIVA = iaHabilitadaEnEntorno();
 
 export const GUIAS = [
   { id: 'tabla_articulos', grupo: 'Recetas', titulo: 'Artículos', detalle: 'Ventas, costo, precio, objetivo y nuevo precio', ruta: '/menu', sectores: ['lateral', 'tabla', 'barra', 'header'], claves: 'carta precios precio nuevo objetivo costo rentabilidad ventas agrupación rubro listas pendientes marcar columnas' },
@@ -16,7 +19,7 @@ export const GUIAS = [
   { id: 'crear_articulo', grupo: 'Recetas', titulo: 'Crear un artículo', detalle: 'Dar de alta un artículo a mano', ruta: '/menu', claves: 'alta artículo nuevo producto a mano' },
   { id: 'receta', grupo: 'Recetas', titulo: 'Receta de un artículo', detalle: 'Ingredientes, rendimiento, promo, vincular, foto y paso a paso', ruta: '/menu', sectores: ['datos', 'ingredientes', 'encabezado', 'pie'], claves: 'ingredientes rendimiento merma promo vincular foto paso a paso cocina costo receta elaborado' },
   { id: 'compras', grupo: 'Recetas', titulo: 'Compras: ¿cuánto pago?', detalle: 'El precio de cada insumo, acá y en tus otros negocios', ruta: '/compras', claves: 'compras precio cuanto pago insumo proveedor maple caja última compra subió aumento otros negocios celular' },
-  { id: 'ia_precios_web', grupo: 'Recetas', titulo: 'Buscar precios en la web (IA)', detalle: 'Proveedores cerca tuyo con precios comparados y cálculo de ahorro', ruta: '/compras', soloGestion: true, claves: 'ia gemini precios web internet proveedores buscar compras ahorro zona marca presentacion' },
+  ...(IA_ACTIVA ? [{ id: 'ia_precios_web', grupo: 'Recetas', titulo: 'Buscar precios en la web (IA)', detalle: 'Proveedores cerca tuyo con precios comparados y cálculo de ahorro', ruta: '/compras', soloGestion: true, claves: 'ia gemini precios web internet proveedores buscar compras ahorro zona marca presentacion' }] : []),
   { id: 'presupuestador', grupo: 'Recetas', titulo: 'Presupuestador', detalle: 'Proyectar los precios 6 meses para cotizar eventos', ruta: '/presupuestador', claves: 'presupuesto cotizar evento aumento precio futuro meses inflación canasta ipc índice proyección cliente' },
   { id: 'hoy_negocio', grupo: 'Recetas', titulo: 'Hoy en tu negocio', detalle: 'Noticias por área: cambios de precio, cargas para revisar, ventas y cumpleaños', ruta: '/inicio', claves: 'inicio avisos noticias suba aumento precio insumo compras revisar carga unidad top 20' },
   { id: 'tableros', grupo: 'Operación', titulo: 'Tableros de la cocina', detalle: 'Plazas, la lámina de cada producto y la TV', ruta: '/tableros', sectores: ['tablero', 'header'], claves: 'plaza despacho cocina barra lámina tv pantalla armado' },
@@ -26,7 +29,7 @@ export const GUIAS = [
   { id: 'mantenimiento', grupo: 'Operación', titulo: 'Mantenimiento', detalle: 'Equipos, mantenimientos preventivos, fallas y registros del día', ruta: '/mantenimiento', claves: 'equipos heladera freidora horno máquina falla orden preventivo agenda temperatura aceite limpieza reparación' },
   { id: 'gestion_panel', grupo: 'Resultados', titulo: 'Panel de gestión', detalle: 'Ventas, gastos y resultados del mes', ruta: '/gestion', sectores: ['filtros', 'tabla', 'header'], claves: 'resultados ganancia gastos ventas rubros económica financiera mes período balance' },
   { id: 'carga_gastos', grupo: 'Resultados', titulo: 'Cargar una factura o gasto', detalle: 'Factura, gasto vario o pago a empleados', ruta: '/gestion', claves: 'factura gasto vario pago proveedor sueldos adelantos impaga ticket comprobante' },
-  { id: 'ia_facturas', grupo: 'Resultados', titulo: 'Leer factura con IA (foto o PDF)', detalle: 'Subir foto o PDF para precargar proveedor, comprobante y renglones', ruta: '/gestion', soloGestion: true, claves: 'ia gemini factura foto pdf escanear leer precargar gasto comprobante camara' },
+  ...(IA_ACTIVA ? [{ id: 'ia_facturas', grupo: 'Resultados', titulo: 'Leer factura con IA (foto o PDF)', detalle: 'Subir foto o PDF para precargar proveedor, comprobante y renglones', ruta: '/gestion', soloGestion: true, claves: 'ia gemini factura foto pdf escanear leer precargar gasto comprobante camara' }] : []),
   { id: 'editar_registro', grupo: 'Resultados', titulo: 'Corregir un registro', detalle: 'Fecha, mes, concepto, importe, pagos, repartir o borrar', ruta: '/gestion', sectores: ['detalle', 'fila'], claves: 'editar modificar cambiar fecha mes período pago impaga concepto importe observación borrar eliminar mover pdv apertura repartir cuenta corriente tildar varios pagar proveedor comprobante transferencia adjuntar' },
   { id: 'conciliacion', grupo: 'Administración', titulo: 'Conciliación bancaria', detalle: 'Cruzar tus ventas con lo que entró al banco', ruta: '/conciliacion', sectores: ['fuentes', 'conciliar', 'header'], soloGestion: true, claves: 'banco mercado pago cobros extracto conciliar cupón tarjeta cuenta corriente' },
   { id: 'movimientos_bancarios', grupo: 'Administración', titulo: 'Movimientos bancarios', detalle: 'Cobros, salidas, comisiones, impuestos, exportar y gastos personales', ruta: '/movimientos-bancarios', soloGestion: true, claves: 'banco mercado pago cobros salidas devoluciones comisiones impuestos retenciones neto exportar excel gasto personal columnas descuentos destinatario cbu cvu' },
@@ -37,7 +40,7 @@ export const GUIAS = [
   { id: 'perfil_equipo', grupo: 'Equipo y ajustes', titulo: 'Tu equipo', detalle: 'Invitar gente y el QR para el staff', ruta: '/equipo', claves: 'invitar usuarios qr staff permisos roles' },
   { id: 'configuracion', grupo: 'Equipo y ajustes', titulo: 'Configuración', detalle: 'Datos del negocio, conexiones y ajustes', ruta: '/configuracion', sectores: ['pestanas', 'header'], claves: 'ajustes conexiones punto de venta pos importar negocio sucursal datos' },
   { id: 'waitry_conexion', grupo: 'Equipo y ajustes', titulo: 'Conectar Waitry', detalle: 'Vincular tu local de Waitry (usuario interface) y sincronizar ventas', ruta: '/configuracion', soloGestion: true, claves: 'waitry pos ventas ordenes articulos interface conectar sincronizar local conexiones' },
-  { id: 'ia_cliente', grupo: 'Equipo y ajustes', titulo: 'Inteligencia Artificial (Google Gemini)', detalle: 'Conectar tu API Key de Google Gemini, fijar topes diarios y revisar consumo', ruta: '/configuracion', soloGestion: true, claves: 'ia inteligencia artificial gemini google api key tope diario tokens presupuesto sucursal fotos facturas precios web conexiones' },
+  ...(IA_ACTIVA ? [{ id: 'ia_cliente', grupo: 'Equipo y ajustes', titulo: 'Inteligencia Artificial (Google Gemini)', detalle: 'Conectar tu API Key de Google Gemini, fijar topes diarios y revisar consumo', ruta: '/configuracion', soloGestion: true, claves: 'ia inteligencia artificial gemini google api key tope diario tokens presupuesto sucursal fotos facturas precios web conexiones' }] : []),
 ];
 export const GRUPOS_GUIAS = ['Recetas', 'Operación', 'Resultados', 'Administración', 'RRHH', 'Equipo y ajustes'];
 

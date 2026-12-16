@@ -19,6 +19,7 @@ import { PRIMARY, ON_PRIMARY, fmtDate } from './helpers';
 import { useFotoUploadQR } from './useFotoUploadQR';
 import EditorFotoModal from './EditorFotoModal';
 import MejorarFotoIaModal from './MejorarFotoIaModal';
+import { iaHabilitadaEnEntorno } from '@/utils/iaDisponible';
 import { achicarFoto } from '@/utils/achicarFoto';
 
 // Foto de la receta → Cloudinary (tablero #171, 03/12/2026). Antes quedaba adentro de la receta como base64
@@ -688,7 +689,7 @@ export default function NotasModal({
                       </Box>
                     )}
                   </Box>
-                  {businessId && (
+                  {businessId && iaHabilitadaEnEntorno() && (
                     <Button
                       size="small"
                       variant="outlined"
@@ -799,7 +800,7 @@ export default function NotasModal({
           onCancelar={() => setFotoParaEditar(null)}
         />
       )}
-      {mejorarIaOpen && localFotos[fotoActiva] && (
+      {iaHabilitadaEnEntorno() && mejorarIaOpen && localFotos[fotoActiva] && (
         <MejorarFotoIaModal
           fotoSrc={localFotos[fotoActiva]}
           businessId={businessId}

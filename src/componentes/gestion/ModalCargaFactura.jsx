@@ -22,6 +22,7 @@ import FichaProveedor from "@/componentes/gestion/FichaProveedor";
 import SpotlightTour from "@/componentes/SpotlightTour";
 import { useRecorrido } from "@/hooks/useRecorrido";
 import LeerFacturaIaModal from "@/componentes/ia/LeerFacturaIaModal";
+import { iaHabilitadaEnEntorno } from "@/utils/iaDisponible";
 
 // Pantalla angosta (celular, #143): las grillas de Gastos varios se apilan en una columna.
 function useAngosto(px = 700) {
@@ -1444,7 +1445,8 @@ function ModalNuevaCarga(props) {
     { k: "iaFact", t: <>Tocá <b>Leer foto / PDF (IA)</b> para subir una foto (o sacarla con la cámara) o un PDF de la factura. Google Gemini extrae proveedor, CUIT, tipo, número, fecha, renglones, IVA y percepciones.</> },
     { k: "cabecera", t: <>Al tocar <b>Precargar en la factura</b>, los datos se completan solos acá arriba y en los renglones. Solo revisás que todo coincida con el comprobante y apretás <b>Guardar</b>.</> },
   ];
-  const recIaFact = useRecorrido("ia_facturas", pasosIaFact.length, vista === "nueva" && !rde && modo === "factura" && !soloVer && !abrirIaFact, { sinDatos: false });
+  const iaActiva = iaHabilitadaEnEntorno();
+  const recIaFact = useRecorrido("ia_facturas", pasosIaFact.length, iaActiva && vista === "nueva" && !rde && modo === "factura" && !soloVer && !abrirIaFact, { sinDatos: false });
   const pasoIaFact = pasosIaFact[recIaFact.paso - 1];
 
   const titulo = vista === "ver" ? `Factura ${ede ? ede.comp : ""}` : vista === "editar" ? `Editar factura ${ede ? ede.comp : ""}` : "Carga de factura";
@@ -1472,7 +1474,7 @@ function ModalNuevaCarga(props) {
                 ))}
               </div>
             </>) : <h2 style={{ fontSize: 17, margin: 0 }}>{titulo}</h2>}
-            {vista === "nueva" && !rde && modo === "factura" && !soloVer && (
+            {iaActiva && vista === "nueva" && !rde && modo === "factura" && !soloVer && (
               <button
                 ref={refsT.iaFact}
                 type="button"
@@ -2367,7 +2369,7 @@ function ModalNuevaCarga(props) {
         )}
       </div>
     </div>
-    {abrirIaFact && (
+    {iaActiva && abrirIaFact && (
       <LeerFacturaIaModal
         onAplicar={aplicarFacturaIA}
         onClose={() => setAbrirIaFact(false)}

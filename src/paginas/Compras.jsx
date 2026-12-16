@@ -20,6 +20,7 @@ import { useRecorrido } from '@/hooks/useRecorrido';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import AnalizarLista from '@/componentes/compras/AnalizarLista';
 import ProveedoresWeb from '@/componentes/compras/ProveedoresWeb';
+import { iaHabilitadaEnEntorno } from '@/utils/iaDisponible';
 import Equivalencia from '@/componentes/compras/Equivalencia';
 
 const T = {
@@ -511,10 +512,11 @@ const PASOS_IA_WEB = [
   },
 ];
 function GuiaPasoIaPreciosWeb({ activo }) {
-  const presentes = usePasosPresentes(PASOS_IA_WEB, 'ia_precios_web', activo);
-  const rec = useRecorrido('ia_precios_web', presentes.length, activo && presentes.length > 0, { sinDatos: false });
+  const habilitada = iaHabilitadaEnEntorno();
+  const presentes = usePasosPresentes(PASOS_IA_WEB, 'ia_precios_web', habilitada && activo);
+  const rec = useRecorrido('ia_precios_web', presentes.length, habilitada && activo && presentes.length > 0, { sinDatos: false });
   const paso = presentes[rec.paso - 1];
-  if (!rec.visible || !paso) return null;
+  if (!habilitada || !rec.visible || !paso) return null;
   return <SpotlightTour key={paso.k} targetRef={paso.ref} pose="presenta"
     placement="top" text={paso.t} {...rec.props(rec.paso)} />;
 }

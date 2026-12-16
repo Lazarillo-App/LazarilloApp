@@ -30,6 +30,7 @@ import CucinaConexion from './CucinaConexion';
 import WaitryConexion from './WaitryConexion';
 import ArcaCaja from './ArcaCaja';
 import InteligenciaArtificialCaja from './InteligenciaArtificialCaja';
+import { iaHabilitadaEnEntorno } from '@/utils/iaDisponible';
 import { downwardMenuProps } from '@/utils/menuProps';
 
 // Valor del desplegable a partir del POS guardado (un nombre que no está en la lista es "Otro").
@@ -343,8 +344,8 @@ export default function ConexionesTab({ businessId, themeColor = '#2492C8', solo
       <MercadoLibreCaja businessId={businessId} themeColor={themeColor} />
       {/* ARCA (18/11): la PC del negocio trae Mis Comprobantes › Recibidos */}
       <ArcaCaja businessId={businessId} />
-      {/* Inteligencia Artificial BYOK (10/12): Google Gemini con clave propia y topes diarios */}
-      <InteligenciaArtificialCaja businessId={businessId} themeColor={themeColor} />
+      {/* Inteligencia Artificial BYOK (10/12): visible solo en testing/local hasta cerrar validaciones */}
+      {iaHabilitadaEnEntorno() && <InteligenciaArtificialCaja businessId={businessId} themeColor={themeColor} />}
       </>)}
     </Stack>
   );

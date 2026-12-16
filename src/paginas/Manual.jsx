@@ -12,6 +12,7 @@ import { api, BASE } from '@/servicios/apiBase';
 import { GUIAS, GRUPOS_GUIAS, NOMBRE_SECTOR, pedirGuia } from '@/componentes/asistente/guias';
 import { T, FT, FB, cargarFuentes } from '@/componentes/ui/temaDiego';
 import imgBrotherQL800 from '@/assets/brother-ql800-preferencias.png';
+import { iaHabilitadaEnEntorno } from '@/utils/iaDisponible';
 
 // /guia/:id(/:sector): el link que se comparte. Abre la pantalla de la guía y la arranca.
 export function AbrirGuia() {
@@ -326,7 +327,7 @@ Arriba tiene dos pestañas:
     orden: 50,
     secciones: [SECCION_WAITRY],
   },
-  {
+  ...(iaHabilitadaEnEntorno() ? [{
     id: 'inteligencia-artificial',
     grupo: 'Equipo y ajustes',
     titulo: 'Inteligencia Artificial (Google Gemini)',
@@ -389,7 +390,7 @@ Arriba tiene dos pestañas:
 - **Staff:** nunca ve la clave, montos en USD, facturas ni precios de compra; solo ve cuántas mejoras de foto le quedan disponibles hoy cuando edita una receta habilitada.`,
       },
     ],
-  },
+  }] : []),
 ];
 
 // Texto del capítulo: párrafos separados por línea en blanco, **negrita** y renglones «- » como lista.

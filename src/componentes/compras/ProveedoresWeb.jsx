@@ -3,8 +3,10 @@
 // usa POST /api/businesses/:businessId/ia/buscar-precios-web (services/ia/iaWebPreciosService.js),
 // respetando topes diarios por negocio/sucursal y hasta 2 vistas previas gratis antes de conectar clave.
 import React, { useEffect, useState } from 'react';
+import { api } from '@/servicios/apiBase';
 import { IaAPI } from '@/servicios/apiIa';
 import { useBusiness } from '@/context/BusinessContext';
+import { iaHabilitadaEnEntorno } from '@/utils/iaDisponible';
 
 const T = {
   txt: '#15213E', txt2: '#5b6577', txt3: '#8a93a3', line: 'rgba(21,33,62,.12)', line2: 'rgba(21,33,62,.07)',
@@ -19,6 +21,7 @@ const dominio = (u) => { try { return new URL(u).hostname.replace(/^www\./, '');
 
 export default function ProveedoresWeb({ insumoId }) {
   const { activeBusinessId } = useBusiness();
+  const usarIaByok = iaHabilitadaEnEntorno();
   const [estado, setEstado] = useState({});
   const [estadoIa, setEstadoIa] = useState(null);
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
@@ -35,16 +38,28 @@ export default function ProveedoresWeb({ insumoId }) {
   }, [insumoId]);
 
   useEffect(() => {
-    if (!activeBusinessId) return;
+    if (!usarIaByok || !activeBusinessId) return;
     let vivo = true;
     IaAPI.estado(activeBusinessId)
       .then((r) => { if (vivo && r?.ok) setEstadoIa(r); })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [activeBusinessId]);
+  }, [usarIaByok, activeBusinessId]);
 
   const buscar = async (otraVez = false) => {
-    if (!activeBusinessId || !insumoId) return;
+    if (!insumoId) return;
+    if (!usarIaByok) {
+      setEstado({ cargando: true });
+      try {
+        const d = await api(`/insumos/${insumoId}/proveedores-web`, { method: 'POST', body: { otraVez }, timeout: 150000 });
+        setEstado({ datos: d });
+      } catch (e) {
+        const msg = e?.message && !/HTTP|fetch|timeout/i.test(e.message) ? e.message : 'No se pudo buscar en internet. Probá de nuevo en un rato.';
+        setEstado({ error: msg });
+      }
+      return;
+    }
+    if (!activeBusinessId) return;
     setEstado({ cargando: true });
     try {
       const d = await IaAPI.buscarPreciosWeb(activeBusinessId, {
@@ -83,7 +98,7 @@ export default function ProveedoresWeb({ insumoId }) {
 
   const d = estado.datos;
   const funcWeb = estadoIa?.funciones?.web_precios;
-  const requiereConfig = ['sin_clave_cliente', 'preview_agotado', 'ia_pausada', 'ia_clave_invalida'].includes(estado.errorCode);
+  const requiereConfig = usarIaByok && ['sin_clave_cliente', 'preview_agotado', 'ia_pausada', 'ia_clave_invalida'].includes(estado.errorCode);
   const enlace = {
     color: T.celesteDeep, fontWeight: 600, textDecoration: 'none',
     display: 'inline-flex', alignItems: 'center', minHeight: 40,
@@ -123,7 +138,9 @@ export default function ProveedoresWeb({ insumoId }) {
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 14.5, fontWeight: 700 }}>
-                  {estado.cargando ? 'Buscando precios en internet con Gemini…' : 'Buscar precios en internet (IA)'}
+                  {estado.cargando
+                    ? (usarIaByok ? 'Buscando precios en internet con Gemini…' : 'Buscando en internet dónde comprarlo…')
+                    : (usarIaByok ? 'Buscar precios en internet (IA)' : 'Buscar en internet dónde comprarlo')}
                 </span>
                 {textoCupo && (
                   <span style={{
@@ -140,20 +157,22 @@ export default function ProveedoresWeb({ insumoId }) {
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setMostrarFiltros((v) => !v)}
-            disabled={estado.cargando}
-            style={{
-              alignSelf: 'flex-start', minHeight: 36, padding: '4px 10px', borderRadius: 8,
-              border: 'none', background: 'transparent', color: T.celesteDeep, fontSize: 12.5,
-              fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-            }}
-          >
-            {mostrarFiltros ? '▾ Ocultar parámetros de búsqueda' : '▸ Ajustar zona, presentación o marca (opcional)'}
-          </button>
+          {usarIaByok && (
+            <button
+              type="button"
+              onClick={() => setMostrarFiltros((v) => !v)}
+              disabled={estado.cargando}
+              style={{
+                alignSelf: 'flex-start', minHeight: 36, padding: '4px 10px', borderRadius: 8,
+                border: 'none', background: 'transparent', color: T.celesteDeep, fontSize: 12.5,
+                fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+              }}
+            >
+              {mostrarFiltros ? '▾ Ocultar parámetros de búsqueda' : '▸ Ajustar zona, presentación o marca (opcional)'}
+            </button>
+          )}
 
-          {mostrarFiltros && (
+          {usarIaByok && mostrarFiltros && (
             <div style={{
               background: T.fondo, border: `1px solid ${T.line}`, borderRadius: 10, padding: 10,
               display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8,
