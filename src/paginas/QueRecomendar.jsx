@@ -6,7 +6,8 @@
 //
 // Cada plato cae en un cuadrante según lo que se vende y lo que deja POR PERSONA (ingeniería de menú),
 // contra los de su tipo (principales, para compartir, picoteo…; bebidas y tragos por rubro, Diego 15/12): Recomendá (deja mucho, se pide poco), Estrellas (se pide y deja), Salen solos (se
-// pide pero deja poco) y No ofrecer. El cálculo vive en el servidor (services/queRecomendar.js del
+// pide pero deja poco) y No ofrecer. En el salón y las redes se muestran solo dos grupos, Estrellas
+// primero y después Recomendá (Diego 16/12/2026): los otros dos son para quien gestiona el menú. El cálculo vive en el servidor (services/queRecomendar.js del
 // back). El Staff (mozos, CM) ve los cuadrantes y los ingredientes; nunca precios ni costos (el
 // servidor ni se los manda). Dueño y admin ven además la matriz y cuánto deja cada plato.
 // Nada atado a un POS: ventas, artículos y recetas que ya están en Lazarillo. Solo lectura.
@@ -35,6 +36,8 @@ export const CUADRANTES = [
   { id: 'no_mostrar', titulo: 'No ofrecer', que: 'Ni se piden ni dejan: mejor no ofrecerlos ni mostrarlos.', color: T.gris, fondo: '#fff' },
 ];
 const DE = Object.fromEntries(CUADRANTES.map((c) => [c.id, c]));
+// Lo que se ofrece en la mesa y se muestra en las redes: Estrellas primero (Diego 16/12/2026).
+const EN_EL_SALON = ['estrella', 'empujar'].map((id) => DE[id]);
 const VISIBLES = 6;
 
 const plata = (v) => {
@@ -108,8 +111,7 @@ function Matriz({ rubro }) {
         <line x1={L} y1={TOP} x2={L} y2={H - B} stroke={T.line} />
         <text x={L + 8} y={TOP + 16} fontSize="12" fontWeight="700" fill={T.celesteDeep}>Recomendá</text>
         <text x={W - R - 8} y={TOP + 16} fontSize="12" fontWeight="700" fill={T.verde} textAnchor="end">Estrellas</text>
-        <text x={W - R - 8} y={H - B - 8} fontSize="12" fontWeight="700" fill={T.txt2} textAnchor="end">Salen solos</text>
-        <text x={L + 8} y={H - B - 8} fontSize="12" fontWeight="700" fill={T.gris}>No ofrecer</text>
+        <text x={(L + W - R) / 2} y={H - B - 8} fontSize="12" fontWeight="700" fill={T.gris} textAnchor="middle">Abajo: para revisar en el menú</text>
         {ps.map((p) => (
           <g key={p.articleId}>
             <circle cx={x(p.unidades)} cy={y(p.deja)} r={conNombre.has(p.articleId) ? 5.5 : 4} fill={DE[p.cuadrante].color} fillOpacity={p.cuadrante === 'no_mostrar' ? 0.45 : 0.85}>
@@ -195,7 +197,7 @@ const PASOS_GUIA = [
   { k: 'qr-titulo', t: <><b>Qué recomendar</b> te dice qué conviene ofrecer en la mesa y mostrar en las redes. Cruza lo que se vende de cada plato con lo que deja por persona, en los últimos 30 días. Lo pueden ver los mozos y quien arma el contenido, sin precios ni costos.</> },
   { k: 'qr-rubros', t: <>Cada plato se compara con los de su <b>tipo</b>: principales con principales, platos para compartir entre sí, picoteos entre sí; bebidas y tragos por rubro. Elegilo acá.</> },
   { k: 'qr-matriz', t: <>Cada punto es un plato: más a la derecha, más se vende; más arriba, más deja por persona (un plato para 3 se divide por 3). Las líneas cortan en el plato del medio del rubro: la mitad vende más y la otra mitad, menos. Pasá el mouse por un punto para ver cuánto deja.</> },
-  { k: 'qr-recomenda', t: <><b>Recomendá</b> es lo que más suma empujar: dejan mucho y se piden poco. <b>Estrellas</b>, la cara del lugar. <b>Salen solos</b> no necesitan ayuda, y <b>No ofrecer</b>, mejor ni mostrarlos. Tocá un plato para ver lo que lleva.</> },
+  { k: 'qr-recomenda', t: <><b>Estrellas</b> son la cara del lugar: se piden y dejan. <b>Recomendá</b> es lo que más suma empujar: dejan mucho y se piden poco. Tocá un plato para ver lo que lleva.</> },
 ];
 function GuiaPaso({ activo, sinDatos }) {
   const pasosHeader = usePasosHeader();
@@ -286,7 +288,7 @@ export default function QueRecomendar() {
           {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} /></div>}
 
           <div style={{ display: 'grid', gridTemplateColumns: celular ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-            {CUADRANTES.map((c, i) => (
+            {EN_EL_SALON.map((c, i) => (
               <Tarjeta key={`${rubro.nombre}-${c.id}`} c={c} platos={porCuadrante[c.id]} conImportes={!!datos.conImportes}
                 ejemplo={vacio} celular={celular} primera={i === 0} />
             ))}
