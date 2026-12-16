@@ -87,51 +87,76 @@ export function useQueRecomendar(businessId) {
 }
 
 // ── Matriz (solo con importes): unidades → derecha, lo que deja → arriba ────────────────────────
-function Matriz({ rubro }) {
-  const W = 900; const H = 340; const L = 44; const R = 12; const TOP = 24; const B = 30;
+function Matriz({ rubro, titulo, tope = VISIBLES, onAbrir }) {
+  // Mejoras (Diego 16/12/2026): el tamaño del punto es la plata que mueve en el mes; con borde, los que
+  // salen en el mail; la zona de abajo («para revisar») ocupa menos; tocar un punto abre la receta.
+  const W = 900; const H = 340; const L = 44; const R = 12; const TOP = 30; const B = 30;
+  const [sobre, setSobre] = useState(null);
   const ps = rubro.platos;
   const maxU = Math.max(...ps.map((p) => p.unidades), rubro.umbralUnidades * 2) * 1.05;
   const dejas = ps.map((p) => p.deja);
   const minD = Math.min(0, ...dejas); const maxD = Math.max(...dejas, rubro.umbralDeja * 2) * 1.08;
   const x = (u) => L + (u / maxU) * (W - L - R);
-  const y = (d) => TOP + (1 - (d - minD) / (maxD - minD)) * (H - TOP - B);
-  const ux = x(rubro.umbralUnidades); const uy = y(rubro.umbralDeja);
-  // Nombre solo en los 3 que más mueven de Recomendá y de Estrellas (el resto, al pasar el mouse):
-  // abajo los puntos se amontonan y los nombres se pisaban.
-  // Un nombre que pisaría a otro ya puesto no se pone (puntos muy cerca).
+  // Escala partida: de la línea para arriba (lo que se ofrece) usa el 72 % del alto; abajo, el resto.
+  const corte = TOP + (H - TOP - B) * 0.72;
+  const y = (d) => (d >= rubro.umbralDeja
+    ? TOP + (1 - (d - rubro.umbralDeja) / Math.max(1, maxD - rubro.umbralDeja)) * (corte - TOP)
+    : corte + ((rubro.umbralDeja - d) / Math.max(1, rubro.umbralDeja - minD)) * (H - B - corte - 6));
+  const ux = x(rubro.umbralUnidades); const uy = corte;
+  const maxM = Math.max(1, ...ps.map((p) => Math.abs(p.mueve || 0)));
+  const radio = (p) => 3.5 + Math.sqrt(Math.abs(p.mueve || 0) / maxM) * 8;
+  // Los que salen: los primeros `tope` de cada lista (el servidor ya los ordena, rotación incluida).
+  const salen = new Set();
+  for (const id of ['estrella', 'empujar']) ps.filter((q) => q.cuadrante === id && !q.excluido).slice(0, tope).forEach((q) => salen.add(q.articleId));
+  // Nombre en los 3 que más mueven de cada lista que sale, sin pisarse.
   const conNombre = new Set(); const puestos = [];
   for (const id of ['empujar', 'estrella']) {
-    for (const p of ps.filter((q) => q.cuadrante === id).slice(0, 3)) {
+    for (const p of ps.filter((q) => q.cuadrante === id && !q.excluido).slice(0, 3)) {
       const px = x(p.unidades); const py = y(p.deja);
-      if (puestos.some(([qx, qy]) => Math.abs(qy - py) < 16 && Math.abs(qx - px) < 190)) continue;
+      if (puestos.some(([qx, qy]) => Math.abs(qy - py) < 18 && Math.abs(qx - px) < 190)) continue;
       puestos.push([px, py]); conNombre.add(p.articleId);
     }
   }
+  const orden = [...ps].sort((a, b) => (salen.has(a.articleId) ? 1 : 0) - (salen.has(b.articleId) ? 1 : 0) || radio(b) - radio(a));
+  const resaltado = ps.find((p) => p.articleId === sobre);
   return (
     <div data-tour="qr-matriz" style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: '#fff', padding: '10px 10px 4px' }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Platos de ${rubro.nombre} según lo que se venden y lo que dejan por persona`} style={{ display: 'block' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Platos de ${titulo || rubro.nombre} según lo que se venden y lo que dejan por persona`} style={{ display: 'block' }}>
         <rect x={ux} y={TOP} width={W - R - ux} height={uy - TOP} fill={T.verdeBg} />
         <rect x={L} y={TOP} width={ux - L} height={uy - TOP} fill={T.celesteBg} />
+        <rect x={L} y={uy} width={W - R - L} height={H - B - uy} fill="#F6F7F9" />
         <line x1={ux} y1={TOP} x2={ux} y2={H - B} stroke={T.line} strokeDasharray="4 4" />
         <line x1={L} y1={uy} x2={W - R} y2={uy} stroke={T.line} strokeDasharray="4 4" />
         <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke={T.line} />
         <line x1={L} y1={TOP} x2={L} y2={H - B} stroke={T.line} />
+        <text x={L} y={16} fontSize="13" fontWeight="700" fill={T.txt}>{titulo || rubro.nombre}<tspan fontSize="11" fontWeight="400" fill={T.txt3}>   ↑ deja por persona · → se vende</tspan></text>
+        <text x={W - R} y={16} fontSize="11" fill={T.txt3} textAnchor="end">Tamaño: plata que mueve en el mes · Con borde: sale en el mail · Tocá un punto para ver la receta</text>
         <text x={L + 8} y={TOP + 16} fontSize="12" fontWeight="700" fill={T.celesteDeep}>Recomendá</text>
         <text x={W - R - 8} y={TOP + 16} fontSize="12" fontWeight="700" fill={T.verde} textAnchor="end">Estrellas</text>
-        <text x={(L + W - R) / 2} y={H - B - 8} fontSize="12" fontWeight="700" fill={T.gris} textAnchor="middle">Abajo: para revisar en el menú</text>
-        {ps.map((p) => (
-          <g key={p.articleId}>
-            <circle cx={x(p.unidades)} cy={y(p.deja)} r={conNombre.has(p.articleId) ? 5.5 : 4} fill={DE[p.cuadrante].color} fillOpacity={p.cuadrante === 'no_mostrar' ? 0.45 : 0.85}>
-              <title>{`${lindo(p.nombre)} · ${unidades(p.unidades)} · deja ${plata(p.deja)} por persona${p.comensales > 1 ? ` (rinde para ${p.comensales})` : ''}`}</title>
+        <text x={W - R - 8} y={H - B - 8} fontSize="11.5" fontWeight="700" fill={T.gris} textAnchor="end">Abajo: dejan poco, para revisar en el menú</text>
+        {orden.map((p) => {
+          const sale = salen.has(p.articleId);
+          return (
+            <circle key={p.articleId} cx={x(p.unidades)} cy={y(p.deja)} r={radio(p) + (sobre === p.articleId ? 2 : 0)}
+              fill={p.excluido ? '#fff' : DE[p.cuadrante].color} fillOpacity={p.excluido ? 1 : sale ? 0.9 : 0.35}
+              stroke={sale ? '#fff' : p.excluido ? T.gris : 'none'} strokeWidth={sale ? 2 : 1.2} strokeDasharray={p.excluido ? '2 2' : undefined}
+              style={{ cursor: onAbrir ? 'pointer' : 'default' }}
+              onMouseEnter={() => setSobre(p.articleId)} onMouseLeave={() => setSobre(null)} onClick={() => onAbrir?.(p)}>
+              <title>{`${lindo(p.nombre)} · ${unidades(p.unidades)} · deja ${plata(p.deja)} por persona${p.comensales > 1 ? ` (rinde para ${p.comensales})` : ''}${p.excluido ? ' · sacado' : sale ? ' · sale en el mail' : ''}`}</title>
             </circle>
-            {conNombre.has(p.articleId) && (
-              <text x={x(p.unidades) + (x(p.unidades) > W * 0.7 ? -8 : 8)} y={y(p.deja) + 4} textAnchor={x(p.unidades) > W * 0.7 ? 'end' : 'start'}
-                fontSize="12" fontWeight="600" fill={T.txt} stroke="#fff" strokeWidth="3" paintOrder="stroke">{lindo(p.nombre).slice(0, 26)}</text>
-            )}
-          </g>
+          );
+        })}
+        {ps.filter((p) => conNombre.has(p.articleId) && p.articleId !== sobre).map((p) => (
+          <text key={`n${p.articleId}`} x={x(p.unidades) + (x(p.unidades) > W * 0.7 ? -(radio(p) + 5) : radio(p) + 5)} y={y(p.deja) + 4} textAnchor={x(p.unidades) > W * 0.7 ? 'end' : 'start'}
+            fontSize="12" fontWeight="600" fill={T.txt} stroke="#fff" strokeWidth="3" paintOrder="stroke" style={{ pointerEvents: 'none' }}>{lindo(p.nombre).slice(0, 26)}</text>
         ))}
+        {resaltado && (
+          <text x={x(resaltado.unidades) + (x(resaltado.unidades) > W * 0.7 ? -(radio(resaltado) + 7) : radio(resaltado) + 7)} y={y(resaltado.deja) + 4}
+            textAnchor={x(resaltado.unidades) > W * 0.7 ? 'end' : 'start'} fontSize="12.5" fontWeight="700" fill={T.txt} stroke="#fff" strokeWidth="3.5" paintOrder="stroke" style={{ pointerEvents: 'none' }}>
+            {`${lindo(resaltado.nombre).slice(0, 30)} · ${unidades(resaltado.unidades)} · ${plata(resaltado.deja)}`}
+          </text>
+        )}
         <text x={(L + W - R) / 2} y={H - 8} fontSize="11" fill={T.txt3} textAnchor="middle">Unidades vendidas →</text>
-        <text x={L} y={14} fontSize="11" fill={T.txt3}>↑ Deja por persona</text>
         <text x={ux} y={H - B + 13} fontSize="10.5" fill={T.txt3} textAnchor="middle">{Math.round(rubro.umbralUnidades)} u</text>
         <text x={L - 4} y={uy + 4} fontSize="10.5" fill={T.txt3} textAnchor="end">{plata(rubro.umbralDeja).replace(' mil', 'k')}</text>
       </svg>
@@ -189,7 +214,9 @@ function Tarjeta({ c, platos, conImportes, ejemplo, celular, primera, onSacar, o
                   flex: 1, minWidth: 0, minHeight: celular ? 48 : 42, padding: '8px 14px', border: 'none', background: '#fff',
                   display: 'flex', alignItems: 'center', gap: 10, cursor: ejemplo ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left',
                 }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(p.nombre)}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: T.txt, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lindo(p.nombre)}{p.rota && (
+                  <span title="Lugar que rota: en cada envío entra otro de los que quedan afuera" style={{ marginLeft: 6, color: T.celesteDeep, fontWeight: 700 }}>↻</span>
+                )}</span>
                 <span style={{ fontSize: 12, color: T.txt3, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                   {unidades(p.unidades)}
                   {p.comensales > 1 && <span title={p.comensalesSugerido ? 'Para cuántos rinde, sugerido por el precio: se corrige en la receta' : 'Para cuántos rinde, cargado en la receta'}
@@ -347,6 +374,10 @@ export default function QueRecomendar() {
 
       {rubro && (
         <div style={{ opacity: vacio ? 0.45 : 1, pointerEvents: vacio ? 'none' : undefined }} aria-hidden={vacio || undefined}>
+          {/* En el celular la matriz no se lee: quedan las tarjetas (lo que se usa en el salón). */}
+          {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} titulo={etiqueta(rubro)} tope={tope} onAbrir={(p) => setReceta({ id: p.articleId, nombre: p.nombre })} /></div>}
+
+          {/* Rubros abajo del gráfico (Diego 16/12/2026): el gráfico dice cuál se está viendo. */}
           {rubros.length > 1 && (
             <div data-tour="qr-rubros" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 12 }}>
               {rubros.map((r) => {
@@ -365,8 +396,6 @@ export default function QueRecomendar() {
             </div>
           )}
 
-          {/* En el celular la matriz no se lee: quedan las tarjetas (lo que se usa en el salón). */}
-          {datos.conImportes && !vacio && !celular && <div style={{ marginBottom: 12 }}><Matriz rubro={rubro} /></div>}
 
           {/* Pegada a las tarjetas: lo que se ve abajo es lo que sale en el mail (Diego 16/12/2026). */}
           {gestion && (
@@ -399,7 +428,13 @@ export default function QueRecomendar() {
                 </span>
               )}
               {/* El reparto vive en la ⚙ del sector; este botón la abre (Diego no encontraba cómo mandar la prueba). */}
-              <button type="button" onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new Event(EVENTO_CONFIG_SECTOR)); }} style={{
+              <button type="button" onClick={(e) => {
+                e.stopPropagation();
+                // El panel cuelga del header: si la página está scrolleada abajo, primero se sube (si no, el panel queda cortado).
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+                setTimeout(() => window.dispatchEvent(new Event(EVENTO_CONFIG_SECTOR)), 250);
+              }} style={{
                 height: celular ? 44 : 36, padding: '0 14px', borderRadius: 9, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
                 border: `1px solid ${T.celeste}`, background: T.celesteBg, color: T.celesteDeep, marginLeft: celular ? 0 : 'auto',
               }}>✉ Mail y prueba</button>
