@@ -496,13 +496,16 @@ export function Kpi({ label, value, tone, sub }) {
 export function Panel({ children }) {
   return <div style={{ background: C.white, border: "1px solid " + C.line2, borderRadius: 14, overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: 560 }}>{children}</div>;
 }
-export function PanelHead({ titulo, count, tabs, active, onTab, colMenu, onToggleColMenu, allCols, visibleCols, onToggleCol, grouped }) {
+export function PanelHead({ titulo, count, tabs, active, onTab, colMenu, onToggleColMenu, allCols, visibleCols, onToggleCol, grouped, onCuentas }) {
   return (
     <div style={{ padding: "10px 16px", borderBottom: "1px solid " + C.line, display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative", minHeight: 52, gap: 10 }}>
       <div style={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 15, color: C.tinta }}>{titulo}</span> <span style={{ fontSize: 13, color: C.txt3 }}>{count}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+        {/* Diego 17/12/2026: abrir las cuentas corrientes sin tener que tocar un cliente */}
+        {onCuentas && <button type="button" onClick={onCuentas} title="Ver la cuenta corriente de cualquier cliente: elegilo en el buscador"
+          style={{ fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, height: 32, padding: "0 12px", borderRadius: 8, border: "1px solid " + C.line2, background: C.white, color: "#7c5fd3", cursor: "pointer", whiteSpace: "nowrap" }}>{"🧾"} Cuentas corrientes</button>}
         {tabs && <div style={{ display: "flex", gap: 3, background: C.paper, borderRadius: 8, padding: 2 }}>
           {tabs.map(([f, lbl]) => (
             <button key={f} onClick={() => onTab(f)} style={{ fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, padding: "4px 10px", borderRadius: 6, border: "none", cursor: "pointer", background: active === f ? C.white : "transparent", color: active === f ? C.celesteDeep : C.txt3, boxShadow: active === f ? "0 1px 3px rgba(0,0,0,.08)" : "none" }}>{lbl}</button>

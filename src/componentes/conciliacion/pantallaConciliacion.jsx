@@ -193,7 +193,7 @@ export function renderCuerpo({ totalesDia, cierranTotal, contados, setContadoDia
               <Panel>
                 <div data-tour="conc-paneles" style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
                   <div style={{ minWidth: 0, borderRight: "1px solid " + C.line }}>
-                    <PanelHead titulo="Facturas y Cobranzas" count={diaCounts ? diaCounts.v + " del día" : view.fV.length + " de " + view.V.length}
+                    <PanelHead onCuentas={() => setCuentaModal("")} titulo="Facturas y Cobranzas" count={diaCounts ? diaCounts.v + " del día" : view.fV.length + " de " + view.V.length}
                       active={activeTab} onTab={goTab}
                       colMenu={colMenu === "ingresos"} onToggleColMenu={() => setColMenu(colMenu === "ingresos" ? null : "ingresos")}
                       allCols={COLS_INGRESOS} visibleCols={colsV} onToggleCol={(k) => setColsV((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })} grouped />
@@ -259,7 +259,7 @@ export function renderCuerpo({ totalesDia, cierranTotal, contados, setContadoDia
             })()}
               {/* INGRESOS */}
               <Panel>
-                <PanelHead titulo="Facturas y Cobranzas" count={(dayView && filterV === "pend" && diaCounts) ? diaCounts.v + " del día" : view.fV.length + " de " + view.V.length}
+                <PanelHead onCuentas={() => setCuentaModal("")} titulo="Facturas y Cobranzas" count={(dayView && filterV === "pend" && diaCounts) ? diaCounts.v + " del día" : view.fV.length + " de " + view.V.length}
                   active={activeTab}
                   onTab={goTab}
                   colMenu={colMenu === "ingresos"} onToggleColMenu={() => setColMenu(colMenu === "ingresos" ? null : "ingresos")}

@@ -271,6 +271,11 @@ export default function Clientes() {
         acciones={<>
         <input type="search" value={buscar} onChange={(e) => { setBuscar(e.target.value); setMostrar(300); }} placeholder="Buscar cliente, email o CUIT"
           style={{ fontFamily: 'inherit', fontSize: celular ? 16 : 13.5, height: celular ? 44 : 36, boxSizing: 'border-box', padding: '0 12px', borderRadius: 8, border: '1px solid rgba(21,33,62,.16)', width: celular ? 'auto' : 260, flex: celular ? 1 : undefined, flexShrink: 1, minWidth: celular ? 0 : 160 }} />
+        {/* Diego 17/12/2026: abrir las cuentas corrientes desde Clientes, sin tener que elegir un cliente antes */}
+        <RouterLink to="/conciliacion?clientes=1" title="Ver la cuenta corriente de cualquier cliente"
+          style={{ fontFamily: 'inherit', fontWeight: 700, fontSize: 13.5, height: celular ? 44 : 36, padding: '0 14px', borderRadius: 8, border: '1px solid rgba(21,33,62,.16)', background: '#fff', color: '#7c5fd3', display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0, boxSizing: 'border-box' }}>
+          {'🧾'} {celular ? 'Cta. cte.' : 'Cuentas corrientes'}
+        </RouterLink>
         <button type="button" onClick={exportar}
           style={{ fontFamily: 'inherit', fontWeight: 700, fontSize: 13.5, height: celular ? 44 : 36, padding: celular ? '0 12px' : '0 16px', borderRadius: 8, border: 'none', background: T.celeste, color: '#12111F', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {celular ? `Exportar (${visibles.length.toLocaleString('es-AR')})` : `Exportar a Excel (${visibles.length.toLocaleString('es-AR')})`}
