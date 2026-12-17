@@ -769,6 +769,8 @@ export function DynRow({ row, allCols, visible, side, selectable, checked, sugge
     else if (ok && n > 1) tg = <span style={tag("#5BC2EA22", C.celesteDeep)}>{n} mov</span>;
     if (row.origen === "cc" && !cols.some((c) => c.key === "cobro")) ccTag = <span style={tag("#a78bfa22", "#7c5fd3")}>CC</span>;
   }
+  // Diego 17/12/2026: un ingreso del banco que «No es del negocio» queda fuera de la conciliación, con su marca.
+  if (!isIng && ok && row.matchTipo === "noneg") tg = <span style={tag("#8a93a322", C.txt2)} title="Marcado como «No es del negocio»: no se concilia ni suma en los totales. Tocalo y «Desarmar» para volverlo a pendiente.">no es del negocio</span>;
   // resaltado: seleccionado (celeste) tiene prioridad sobre sugerido (verde)
   const bg = checked ? "#5BC2EA1c" : suggested ? "#1a9c6e18" : ok ? C.greenBg : C.amberBg;
   const outline = checked ? "2px solid " + C.celeste : suggested ? "2px solid " + C.green : "none";
@@ -808,7 +810,7 @@ export function DynRow({ row, allCols, visible, side, selectable, checked, sugge
           return <span key={c.key} style={{ ...st, color: C.celesteDeep }} title={"Entró a Mercado Pago el " + fmtFecha(row.fechaMp) + " a las " + row.hora + ": cuenta como del día anterior (corte del día)"}>{"↶" + cellValue(row, c, side)}</span>;
         return <span key={c.key} style={st}>{cellValue(row, c, side)}</span>;
       })}
-      {isIng && (ccTag || tg) && <span style={{ display: "flex", gap: 6, marginLeft: 8, flexShrink: 0 }}>{ccTag}{tg}</span>}
+      {(isIng || row.matchTipo === "noneg") && (ccTag || tg) && <span style={{ display: "flex", gap: 6, marginLeft: 8, flexShrink: 0 }}>{ccTag}{tg}</span>}
       {row.serieMult > 1 && <span title="" style={{ fontSize: 10, fontWeight: 800, background: "#5BC2EA22", color: C.celesteDeep, borderRadius: 7, padding: "1px 6px", marginLeft: 8, flexShrink: 0 }}>×{row.serieMult}</span>}
       {onToggleNota && <NotaChip nota={nota} onToggle={onToggleNota} />}
       {onToggleTip && (hayTip
