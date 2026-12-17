@@ -63,11 +63,11 @@ function BuscadorItem({ insumos, conceptos, onElegir }) {
         </button>))}
     </div>);
 }
-function ImporteCampo({ valor, onCambio, className, placeholder }) {
+function ImporteCampo({ valor, onCambio, className, placeholder, autoFocus }) {
     const [txt, setTxt] = useState(aTexto(valor));
     const [foco, setFoco] = useState(false);
     const mostrado = foco ? txt : aTexto(valor);
-    return (<input inputMode="decimal" value={mostrado} placeholder={placeholder} className={className} onFocus={() => { setTxt(aTexto(valor)); setFoco(true); }} onBlur={() => { setFoco(false); onCambio(r2(aNumero(txt))); }} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setTxt(t); onCambio(r2(aNumero(t))); }}/>);
+    return (<input inputMode="decimal" value={mostrado} placeholder={placeholder} autoFocus={autoFocus} className={className} onFocus={() => { setTxt(aTexto(valor)); setFoco(true); }} onBlur={() => { setFoco(false); onCambio(r2(aNumero(txt))); }} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setTxt(t); onCambio(r2(aNumero(t))); }}/>);
 }
 export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
     const queryClient = useQueryClient();
@@ -210,11 +210,11 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
       <div className={`sticky z-10 -mx-4 mt-2 border-b px-4 py-2 ${!hayObjetivo || !est?.registros.length ? "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950" : coincide ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950" : "border-red-300 bg-red-100 dark:border-red-900 dark:bg-red-950"}`} style={{ top: 56 }}>
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-zinc-500">Total de<br/>la factura</span>
-          <ImporteCampo valor={objetivo} onCambio={setObjetivo} placeholder="Cargá el total" className={`h-11 min-w-0 flex-1 rounded-xl border-2 bg-white dark:bg-zinc-900 px-3 text-right text-[18px] font-bold tabular-nums ${!hayObjetivo || !est?.registros.length ? "border-zinc-300 dark:border-zinc-600" : coincide ? "border-emerald-500" : "border-red-500"}`}/>
+          <ImporteCampo valor={objetivo} onCambio={setObjetivo} placeholder="Cargá el total" autoFocus className={`h-11 min-w-0 flex-1 rounded-xl border-2 bg-white dark:bg-zinc-900 px-3 text-right text-[18px] font-bold tabular-nums ${!hayObjetivo || !est?.registros.length ? "border-zinc-300 dark:border-zinc-600" : coincide ? "border-emerald-500" : "border-red-500"}`}/>
         </div>
-        {prov && est && est.registros.length > 0 && (<div className="mt-1 flex items-center justify-between gap-2 text-[13px]">
+        {(!hayObjetivo || (prov && est && est.registros.length > 0)) && (<div className="mt-1 flex items-center justify-between gap-2 text-[13px]">
             {!hayObjetivo
-                ? <span className="text-zinc-500">Cargá el total que dice la factura para controlar los renglones.</span>
+                ? <span className="font-semibold text-zinc-700 dark:text-zinc-300">Cargá primero el total de la factura para seguir.</span>
                 : coincide
                     ? <span className="font-semibold text-emerald-700 dark:text-emerald-400">✓ Los renglones dan el total</span>
                     : <span className="font-semibold text-red-700 dark:text-red-400">{dif > 0 ? "Sobran" : "Faltan"} {$(Math.abs(dif))} · suman {$(total)}</span>}
@@ -222,6 +222,8 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
           </div>)}
       </div>
 
+      {/* Hasta que no se carga el total no se puede seguir con la carga (Diego 17/12/2026). */}
+      <fieldset disabled={!hayObjetivo} className={`m-0 min-w-0 border-0 p-0 transition-opacity ${!hayObjetivo ? "pointer-events-none select-none opacity-40" : ""}`}>
       <span className={lbl}>Proveedor {qr && porCuit && <span className="ml-1 rounded bg-emerald-50 px-1 text-emerald-700 normal-case">✓ por CUIT</span>}</span>
       {prov ? (<div className="flex items-center gap-2">
           <div className={`${inp} flex items-center font-semibold`}>{prov.nombre ?? prov.razon}</div>
@@ -302,6 +304,7 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
       <button type="button" disabled={guardando || !prov} onClick={() => void guardar()} className="mt-4 h-12 w-full rounded-2xl bg-zinc-900 text-[15px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">
         {guardando ? "Guardando…" : "Guardar factura"}
       </button>
+      </fieldset>
       <button type="button" onClick={onCerrar} className="mt-2 h-11 w-full rounded-2xl border border-zinc-300 dark:border-zinc-600 text-[15px]">Cancelar</button>
     </div>);
 }
