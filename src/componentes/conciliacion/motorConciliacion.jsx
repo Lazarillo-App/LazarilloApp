@@ -313,11 +313,16 @@ export function filasAnuladas(rows) {
     if (c) ultimo = c;
     comp[i] = c || ultimo;
   });
-  const esNC = (i) => /^NC/i.test(comp[i]);
-  const imp = (r) => Math.round(Math.abs(parseFloat(r["IMPORTE"]) || 0));
   const cob = (r) => String(r["COBRO"] || "").trim().toUpperCase();
+  // Nota de crédito: el comprobante empieza con NC o (Comercio, Container 17/12/2026) es un importe negativo cuya
+  // «forma de cobro» es la factura que anula («FCB 0006-00034450»; el comprobante puede venir como «Y 0006-…»).
+  const esNC = (i) => /^NC/i.test(comp[i]) || ((parseFloat(rows[i]["IMPORTE"]) || 0) < 0 && /^F[A-Z]{0,2}\s*\d{4}\s*-\s*\d+/.test(cob(rows[i])));
+  const imp = (r) => Math.round(Math.abs(parseFloat(r["IMPORTE"]) || 0));
   const cli = (r) => String(r["CLINOMBRE"] || "").trim().toUpperCase();
   const fecha = (r) => excelSerialToISO(r["FECHA"]) || "";
+  // La factura anulada: MaxiRest le pone como forma de cobro la nota de crédito («NCB 0006 - 000002»).
+  // Diego 17/12/2026: «es una FCB que se anula con la NCB, en esos casos se debe conciliar sola».
+  (rows || []).forEach((r, i) => { if (/^NC/.test(cob(r))) out.add(i); });
   (rows || []).forEach((r, i) => {
     if (!esNC(i)) return;
     out.add(i);
