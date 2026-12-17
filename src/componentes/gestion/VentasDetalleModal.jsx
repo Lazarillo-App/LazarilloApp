@@ -6,6 +6,10 @@ import CampoImporte from '../CampoImporte';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Box, TableRow, TableCell, Dialog, DialogTitle, DialogContent, IconButton, Table, TableHead, TableBody } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import BlockIcon from '@mui/icons-material/Block';
+import AnularComprobanteModal from '../conciliacion/AnularComprobanteModal';
+import ComprobantesAnulados from '../conciliacion/ComprobantesAnulados';
+import { VentasAnuladasAPI } from '@/servicios/apiConciliacion';
 import { useQueryClient } from '@tanstack/react-query';
 import { GestionAPI } from '@/servicios/apiGestion';
 import { usePanelGestion } from '@/gestion/panelContext';
@@ -25,7 +29,7 @@ const COLS = [
   { label: 'Mozo' },
   { label: 'Importe', right: true, sortKey: 'importe' },
 ];
-const DEPENDIENTES = ['gestionPivotVentas', 'gestionProyeccion', 'gestionAnual', 'gestionDiferenciaCaja'];
+const DEPENDIENTES = ['gestionPivotVentas', 'gestionProyeccion', 'gestionAnual', 'gestionDiferenciaCaja', 'gestionDetalleVentas'];
 
 function sortVentas(a, b, sort) {
   if (sort.key === 'importe') {
@@ -174,6 +178,26 @@ export default function VentasDetalleModal({ filter, onClose }) {
   const queryKey = useMemo(() => ['gestionDetalleVentas', businessId, stable], [businessId, stable]);
   const queryFn = useCallback(() => GestionAPI.detalleVentas(stable), [stable]);
 
+  // Anular comprobante (Diego 15/12/2026): un ticket que no existió sale de la facturación, la
+  // conciliación y las ventas por artículo. Los anulados del año quedan agrupados acá, con Deshacer.
+  const [anulando, setAnulando] = useState(null);
+  const [verAnuladas, setVerAnuladas] = useState(false);
+  const [anuladas, setAnuladas] = useState([]);
+  const [deshaciendo, setDeshaciendo] = useState(null);
+  const anio = stable?.year;
+  const cargarAnuladas = useCallback(() => {
+    if (!businessId || !anio) return;
+    VentasAnuladasAPI.listar(businessId, null, `${anio}-01-01`, `${anio}-12-31`)
+      .then((r) => setAnuladas(r?.anuladas || [])).catch(() => {});
+  }, [businessId, anio]);
+  React.useEffect(() => { if (filter !== null) cargarAnuladas(); }, [filter, cargarAnuladas]);
+  const refrescar = () => DEPENDIENTES.forEach((k) => { queryClient.invalidateQueries({ queryKey: [k] }); });
+  async function deshacer(a) {
+    setDeshaciendo(a.id);
+    try { await VentasAnuladasAPI.deshacer(businessId, a.id); refrescar(); cargarAnuladas(); } catch { /* queda en la lista */ }
+    setDeshaciendo(null);
+  }
+
   async function guardar(state) {
     const r = parseImporteManual(state.importeManual);
     if (!r.ok) { setSaveError('El importe ingresado no es un número válido.'); return; }
@@ -190,11 +214,26 @@ export default function VentasDetalleModal({ filter, onClose }) {
       setSaving(false);
     }
   }
-  const cerrar = () => { setEditing(null); setSaveError(null); setDesglose(null); onClose(); };
+  const cerrar = () => { setEditing(null); setSaveError(null); setDesglose(null); setVerAnuladas(false); onClose(); };
 
   return (
     <>
     <DesgloseCubiertos items={desglose} onClose={() => setDesglose(null)} />
+    {anulando && (
+      <AnularComprobanteModal bid={anulando.businessId || businessId} suc={Number(anulando.sucursalId) || 0}
+        venta={{ comp: normalize(anulando.comprobant), fecha: diaDe(anulando.fecha), mesa: normalize(anulando.mesa), cobro: normalize(anulando.cobro), imp: importeDe(anulando) }}
+        onCerrar={() => setAnulando(null)}
+        onAnulado={() => { setAnulando(null); refrescar(); cargarAnuladas(); }} />
+    )}
+    <Dialog open={verAnuladas && filter !== null} onClose={() => setVerAnuladas(false)} maxWidth="sm" fullWidth>
+      <DialogTitle sx={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 17, pr: 6 }}>
+        Comprobantes anulados {anio ? `· ${anio}` : ''}
+        <IconButton onClick={() => setVerAnuladas(false)} sx={{ position: 'absolute', right: 8, top: 8 }} aria-label="Cerrar"><CloseIcon /></IconButton>
+      </DialogTitle>
+      <DialogContent sx={{ pb: 2 }}>
+        <ComprobantesAnulados filas={anuladas} onDeshacer={deshacer} deshaciendo={deshaciendo} />
+      </DialogContent>
+    </Dialog>
     <DetalleModalShell
       open={filter !== null}
       onClose={cerrar}
@@ -207,12 +246,21 @@ export default function VentasDetalleModal({ filter, onClose }) {
       saveError={saveError}
       resumen={(vistas) => {
         const t = totales(vistas);
-        if (!t.cubiertos) return null;
-        return (
-          <Box component="button" type="button" onClick={() => setDesglose(vistas)} title="Ver los cubiertos por día y por turno"
-            sx={{ all: 'unset', cursor: 'pointer', color: 'text.primary', fontWeight: 600, textDecoration: 'underline', textDecorationStyle: 'dotted' }}>
-            {t.cubiertos.toLocaleString('es-AR')} cubiertos
+        const linkAnuladas = anuladas.length > 0 && (
+          <Box component="button" type="button" onClick={() => setVerAnuladas(true)} title="Comprobantes anulados del año, con Deshacer"
+            sx={{ all: 'unset', cursor: 'pointer', color: '#2492C8', fontWeight: 600, textDecoration: 'underline' }}>
+            {anuladas.length} anulado{anuladas.length === 1 ? '' : 's'}
           </Box>
+        );
+        if (!t.cubiertos) return linkAnuladas || null;
+        return (
+          <>
+            <Box component="button" type="button" onClick={() => setDesglose(vistas)} title="Ver los cubiertos por día y por turno"
+              sx={{ all: 'unset', cursor: 'pointer', color: 'text.primary', fontWeight: 600, textDecoration: 'underline', textDecorationStyle: 'dotted' }}>
+              {t.cubiertos.toLocaleString('es-AR')} cubiertos
+            </Box>
+            {linkAnuladas && <>{' · '}{linkAnuladas}</>}
+          </>
         );
       }}
       renderRow={(item) => {
@@ -247,7 +295,17 @@ export default function VentasDetalleModal({ filter, onClose }) {
             <TableCell sx={{ px: 1, py: 0.5 }}>
               {enEdicion
                 ? <EditActionButtons onSave={() => guardar(editing)} onCancel={() => setEditing(null)} saving={saving} />
-                : <EditTriggerButton onClick={() => setEditing({ rowId: String(item.rowId), importeManual: item.importeManual ?? item.importe ?? '' })} />}
+                : (
+                  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
+                    <EditTriggerButton onClick={() => setEditing({ rowId: String(item.rowId), importeManual: item.importeManual ?? item.importe ?? '' })} />
+                    {item.comprobant && (
+                      <IconButton className="lapiz" size="small" title="Anular comprobante (no existió: sale de la facturación, la conciliación y las ventas por artículo)"
+                        onClick={() => setAnulando(item)} sx={{ p: 0.25, opacity: 0, color: '#d94f63', '&:focus-visible': { opacity: 1 } }}>
+                        <BlockIcon sx={{ fontSize: 13 }} />
+                      </IconButton>
+                    )}
+                  </Box>
+                )}
             </TableCell>
           </TableRow>
         );

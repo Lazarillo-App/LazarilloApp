@@ -35,11 +35,11 @@ const fmtDoc = (d, t) => {
 };
 
 const SEGMENTOS = [
-  { k: 'frecuente', uno: 'Frecuente', l: 'Frecuentes', c: T.verde, d: '3 o más compras y vino en los últimos 45 días' },
-  { k: 'riesgo', uno: 'En riesgo', l: 'En riesgo', c: T.rojo, d: '3 o más compras pero hace más de 45 días que no viene' },
-  { k: 'nuevo', uno: 'Nuevo', l: 'Nuevos', c: T.celesteDeep, d: 'Primera compra en los últimos 30 días' },
-  { k: 'dormido', uno: 'Dormido', l: 'Dormidos', c: T.txt3, d: 'Pocas compras y hace más de 90 días que no viene' },
-  { k: 'ocasional', uno: 'Ocasional', l: 'Ocasionales', c: T.ambar, d: 'El resto' },
+  { k: 'frecuente', uno: 'Frecuente', l: 'Frecuentes', c: T.verde, d: '3 o más compras y vino en los últimos 45 días', a: 'Cuidalos: son los que sostienen la venta.' },
+  { k: 'riesgo', uno: 'En riesgo', l: 'En riesgo', c: T.rojo, d: '3 o más compras pero hace más de 45 días que no viene', a: 'Eran fieles y dejaron de venir: conviene escribirles ya.' },
+  { k: 'nuevo', uno: 'Nuevo', l: 'Nuevos', c: T.celesteDeep, d: 'Primera compra en los últimos 30 días', a: 'Una segunda visita pronto los convierte en clientes.' },
+  { k: 'dormido', uno: 'Dormido', l: 'Dormidos', c: T.txt3, d: '1 o 2 compras y hace más de 90 días que no viene', a: 'Difíciles de recuperar: solo con una buena propuesta.' },
+  { k: 'ocasional', uno: 'Ocasional', l: 'Ocasionales', c: T.ambar, d: '1 o 2 compras, la última hace menos de 90 días', a: 'Vienen de vez en cuando: una promo puede hacerlos frecuentes.' },
 ];
 const segmentoDe = (c, hoy) => {
   const sin = diasEntre(c.ultima, hoy);
@@ -218,13 +218,25 @@ export default function Clientes() {
   }
 
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+  // Cada KPI filtra la tabla (Guía: «Los KPI se tocan»).
+  const hace30 = (() => { const d = new Date(`${hoy}T12:00:00`); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10); })();
   const kpis = [
-    { l: 'Clientes', v: tot.n.toLocaleString('es-AR'), s: `desde el ${dma(datos.desde)}` },
-    { l: 'Con email', v: tot.conEmail.toLocaleString('es-AR'), s: `${pct(tot.conEmail, tot.n)} · para campañas` },
-    { l: 'Volvieron', v: tot.recurrentes.toLocaleString('es-AR'), s: `${pct(tot.recurrentes, tot.n)} compró 2+ veces` },
-    { l: 'Ticket promedio', v: pesos(tot.ticket), s: 'por compra' },
-    { l: 'Nuevos (30 días)', v: tot.nuevos.toLocaleString('es-AR'), s: 'primera compra' },
+    { id: 'todos', l: 'Clientes', v: tot.n.toLocaleString('es-AR'), s: `desde el ${dma(datos.desde)}`, t: 'Ver todos', ir: () => { setSeg(''); setFiltros({}); } },
+    { id: 'email', l: 'Con email', v: tot.conEmail.toLocaleString('es-AR'), s: `${pct(tot.conEmail, tot.n)} · para campañas`, t: 'Ver solo los que tienen email', ir: () => { setSeg(''); setFiltros({ email: { texto: '@' } }); } },
+    { id: 'volvieron', l: 'Volvieron', v: tot.recurrentes.toLocaleString('es-AR'), s: `${pct(tot.recurrentes, tot.n)} compró 2+ veces`, t: 'Ver los que compraron 2 o más veces', ir: () => { setSeg(''); setFiltros({ compras: { min: 2, max: '' } }); } },
+    { id: 'ticket', l: 'Ticket promedio', v: pesos(tot.ticket), s: 'por compra', t: 'Ordenar por ticket, de mayor a menor', ir: () => { setSeg(''); setFiltros({}); setOrden({ k: 'ticket', asc: false }); } },
+    { id: 'nuevos', l: 'Nuevos (30 días)', v: tot.nuevos.toLocaleString('es-AR'), s: 'primera compra', t: 'Ver los que compraron por primera vez en los últimos 30 días', ir: () => { setSeg(''); setFiltros({ primera: { desde: hace30, hasta: '' } }); } },
   ];
+  const kpiActivo = (() => {
+    const ks = Object.keys(filtros).filter((k) => filtroActivo(filtros[k]));
+    if (seg) return '';
+    if (!ks.length) return orden.k === 'ticket' && !orden.asc ? 'ticket' : 'todos';
+    if (ks.length !== 1) return '';
+    if (ks[0] === 'email' && filtros.email.texto === '@') return 'email';
+    if (ks[0] === 'compras' && Number(filtros.compras.min) === 2 && !filtros.compras.max) return 'volvieron';
+    if (ks[0] === 'primera' && filtros.primera.desde === hace30 && !filtros.primera.hasta) return 'nuevos';
+    return '';
+  })();
   // borderRadius/boxShadow 0: el estilo global de thead th les pone esquinas redondeadas (dejaban
   // «piquitos» blancos entre columnas).
   const th = { padding: '8px 8px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.4px', color: '#fff', fontWeight: 700, position: 'sticky', top: 0, zIndex: 1, background: 'var(--color-primary, #2492C8)', textAlign: 'center', whiteSpace: 'nowrap', userSelect: 'none', borderRadius: 0, boxShadow: 'none' };
@@ -268,7 +280,10 @@ export default function Clientes() {
 
       <div style={{ display: 'grid', gridTemplateColumns: celular ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
         {kpis.map((k) => (
-          <div key={k.l} style={{ ...tarjeta, padding: '12px 14px', minWidth: 0 }}>
+          <div key={k.l} role="button" tabIndex={0} title={k.t} onClick={() => { k.ir(); setMostrar(300); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.ir(); setMostrar(300); } }}
+            style={{ ...tarjeta, padding: '12px 14px', minWidth: 0, cursor: 'pointer',
+              ...(kpiActivo === k.id ? { border: `1px solid ${T.celeste}`, background: '#5BC2EA14', boxShadow: `inset 0 -3px 0 ${T.celeste}` } : null) }}>
             <div style={{ fontSize: 12, color: T.txt3, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.4px' }}>{k.l}</div>
             <div style={{ fontFamily: "'Sora', sans-serif", fontWeight: 700, fontSize: 20, marginTop: 4, whiteSpace: 'nowrap' }}>{k.v}</div>
             <div style={{ fontSize: 12, color: T.txt2, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.s}</div>
@@ -280,7 +295,7 @@ export default function Clientes() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderBottom: `1px solid ${T.line}` }}>
           <button type="button" onClick={() => setSeg('')} style={chip(!seg)}>Todos <b>{tot.n.toLocaleString('es-AR')}</b></button>
           {conSegmentos && SEGMENTOS.map((s) => (
-            <button key={s.k} type="button" title={s.d} onClick={() => setSeg(seg === s.k ? '' : s.k)} style={chip(seg === s.k, s.c)}>
+            <button key={s.k} type="button" title={`${s.l}: ${s.d}`} onClick={() => setSeg(seg === s.k ? '' : s.k)} style={chip(seg === s.k, s.c)}>
               <span style={{ width: 8, height: 8, borderRadius: 4, background: s.c }} />{s.l} <b>{(cuenta[s.k] || 0).toLocaleString('es-AR')}</b>
             </button>
           ))}
@@ -296,6 +311,21 @@ export default function Clientes() {
             </button>
           )}
         </div>
+        {conSegmentos && !verSinContacto && (
+          <div style={{ padding: '7px 14px', fontSize: 12.5, color: T.txt2, borderBottom: `1px solid ${T.line2}`, display: 'flex', flexWrap: 'wrap', gap: '4px 14px', background: '#FAFBFC' }}>
+            {seg ? (
+              <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: segInfo[seg].c, marginRight: 6 }} />
+                <b style={{ color: T.txt }}>{segInfo[seg].l}:</b> {segInfo[seg].d}. <span style={{ color: T.txt3 }}>{segInfo[seg].a}</span></span>
+            ) : SEGMENTOS.map((s) => (
+              <span key={s.k} style={{ whiteSpace: celular ? 'normal' : 'nowrap' }}><b style={{ color: s.c }}>{s.l}</b> {s.d}</span>
+            ))}
+          </div>
+        )}
+        {verSinContacto && (
+          <div style={{ padding: '7px 14px', fontSize: 12.5, color: T.txt2, borderBottom: `1px solid ${T.line2}`, background: '#FAFBFC' }}>
+            <b style={{ color: T.txt }}>Sin datos de contacto:</b> te pagaron con una billetera o un banco por QR y Mercado Pago no pasa email ni documento. Suman a las ventas, pero no hay a quién escribirles.
+          </div>
+        )}
         {!conSegmentos && (
           <div style={{ padding: '6px 14px', fontSize: 12.5, color: T.txt3, borderBottom: `1px solid ${T.line2}` }}>
             Los segmentos (frecuentes, en riesgo, nuevos…) aparecen con 60 días de historia.

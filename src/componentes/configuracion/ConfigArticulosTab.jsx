@@ -22,6 +22,27 @@ import MenuBookIcon from '@mui/icons-material/MenuBook';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import PriceChangeIcon from '@mui/icons-material/PriceChange';
 import PriceListConfigModal from '../PriceListConfigModal';
+import Switch from '@mui/material/Switch';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
+import { GrupoAjustes, FilaAjuste, CampoAjuste, SegmentosAjuste, sxSwitchCeleste, sxBotonCeleste, useEstadoAjustes } from './ListaAjustes';
+
+// Línea gris del redondeo: si lo eligió Lazarillo según los precios, dice de dónde salió (15/12/2026)
+function textoRedondeo(config) {
+  const base = 'Múltiplo al que se redondean los precios cuando aplicás un % de aumento desde la tabla de artículos.';
+  const auto = config?.redondeo_auto;
+  const actual = config?.redondeo_precios == null ? null : Number(config.redondeo_precios);
+  if (config?.redondeo_origen !== 'auto' || !auto) return base;
+  const autoValor = auto.valor == null ? null : Number(auto.valor);
+  if (autoValor !== actual) return base;
+  if (autoValor == null) return `Tus precios no siguen un redondeo fijo, por eso quedó sin redondeo. ${base}`;
+  return `Elegido según tus precios: el ${auto.pct}% de tus ${auto.n} precios son múltiplos de $ ${autoValor.toLocaleString('es-AR')}. Lo podés cambiar.`;
+}
+
+const OPCIONES_REDONDEO = [
+  ...[2, 5, 10, 20, 50, 100, 500, 1000].map((v) => ({ value: v, label: `$ ${v.toLocaleString('es-AR')}` })),
+  { value: '', label: 'Sin redondeo' },
+];
 
 function Card({ children, accent }) {
   const tc = 'var(--color-primary, #3b82f6)';
@@ -197,6 +218,9 @@ export default function ConfigArticulosTab({
 }) {
   const tc = themeColor || 'var(--color-primary, #3b82f6)';
   const [confirmDlg, setConfirmDlg] = React.useState(null);
+  const estados = useEstadoAjustes();
+  // Al cancelar el diálogo, el campo vuelve al valor guardado (se re-monta)
+  const [vueltaCampo, setVueltaCampo] = React.useState(0);
   // Valor guardado en DB — para el indicador visual del chip activo
   const [savedRedondeo, setSavedRedondeo] = React.useState(config?.redondeo_precios ?? null);
   const [savedCostoIdeal, setSavedCostoIdeal] = React.useState(config?.articulos_costo_ideal ?? '');
@@ -212,8 +236,11 @@ export default function ConfigArticulosTab({
   const handleConfirm = () => {
     if (!confirmDlg) return;
     if (confirmDlg.type === 'costo_ideal') {
-      saveConfig('articulos_costo_ideal');
-      setSavedCostoIdeal(config.articulos_costo_ideal);
+      const n = confirmDlg.valor;
+      // El deshacer del costo ideal vive en la campanita (restaura el valor; los objetivos por
+      // bloque que se limpiaron no vuelven), por eso la fila muestra solo «Guardado».
+      estados.correr('costo', () => saveConfig('articulos_costo_ideal', n));
+      setSavedCostoIdeal(String(n));
     } else if (confirmDlg.type === 'redondeo') {
       saveRedondeo();
       setSavedRedondeo(config.redondeo_precios);
@@ -221,146 +248,69 @@ export default function ConfigArticulosTab({
     setConfirmDlg(null);
   }; return (
     <Box>
-      {/* ── General ── */}
+      {/* ── General — lista de ajustes (Diego 15/12/2026, opción A): se guarda solo ── */}
       {!sinUso && (
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card accent>
-              <CardHeader icon={<RestaurantMenuIcon />} title="% costo ideal global" subtitle="Objetivo para recetas de artículos" accent />
-              <CardBody>
-                <Stack spacing={2}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                    Define el % de costo objetivo global. Se puede sobreescribir por agrupación, rubro o artículo individual.
-                  </Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <TextField size="small" type="number"
-                      value={config.articulos_costo_ideal}
-                      onChange={e => setConfig(c => ({ ...c, articulos_costo_ideal: e.target.value }))}
-                      inputProps={{ min: 0, max: 100, step: 0.5 }}
-                      InputProps={{ endAdornment: <InputAdornment position="end"><PercentIcon sx={{ fontSize: 16 }} /></InputAdornment> }}
-                      sx={{ width: 120 }}
-                    />
-                    <Button variant="contained" size="small" disabled={!!saving.articulos_costo_ideal}
-                      startIcon={saving.articulos_costo_ideal ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                      onClick={() => setConfirmDlg({
-                        type: 'costo_ideal',
-                        title: 'Guardar costo ideal global',
-                        body: `Se establecerá ${config.articulos_costo_ideal}% como objetivo de costo para TODOS los artículos del negocio${savedCostoIdeal ? ` (actualmente: ${savedCostoIdeal}%)` : ''}.`,
-                        detail: 'Esto reemplaza cualquier objetivo configurado por agrupación o rubro. Para objetivos específicos por bloque, usá la tabla de artículos.',
-                        severity: 'warning',
-                      })}
-                      sx={{ bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                      {saving.articulos_costo_ideal ? 'Guardando…' : 'Guardar'}
-                    </Button>
-                  </Stack>
-                  {Number(config.articulos_costo_ideal) > 0 && (
-                    <Alert severity="info" sx={{ py: 0.5, fontSize: '0.78rem', borderRadius: 1.5 }}>
-                      Con {config.articulos_costo_ideal}% → precio = Costo ÷ {(Number(config.articulos_costo_ideal) / 100).toFixed(2)}
-                    </Alert>
-                  )}
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
+        <Box sx={{ maxWidth: 980 }}>
+          <GrupoAjustes titulo="Precios">
+            <FilaAjuste icono={<PercentIcon />} titulo="Costo ideal de los artículos"
+              ayuda={Number(config.articulos_costo_ideal) > 0
+                ? `Objetivo de costo sobre el precio: con ${config.articulos_costo_ideal}%, precio sugerido = costo ÷ ${(Number(config.articulos_costo_ideal) / 100).toFixed(2).replace('.', ',')}. Reemplaza los objetivos por agrupación o rubro.`
+                : 'Objetivo de costo sobre el precio. Reemplaza los objetivos por agrupación o rubro.'}
+              estado={estados.estadoDe('costo')}>
+              <CampoAjuste key={`ci-${savedCostoIdeal}-${vueltaCampo}`} valor={savedCostoIdeal} unidad="%" etiqueta="Costo ideal de los artículos"
+                onConfirmar={(n) => setConfirmDlg({
+                  type: 'costo_ideal', valor: n,
+                  title: 'Cambiar el costo ideal',
+                  body: `Se establecerá ${n}% como objetivo de costo para TODOS los artículos del negocio${savedCostoIdeal ? ` (hoy: ${savedCostoIdeal}%)` : ''}.`,
+                  detail: 'Esto reemplaza cualquier objetivo configurado por agrupación o rubro. Para objetivos específicos por bloque, usá la tabla de artículos.',
+                  severity: 'warning',
+                })} />
+            </FilaAjuste>
+            <FilaAjuste icono={<PriceChangeIcon />} titulo="Listas de precios"
+              ayuda="La lista base define el precio de partida; las otras aplican un descuento o recargo sobre ella.">
+              <Button variant="contained" disableElevation onClick={() => setPricelistsModalOpen(true)} sx={sxBotonCeleste}>
+                Configurar listas
+              </Button>
+            </FilaAjuste>
+            <FilaAjuste icono={<TuneIcon />} titulo="Redondeo al aplicar aumentos"
+              ayuda={textoRedondeo(config)}
+              estado={estados.estadoDe('redondeo')}>
+              <SegmentosAjuste opciones={OPCIONES_REDONDEO} valor={config.redondeo_precios == null ? '' : Number(config.redondeo_precios)}
+                disabled={!!saving.redondeo}
+                onElegir={(v) => {
+                  const anterior = config.redondeo_precios ?? null;
+                  const nuevo = v === '' ? null : v;
+                  estados.correr('redondeo', () => saveRedondeo(nuevo),
+                    () => estados.correr('redondeo', () => saveRedondeo(anterior)));
+                }} />
+            </FilaAjuste>
+            <FilaAjuste icono={<FactCheckIcon />} titulo="Avisar antes de aplicar un aumento" ultimo
+              ayuda="Si falta el redondeo o hay precios cargados a mano que se van a pisar, te pregunta antes."
+              estado={estados.estadoDe('aviso')}>
+              <Switch checked={mostrarModalRedondeo !== false} sx={sxSwitchCeleste}
+                inputProps={{ 'aria-label': 'Avisar antes de aplicar un aumento' }}
+                onChange={(e) => {
+                  const val = e.target.checked;
+                  estados.correr('aviso', () => onToggleMostrarModal?.(val),
+                    () => estados.correr('aviso', () => onToggleMostrarModal?.(!val)));
+                }} />
+            </FilaAjuste>
+          </GrupoAjustes>
 
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card>
-              <CardHeader icon={<TuneIcon />} title="Redondeo de precios" subtitle="Al aplicar aumentos masivos" />
-              <CardBody>
-                <Stack spacing={2}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                    Elegí el múltiplo al que se redondean los precios al aplicar un porcentaje de aumento.
-                  </Typography>
-                  <ChipsRedondeo
-                    value={config.redondeo_precios}
-                    savedValue={savedRedondeo}
-                    onChange={v => setConfig(c => ({ ...c, redondeo_precios: v }))}
-                  />
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
-                    <input
-                      type="checkbox"
-                      id="mostrar-modal-redondeo"
-                      checked={!mostrarModalRedondeo}
-                      onChange={(e) => onToggleMostrarModal?.(!e.target.checked)}
-                      style={{ width: 14, height: 14, cursor: 'pointer', accentColor: tc }}
-                    />
-                    <label htmlFor="mostrar-modal-redondeo" style={{ fontSize: '0.8rem', cursor: 'pointer', color: '#555' }}>
-                      No mostrar aviso al aplicar aumentos
-                    </label>
-                  </Box>
-                  {config.redondeo_precios && (
-                    <Alert severity="info" sx={{ py: 0.5, fontSize: '0.78rem', borderRadius: 1.5 }}>
-                      Los precios se redondean al múltiplo de <strong>${config.redondeo_precios}</strong> más cercano.
-                    </Alert>
-                  )}
-                  <Divider />
-                  <Button variant="contained" size="small" disabled={!!saving.redondeo}
-                    startIcon={saving.redondeo ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                    onClick={() => setConfirmDlg({
-                      type: 'redondeo',
-                      title: 'Guardar redondeo',
-                      body: config.redondeo_precios
-                        ? `Se activará el redondeo a $${config.redondeo_precios}${savedRedondeo ? ` (actualmente: $${savedRedondeo})` : ''}.`
-                        : `Se desactivará el redondeo de precios${savedRedondeo ? ` (actualmente: $${savedRedondeo})` : ''}.`,
-                      detail: 'Esto afecta los aumentos masivos aplicados desde la tabla de artículos.',
-                    })}
-                    sx={{ alignSelf: 'flex-start', bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                    {saving.redondeo ? 'Guardando…' : 'Guardar redondeo'}
-                  </Button>
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card>
-              <CardHeader icon={<WarningAmberIcon />} title="Alerta de actualización de ventas" subtitle="Notificación cuando no hay datos recientes" />
-              <CardBody>
-                <Stack spacing={1.5}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                    Si no hay ventas registradas hace más de N días, aparece una alerta en "Gestionar ventas" y en el ícono de configuración.
-                  </Typography>
-                  <Stack direction="row" spacing={1.5} alignItems="center">
-                    <TextField size="small" type="number" label="Días sin datos"
-                      value={config.ventas_alerta_dias}
-                      onChange={e => setConfig(c => ({ ...c, ventas_alerta_dias: e.target.value }))}
-                      inputProps={{ min: 1, max: 365, step: 1 }}
-                      sx={{ width: 150 }}
-                    />
-                    <Button variant="contained" size="small" disabled={!!saving.ventas_alerta_dias}
-                      startIcon={saving.ventas_alerta_dias ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
-                      onClick={() => saveConfig('ventas_alerta_dias')}
-                      sx={{ bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
-                      {saving.ventas_alerta_dias ? 'Guardando…' : 'Guardar'}
-                    </Button>
-                  </Stack>
-                  {Number(config.ventas_alerta_dias) > 0 && (
-                    <Alert severity="warning" sx={{ py: 0.5, fontSize: '0.78rem', borderRadius: 1.5 }}>
-                      Alerta activa: sin ventas en los últimos <strong>{config.ventas_alerta_dias} días</strong>.
-                    </Alert>
-                  )}
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
-
-          {/* Listas de precios: vuelve a la vista del cliente (Diego 15/12/2026) */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Card>
-              <CardHeader icon={<PriceChangeIcon />} title="Listas de precios" subtitle="Lista base y las que aplican un % sobre ella" />
-              <CardBody>
-                <Stack spacing={2}>
-                  <Typography variant="body2" color="text.secondary">
-                    Gestioná las listas de precios del negocio (Lista 1, Lista 2, etc.). La base define el precio de partida; las otras aplican un descuento o recargo sobre esa.
-                  </Typography>
-                  <Box>
-                    <PrimaryBtn icon={<PriceChangeIcon />} label="Configurar listas" onClick={() => setPricelistsModalOpen(true)} tc={tc} />
-                  </Box>
-                </Stack>
-              </CardBody>
-            </Card>
-          </Grid>
-        </Grid>
+          <GrupoAjustes titulo="Avisos">
+            <FilaAjuste icono={<NotificationsActiveIcon />} titulo="Avisarme si no llegan ventas" ultimo
+              ayuda="Si pasan estos días sin ventas registradas, aparece el aviso en Ventas y en ⚙."
+              estado={estados.estadoDe('ventas')}>
+              <CampoAjuste valor={config.ventas_alerta_dias} unidad="días" ancho={130} min={1} max={365}
+                etiqueta="Días sin ventas"
+                onConfirmar={(n) => {
+                  const anterior = config.ventas_alerta_dias;
+                  estados.correr('ventas', () => saveConfig('ventas_alerta_dias', n),
+                    anterior !== '' && anterior != null ? () => estados.correr('ventas', () => saveConfig('ventas_alerta_dias', Number(anterior))) : null);
+                }} />
+            </FilaAjuste>
+          </GrupoAjustes>
+        </Box>
       )}
 
       {/* ── Gestión de artículos ── */}
@@ -511,7 +461,7 @@ export default function ConfigArticulosTab({
       />
 
       {/* Dialog de confirmación */}
-      <Dialog open={!!confirmDlg} onClose={() => setConfirmDlg(null)} maxWidth="xs" fullWidth>
+      <Dialog open={!!confirmDlg} onClose={() => { setConfirmDlg(null); setVueltaCampo(x => x + 1); }} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700, fontSize: '0.95rem', pb: 1 }}>
           {confirmDlg?.title}
         </DialogTitle>
@@ -526,7 +476,7 @@ export default function ConfigArticulosTab({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 2.5, pb: 2, gap: 1 }}>
-          <Button size="small" color="inherit" onClick={() => setConfirmDlg(null)}>Cancelar</Button>
+          <Button size="small" color="inherit" onClick={() => { setConfirmDlg(null); setVueltaCampo(x => x + 1); }}>Cancelar</Button>
           <Button size="small" variant="contained" onClick={handleConfirm}
             sx={{ bgcolor: tc, boxShadow: 'none', '&:hover': { bgcolor: tc, filter: 'brightness(0.9)', boxShadow: 'none' } }}>
             Confirmar

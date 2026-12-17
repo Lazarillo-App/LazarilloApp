@@ -19,6 +19,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { RrhhAPI, negocioActual } from '../servicios/apiRrhh';
+import { showConfirm } from '../servicios/appConfirm';
 import { useBusiness } from '../context/BusinessContext';
 import { useNavigate } from 'react-router-dom';
 import { useBranch } from '../hooks/useBranch';
@@ -44,6 +45,7 @@ import {
   sumarDias,
   idDeSemana,
   startDeId,
+  nroSemana,
   domingoDeHoy,
   rangoLargo,
   etiquetaTipo,
@@ -154,6 +156,7 @@ export default function RrhhCronogramas() {
   // ¿Hay otro negocio de la cartera con empleados? Solo se pregunta si este no tiene nómina.
   const hayNominaOtra = useNominaParaUsar(!!config && !(config.empleados || []).length, activeBusinessId);
   const [turnoSel, setTurnoSel] = useState(null);         // turno en edición ({ turnoId } o { nuevo: true })
+  const [menuEspacio, setMenuEspacio] = useState(false);
   const [espacioSel, setEspacioSel] = useState(null);     // espacio en edición ({ id } o { nuevo: true })
   const [destelloHoy, setDestelloHoy] = useState(false);  // al apretar HOY la columna se ilumina un momento
   const hoyIso = isoDe(new Date());
@@ -167,6 +170,7 @@ export default function RrhhCronogramas() {
   const variasSucursales = branches.length > 1;
   const nombreNegocio = negocioActivo?.name || negocioActivo?.nombre || '';
   const saveTimer = useRef(null);
+  const editadaRef = useRef(null);   // semana que la persona editó (para no pisarla con la repetición)
   const pendienteRef = useRef(null); // { semanaId, body } del guardado programado
   const putEnVuelo = useRef(null);   // promesa del PUT en tránsito
   const filasRef = useRef(filas);
@@ -265,10 +269,10 @@ export default function RrhhCronogramas() {
   };
   const repetirUltima = async (esp, semId) => {
     if (semId < idDeSemana(domingoDeHoy())) return null;
-    const previas = (semanasIdxRef.current || [])
-      .filter((x) => x.espacioId === esp.id && Number(x.semana) < semId).map((x) => Number(x.semana));
-    if (!previas.length) return null;
-    const origen = Math.max(...previas);
+    // Solo repite la semana INMEDIATA anterior (Diego 16/12/2026: pasando rápido las semanas quedaban
+    // cargadas semanas lejanas, una copia de la otra).
+    const origen = semId - 1;
+    if (!(semanasIdxRef.current || []).some((x) => x.espacioId === esp.id && Number(x.semana) === origen)) return null;
     const r = await RrhhAPI.getSemana(origen, esp.id);
     if (!r?.found) return null;
     const fs = filasDeSemana(r.semana);
@@ -310,6 +314,12 @@ export default function RrhhCronogramas() {
             return;
           }
           setFilas(rep.fs);
+          setRepetidaDe(rep.origen);
+          // Se guarda recién si la persona se queda en la semana: pasando de largo no se crea nada.
+          editadaRef.current = null;
+          await new Promise((res) => setTimeout(res, 1500));
+          if (!alive) return;
+          if (editadaRef.current === semanaId) { setSemanaExiste(true); return; } // ya la guarda el autoguardado
           setGuardado('guardando');
           const body = armarBody(rep.fs, startDeId(semanaId));
           const g = await RrhhAPI.putSemana(semanaId, body);
@@ -424,6 +434,7 @@ export default function RrhhCronogramas() {
 
   const programarGuardado = useCallback((filasSnapshot) => {
     setGuardado('pendiente');
+    editadaRef.current = semanaId; // la persona tocó esta semana: la repetición automática no la pisa
     pendienteRef.current = { semanaId, body: armarBody(filasSnapshot), bizId: negocioActual() };
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(guardarAhora, 1200);
@@ -765,7 +776,7 @@ export default function RrhhCronogramas() {
         : [...prev, { espacioId: espacio.id, semana: destino, fechaInicio: startDeId(destino) }]));
       setNuevaSem(null);
       setSemanaId(destino);
-      avisar(`Semana ${String(destino).slice(4)} creada ✓`);
+      avisar(`Semana ${nroSemana(destino)} creada ✓`);
     } catch (e) {
       avisar(e?.data?.message || e.message || 'No se pudo crear la semana.', 'error');
     }
@@ -858,6 +869,13 @@ export default function RrhhCronogramas() {
     if (!cfg) return;
     setEspacioSel(null);
     if (nuevo) { const n = cfg.espacios.find((e) => e.nombre === nombre && !(config?.espacios || []).some((x) => x.id === e.id)); if (n) setEspacioId(n.id); }
+  };
+  // Quitar desde el menú del espacio: confirma y usa el mismo guardado (si tiene días cargados, el servidor no deja).
+  const quitarEspacioId = async (id) => {
+    const e = (config?.espacios || []).find((x) => x.id === id);
+    if ((config?.espacios || []).length <= 1) { avisar('Tiene que quedar al menos un espacio.', 'error'); return; }
+    if (!(await showConfirm(`¿Quitar el espacio ${e?.nombre || ''}? Solo se puede si no tiene días cargados en ningún cronograma.`, { danger: true, confirmText: 'Quitar' }))) return;
+    await guardarEspacios(espaciosActuales().filter((x) => x.id !== id), `Espacio ${e?.nombre || ''} quitado ✓`);
   };
   const quitarEspacio = async () => {
     if ((config?.espacios || []).length <= 1) { avisar('Tiene que quedar al menos un espacio.', 'error'); return; }
@@ -1099,7 +1117,7 @@ export default function RrhhCronogramas() {
           <div style={{ flex: 1 }} />
           <Boton onClick={() => setSemanaId((s) => s - 1)} title="Semana anterior">‹</Boton>
           <div onClick={() => setCalOpen(true)} style={{ textAlign: 'center', cursor: 'pointer', minWidth: 112 }}>
-            <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 13, color: T.text, whiteSpace: 'nowrap' }}>Semana {String(semanaId).slice(4)}</div>
+            <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 13, color: T.text, whiteSpace: 'nowrap' }}>Semana {nroSemana(semanaId)}</div>
             <div style={{ fontFamily: FB, fontSize: 10.5, color: T.text3, whiteSpace: 'nowrap' }}>{rangoCorto(fechaInicio)}</div>
           </div>
           <Boton onClick={() => setSemanaId((s) => s + 1)} title="Semana siguiente">›</Boton>
@@ -1114,7 +1132,8 @@ export default function RrhhCronogramas() {
           {menuCel && (
             <div onClick={() => setMenuCel(false)} style={{ position: 'absolute', right: 0, top: 40, zIndex: 20, background: T.band, border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: T.sombra, padding: 6, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 170 }}>
               <Boton deshabilitado={sinNomina} onClick={() => setPuestosCel(true)}>✎ Puestos</Boton>
-              {espacio && <Boton onClick={() => setEspacioSel({ id: espacio.id })}>✎ {espacio.nombre}</Boton>}
+              {espacio && <Boton onClick={() => setEspacioSel({ id: espacio.id })}>✎ Renombrar {espacio.nombre}</Boton>}
+              {espacio && <Boton peligro onClick={() => quitarEspacioId(espacio.id)}>🗑 Quitar {espacio.nombre}</Boton>}
               <Boton onClick={() => setEspacioSel({ nuevo: true })}>+ Espacio</Boton>
               <Boton deshabilitado={sinNomina || !espacio} onClick={abrirNuevaSemana}>+ Semana</Boton>
               <Boton peligro deshabilitado={sinNomina || !espacio || !semanaExiste} onClick={() => setVaciarOpen(true)}>Vaciar</Boton>
@@ -1137,11 +1156,27 @@ export default function RrhhCronogramas() {
       {!cel && (<>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <div style={{ fontFamily: FT, fontWeight: 800, fontSize: 20, color: T.text, marginRight: 6 }}>Cronogramas</div>
+        {/* Espacios (Diego 16/12/2026): el activo lleva ▾ y abre su menú (Renombrar / Quitar); los otros se eligen. */}
         {(config?.espacios || []).map((e) => (
-          <Boton key={e.id} activo={e.id === espacioId} onClick={() => setEspacioId(e.id)}>{e.nombre}</Boton>
+          <span key={e.id} style={{ position: 'relative', display: 'inline-flex' }}>
+            <Boton activo={e.id === espacioId}
+              onClick={() => (e.id === espacioId ? setMenuEspacio((v) => !v) : (setEspacioId(e.id), setMenuEspacio(false)))}
+              title={e.id === espacioId ? `Renombrar o quitar ${e.nombre}` : `Ver el cronograma de ${e.nombre}`}>
+              {e.nombre}{e.id === espacioId && <span style={{ marginLeft: 5, fontSize: 10 }}>▾</span>}
+            </Boton>
+            {menuEspacio && e.id === espacioId && (
+              <>
+                <div onClick={() => setMenuEspacio(false)} style={{ position: 'fixed', inset: 0, zIndex: 19 }} />
+                <div style={{ position: 'absolute', left: 0, top: 'calc(100% + 4px)', zIndex: 20, background: T.band, border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: T.sombra, padding: 6, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 190 }}>
+                  <Boton onClick={() => { setMenuEspacio(false); setEspacioSel({ id: e.id }); }} title="Cambiarle el nombre">✎ Renombrar</Boton>
+                  <Boton peligro onClick={() => { setMenuEspacio(false); quitarEspacioId(e.id); }}
+                    title={(config?.espacios || []).length <= 1 ? 'Tiene que quedar al menos un espacio' : 'Solo si no tiene días cargados'}>🗑 Quitar {e.nombre}</Boton>
+                </div>
+              </>
+            )}
+          </span>
         ))}
-        {espacio && <Boton onClick={() => setEspacioSel({ id: espacio.id })} title={`Renombrar o quitar ${espacio.nombre}`}>✎</Boton>}
-        <Boton onClick={() => setEspacioSel({ nuevo: true })} title="Agregar un espacio (Canchas, Barra…)">+</Boton>
+        <Boton onClick={() => setEspacioSel({ nuevo: true })} title="Agregar un espacio (Canchas, Barra, Patio…)">+</Boton>
         <div style={{ flex: 1 }} />
         {/* Se guarda solo: sin «Guardado ✓» fijo; aparece mientras guarda y si algo falla (Diego 15/11/2026) */}
         <span style={{ fontFamily: FB, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', marginRight: 4, color: guardado === 'error' ? T.bad : T.text3 }}>
@@ -1159,7 +1194,7 @@ export default function RrhhCronogramas() {
         <Boton onClick={() => setSemanaId((s) => s - 1)} title="Semana anterior">‹</Boton>
         <div onClick={() => setCalOpen(true)} title="Abrir calendario" style={{ textAlign: 'center', minWidth: 250, cursor: 'pointer' }}>
           <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14, color: T.text, whiteSpace: 'nowrap' }}>
-            Semana {String(semanaId).slice(4)} <span style={{ fontSize: 12 }}>📅</span>
+            Semana {nroSemana(semanaId)} <span style={{ fontSize: 12 }}>📅</span>
           </div>
           <div style={{ fontFamily: FB, fontSize: 11.5, color: T.text3, whiteSpace: 'nowrap' }}>{rangoLargo(fechaInicio)}</div>
         </div>
@@ -1209,7 +1244,7 @@ export default function RrhhCronogramas() {
             <div style={{ fontFamily: FB, fontSize: 12.5, color: T.text3, marginBottom: 16 }}>
               Cada fila es una persona por turno: tocás una celda, elegís quién y su puesto, y se guarda solo.
             </div>
-            <span data-tour="crono-armar" style={{ display: 'inline-flex' }}><Boton grande activo onClick={() => setEjemploVisto(true)}>Armar la semana {String(semanaId).slice(4)}</Boton></span>
+            <span data-tour="crono-armar" style={{ display: 'inline-flex' }}><Boton grande activo onClick={() => setEjemploVisto(true)}>Armar la semana {nroSemana(semanaId)}</Boton></span>
           </GrillaEjemplo>
         </div>
       ) : (
@@ -1225,7 +1260,9 @@ export default function RrhhCronogramas() {
             </div>
           )}
 
-          <div ref={refsTour.grilla} style={{ background: T.band, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'auto', maxHeight: cel ? 'calc(100vh - 50px)' : maximizado ? 'calc(100vh - 150px)' : 'calc(100vh - 225px)' }}>
+          {/* Mientras llega otra semana, la anterior se ve atenuada y no se puede tocar (no se carga en la equivocada). */}
+          <div ref={refsTour.grilla} style={{ background: T.band, border: `1px solid ${T.border}`, borderRadius: 14, overflow: 'auto', maxHeight: cel ? 'calc(100vh - 50px)' : maximizado ? 'calc(100vh - 150px)' : 'calc(100vh - 225px)',
+            ...(cargandoSemana ? { opacity: 0.45, pointerEvents: 'none', transition: 'opacity .15s' } : {}) }}>
             <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: cel ? 0 : 980, tableLayout: cel ? 'fixed' : 'auto' }}>
               <thead>
                 <tr>
@@ -1415,7 +1452,7 @@ export default function RrhhCronogramas() {
 
           {sinJornadas.length > 0 ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-              <span style={{ fontFamily: FB, fontSize: 12, color: T.text3, marginRight: 2 }}>Habituales de {espacio?.nombre} sin jornadas en la semana {String(semanaId).slice(4)}:</span>
+              <span style={{ fontFamily: FB, fontSize: 12, color: T.text3, marginRight: 2 }}>Habituales de {espacio?.nombre} sin jornadas en la semana {nroSemana(semanaId)}:</span>
               {sinJornadas.map((e) => <Chip key={e.id} color={T.text3}>{nombreDe(e)}</Chip>)}
             </div>
           ) : sinHistoria ? (

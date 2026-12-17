@@ -708,8 +708,11 @@ export default function Navbar() {
             </Box>
 
 {/* Desktop – links */}
-            <Box sx={{ flexGrow: 1, display: { xs: 'none', md: 'flex' }, flexDirection: 'column', alignItems: 'flex-start', gap: 1, py: 0.75 }}>
-            <Box data-tour="hdr-botonera" sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+            <Box sx={{ flexGrow: 1, minWidth: 0, display: { xs: 'none', md: 'flex' }, flexDirection: 'column', alignItems: 'flex-start', gap: 1, py: 0.75 }}>
+            {/* Nunca en dos renglones (Diego 16/12/2026: «CONECTÁ TU BANCO» se partía y en La Cortada se pisaban):
+                cada botón en una línea; en pantallas más angostas, menos aire y letra un poco más chica. */}
+            <Box data-tour="hdr-botonera" sx={{ display: 'flex', gap: { md: 0.25, lg: 1 }, alignItems: 'center', flexWrap: 'nowrap', minWidth: 0,
+              '& .MuiButton-root': { whiteSpace: 'nowrap', flexShrink: 0, minWidth: 'auto', px: { md: 1, lg: 1.5 }, fontSize: { md: '0.8rem', lg: '0.875rem' } } }}>
               {!celu && botonera}
 
               {isAppAdmin && (

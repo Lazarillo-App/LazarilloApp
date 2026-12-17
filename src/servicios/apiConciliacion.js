@@ -31,6 +31,25 @@ export const ConciliacionAPI = {
     http(`${base(bid)}/maxi${q(suc, `&desde=${desde}&hasta=${hasta}`)}`, { cache: false, timeoutMs: 120000 }),
 };
 
+// Comprobantes de venta anulados en Lazarillo (Diego 15/12/2026, pedido #16): salen de la facturación,
+// la conciliación y las ventas por artículo. Ver Backend/routes/ventasAnuladasRoutes.js.
+const vaBase = (bid) => `/businesses/${bid}/ventas-anuladas`;
+export const VentasAnuladasAPI = {
+  // suc null = todas las sucursales; desde/hasta opcionales (AAAA-MM-DD).
+  listar: (bid, suc, desde, hasta) => {
+    const p = new URLSearchParams();
+    if (suc != null) p.set('sucursal', String(suc));
+    if (desde) p.set('desde', desde);
+    if (hasta) p.set('hasta', hasta);
+    const s = p.toString();
+    return http(`${vaBase(bid)}${s ? '?' + s : ''}`, { cache: false });
+  },
+  detalle: (bid, suc, comprobante, fecha) =>
+    http(`${vaBase(bid)}/detalle${q(suc, `&comprobante=${encodeURIComponent(comprobante)}&fecha=${fecha}`)}`, { cache: false }),
+  anular: (bid, suc, body) => http(`${vaBase(bid)}${q(suc)}`, { method: 'POST', body }),
+  deshacer: (bid, id) => http(`${vaBase(bid)}/${id}/deshacer`, { method: 'POST' }),
+};
+
 // Conexión con Mercado Pago, una por sucursal. En `conectar` la sucursal viaja en el state.
 const mpBase = (bid) => `/businesses/${bid}/mercadopago`;
 export const MercadoPagoAPI = {

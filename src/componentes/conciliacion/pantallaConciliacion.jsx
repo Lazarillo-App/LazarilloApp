@@ -44,7 +44,7 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
             </select>)}
           {fila("Auto-conciliar", "Con esta diferencia o menos, se concilia solo.", margen(autoMargenVal, setAutoMargenVal, autoMargenTipo, setAutoMargenTipo, false))}
           {fila("Sugerencias", "Hasta esta diferencia, te lo propone para que lo revises.", margen(margenVal, setMargenVal, margenTipo, setMargenTipo, true))}
-          {allLoaded && (
+          {!setupOpen && (
             <button type="button" onClick={() => { setSetupOpen(true); cerrar(); }}
               style={{ marginTop: 10, minHeight: 40, padding: "0 12px", borderRadius: 8, border: "1px solid " + C.line2, background: C.white, color: C.txt2, fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
               Subir archivos a mano (sin integración)
@@ -55,7 +55,7 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
     </ConfigSector>
   );
   return (
-    allLoaded && !setupOpen ? config : (
+    !setupOpen ? config : (
 
           <>
             {config}
@@ -116,9 +116,9 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
               </div>
             )}
             {!xlsxReady && <div style={{ marginBottom: 14 }}><span style={{ fontSize: 13.5, color: C.amber }}>⚠️ Falta cargar SheetJS (window.XLSX) para leer archivos.</span></div>}
-            {allLoaded && (
+            {(
               <div style={{ marginBottom: 16, display: "flex", justifyContent: "flex-end" }}>
-                <button onClick={() => setSetupOpen(false)} style={{ fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, padding: "5px 12px", borderRadius: 8, border: "1px solid " + C.line2, background: "transparent", color: C.txt3, cursor: "pointer" }}>▴ Minimizar</button>
+                <button onClick={() => setSetupOpen(false)} style={{ fontFamily: "'Sora',sans-serif", fontWeight: 600, fontSize: 12.5, padding: "5px 12px", borderRadius: 8, border: "1px solid " + C.line2, background: "transparent", color: C.txt3, cursor: "pointer" }}>▴ Cerrar la carga a mano</button>
               </div>
             )}
           </>
@@ -126,7 +126,7 @@ export function renderBarraSuperior({ corte, setCorte, allDates, allLoaded, auto
   );
 }
 
-export function renderCuerpo({ marcarDif, deshacerDia, deshaciendo, saldarMano, destinos, mandarA, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady }) {
+export function renderCuerpo({ marcarDif, deshacerDia, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady }) {
   return (
     result && kpis && view && (
           <>
@@ -155,7 +155,7 @@ export function renderCuerpo({ marcarDif, deshacerDia, deshaciendo, saldarMano, 
             {/* Barra comparativa: sticky para no perderla (ni Conciliar) al scrollear.
                 Se destaca con una sombra celeste más fuerte cuando hay selección. */}
             <div data-keep-sel data-tour="conc-barra" style={{ position: "sticky", top: 8, zIndex: 40, filter: (haySeleccion || hayHighlight) ? "drop-shadow(0 8px 26px rgba(91,194,234,.5))" : "drop-shadow(0 5px 16px rgba(21,33,62,.18))", transition: "filter .18s" }}>
-            <DayCompareBar dia={dayView ? dayCenter : diaFiltro} periodo={!dayView && !diaFiltro} ing={barTotals.ing} ban={barTotals.ban} ctxIng={barTotals.ctxIng} ctxBan={barTotals.ctxBan}
+            <DayCompareBar vista={activeTab} onVista={goTab} dia={dayView ? dayCenter : diaFiltro} periodo={!dayView && !diaFiltro} ing={barTotals.ing} ban={barTotals.ban} ctxIng={barTotals.ctxIng} ctxBan={barTotals.ctxBan}
               refIng={barTotals.refIng} refBan={barTotals.refBan}
               cntIng={barTotals.cntIng} cntBan={barTotals.cntBan} cntIngRef={barTotals.cntIngRef} cntBanRef={barTotals.cntBanRef}
               conc={kpis} onDif={filtrarPorDif} difFiltro={difFiltro} tipsTotal={tipsInfo.total} tipsDia={(dayView && filterV === "pend" && dayCenter) ? (tipsInfo.porDia[dayCenter] || 0) : null}
@@ -165,13 +165,18 @@ export function renderCuerpo({ marcarDif, deshacerDia, deshaciendo, saldarMano, 
               onConciliar={conciliarManual} onLimpiar={hayHighlight ? (() => { setParV(new Set()); setParB(new Set()); }) : limpiarSeleccion} onDesarmar={desarmarCluster} onEditar={editarCluster} detalle={barTotals.detalle} onMarcarDif={marcarDif} />
             {/* Mandar lo tildado a otro PDV (Diego 20/11/2026: transferencias que entraron a la otra sucursal,
                 facturas hechas desde Ramos para San Justo). Solo con selección y si el negocio tiene otro PDV. */}
-            {mandarA && haySeleccion && !hayHighlight && (selIng.size + selBan.size + selCC.size) > 0 && (
+            {(mandarA || anularSel) && haySeleccion && !hayHighlight && (selIng.size + selBan.size + selCC.size) > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "-6px 0 14px", padding: "8px 14px", background: C.white, border: "1px solid " + C.line2, borderRadius: 10 }}>
-                <span style={{ fontSize: 12.5, color: C.txt2, fontWeight: 600 }}>Mandar lo tildado a otro PDV:</span>
-                {destinos.map((d) => (
+                {mandarA && <span style={{ fontSize: 12.5, color: C.txt2, fontWeight: 600 }}>Mandar lo tildado a otro PDV:</span>}
+                {mandarA && destinos.map((d) => (
                   <button key={d.bid + ":" + d.suc} type="button" onClick={() => mandarA(d)} title={"Pasa estos registros a la conciliación de " + d.label}
                     style={{ minHeight: 36, padding: "0 14px", borderRadius: 18, border: "1px solid " + C.celeste, background: "#5BC2EA14", color: C.celesteDeep, fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" }}>{"→ "}{d.label}</button>
                 ))}
+                {/* Anular comprobante (Diego 15/12/2026): un ticket cargado de más en el POS sale de todos lados. */}
+                {anularSel && (
+                  <button type="button" onClick={anularSel} data-tour="conc-anular" title="El ticket no existió (cargado dos veces, por error): sale de la facturación, la conciliación y las ventas por artículo"
+                    style={{ marginLeft: "auto", minHeight: 36, padding: "0 14px", borderRadius: 18, border: "1px solid " + C.red, background: C.white, color: C.red, fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap" }}>Anular comprobante…</button>
+                )}
               </div>
             )}
             </div>

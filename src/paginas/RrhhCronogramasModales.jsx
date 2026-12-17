@@ -17,6 +17,7 @@ import {
   sumarDias,
   idDeSemana,
   startDeId,
+  nroSemana,
   domingoDeHoy,
   TIPOS_FECHA,
   tipoNorm,
@@ -308,7 +309,7 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tildados, licencias]);
 
-  const base = slug(espacio.nombre) + (negocio ? '_' + slug(negocio) : '') + (sucursal ? '_' + slug(sucursal) : '') + '_sem' + String(semanaId).slice(-2);
+  const base = slug(espacio.nombre) + (negocio ? '_' + slug(negocio) : '') + (sucursal ? '_' + slug(sucursal) : '') + '_sem' + String(nroSemana(semanaId)).padStart(2, '0');
   const nombreCrono = 'cronograma_' + base +
     (incluidos.length === (espacio.turnos || []).length ? '' : '_' + incluidos.map((t) => slug(t.nombre)).join('_')) + '.png';
   // Un botón por imagen: cada click es un gesto del usuario (los navegadores bloquean descargas encadenadas).
@@ -416,16 +417,18 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
 
 /* ───────── modal: fecha especial (clic en la cabecera del día) ───────── */
 function ModalFecha({ iso, actual, sucursalNombre, onGuardar, onQuitar, onAbrimos, onCerrar }) {
+  // «Este día cerramos» sobre un feriado heredado (Diego 16/12/2026): queda como Cerrado de la sucursal.
+  const cerramos = () => onGuardar({ fecha: iso, tipo: 'cerrado', nombre: actual?.nombre || 'Cerrado', sumaPromedio: false, fijo: false });
   // Feriado heredado del calendario de Lazarillo: no se edita acá (lo mantiene Lazarillo por zona);
   // se puede marcar «ese día abrimos igual» o cargar un evento propio encima (20/11/2026).
   const [editarPropio, setEditarPropio] = useState(false);
   if (actual?.heredado && !editarPropio) return (
-    <ModalFeriadoHeredado iso={iso} actual={actual} onAbrimos={onAbrimos} onPropio={() => setEditarPropio(true)} onCerrar={onCerrar} />
+    <ModalFeriadoHeredado iso={iso} actual={actual} onAbrimos={onAbrimos} onCerramos={cerramos} onPropio={() => setEditarPropio(true)} onCerrar={onCerrar} />
   );
   return <ModalFechaPropia iso={iso} actual={actual?.heredado ? null : actual} sucursalNombre={sucursalNombre} onGuardar={onGuardar} onQuitar={onQuitar} onCerrar={onCerrar} />;
 }
 
-function ModalFeriadoHeredado({ iso, actual, onAbrimos, onPropio, onCerrar }) {
+function ModalFeriadoHeredado({ iso, actual, onAbrimos, onCerramos, onPropio, onCerrar }) {
   const [guardando, setGuardando] = useState(false);
   const d = new Date(iso + 'T12:00:00');
   const correr = async (fn) => { setGuardando(true); try { await fn(); } finally { setGuardando(false); } };
@@ -434,7 +437,7 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onPropio, onCerrar }) {
   const vispera = tipoNorm(actual.tipo) === 'prefer';
   return (
     <div data-rrhh-modal onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: '#15213E66', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 380, maxWidth: '94vw', background: T.band, borderRadius: 16, boxShadow: T.sombra, padding: 18, border: `1px solid ${T.border}`, boxSizing: 'border-box' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: 560, maxWidth: '94vw', background: T.band, borderRadius: 16, boxShadow: T.sombra, padding: 18, border: `1px solid ${T.border}`, boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 17, color: T.text }}>{DIAS[d.getDay()]} {dd2(d.getDate())}/{dd2(d.getMonth() + 1)}</div>
           <span onClick={onCerrar} style={{ cursor: 'pointer', color: T.text3, fontSize: 18 }}>✕</span>
@@ -450,11 +453,16 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onPropio, onCerrar }) {
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 8, flexWrap: 'wrap' }}>
-          <Boton deshabilitado={guardando} onClick={onPropio}>+ Evento propio</Boton>
+          <Boton deshabilitado={guardando} onClick={onPropio} title="Cargar un evento propio ese día (Día de la Madre, show…)">+ Evento propio</Boton>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Boton onClick={onCerrar}>Cerrar</Boton>
+            <Boton onClick={onCerrar} title="Cerrar sin cambiar nada">Cerrar</Boton>
+            {!actual.abrimos && (
+              <Boton peligro deshabilitado={guardando} onClick={() => correr(onCerramos)}
+                title="El local no abre ese día: el día queda bloqueado en el cronograma">Este día cerramos</Boton>
+            )}
             {!vispera && (
-              <Boton activo deshabilitado={guardando} onClick={() => correr(() => onAbrimos(!actual.abrimos))}>
+              <Boton activo deshabilitado={guardando} onClick={() => correr(() => onAbrimos(!actual.abrimos))}
+                title={actual.abrimos ? 'Que vuelva a contar como feriado' : 'Abren igual: no cuenta como feriado (tampoco en la proyección de ventas)'}>
                 {guardando ? 'Guardando…' : actual.abrimos ? 'Volver a feriado' : 'Este día abrimos'}
               </Boton>
             )}
@@ -539,7 +547,7 @@ const Opcion = ({ titulo, texto, onClick, peligro }) => (
 
 /* ───────── modal: + Semana (crear la siguiente copiando esta) ───────── */
 function ModalNuevaSemana({ info, espacioNombre, onElegir, onCerrar }) {
-  const nro = (id) => String(id).slice(4);
+  const nro = (id) => nroSemana(id);
   return (
     <Marco onCerrar={onCerrar} ancho={420}>
       <TituloModal onCerrar={onCerrar} sub={info ? `${espacioNombre} · se crea a partir de la semana ${nro(info.origen)}. Los feriados no se copian (van por fecha).` : ''}>
@@ -568,7 +576,7 @@ function ModalVaciar({ semanaId, espacioNombre, onElegir, onCerrar }) {
   return (
     <Marco onCerrar={onCerrar} ancho={400}>
       <TituloModal onCerrar={onCerrar} sub="Los feriados y eventos del día no se tocan.">
-        Vaciar semana {String(semanaId).slice(4)} · {espacioNombre}
+        Vaciar semana {nroSemana(semanaId)} · {espacioNombre}
       </TituloModal>
       <Opcion titulo="Vaciar turnos" texto="Las filas quedan reservadas a cada empleado, sin turnos." onClick={() => onElegir('turnos')} peligro />
       <Opcion titulo="Vaciar todo" texto="Las filas quedan libres, sin empleados." onClick={() => onElegir('todo')} peligro />
@@ -649,7 +657,7 @@ function ModalCalendario({ semanaId, creadas, fechasMap, onElegir, onFecha, zona
         const activa = id === semanaId;
         const creada = creadas.has(id);
         return (
-          <div key={id} onClick={() => onElegir(id)} title={`Semana ${String(id).slice(4)}${creada ? ' · con cronograma' : ' · sin cronograma'}`}
+          <div key={id} onClick={() => onElegir(id)} title={`Semana ${nroSemana(id)}${creada ? ' · con cronograma' : ' · sin cronograma'}`}
             style={{ display: 'flex', textAlign: 'center', padding: '4px 0', marginBottom: 3, borderRadius: 8, cursor: 'pointer',
               background: activa ? T.accent + '33' : creada ? T.card : 'transparent', border: `1px solid ${activa ? T.accent : 'transparent'}` }}>
             {Array.from({ length: 7 }, (_, j) => {
