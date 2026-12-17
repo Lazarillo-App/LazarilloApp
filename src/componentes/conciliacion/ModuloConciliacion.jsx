@@ -957,6 +957,7 @@ export default function ModuloConciliacion({
       setFilterV("ok"); setFilterB("ok"); setSubFilterV("all"); setDayView(false);
     }
   }
+
   // conciliar lo seleccionado (se permite aunque no coincidan los totales)
   function conciliarManual() {
     if (!result || (selIng.size === 0 && selBan.size === 0 && selEfec.size === 0 && selCC.size === 0)) return;
@@ -1197,6 +1198,7 @@ export default function ModuloConciliacion({
     listoRef.current = periodoKey;
      
   }, [result, restaurarTick]);
+
   // 3) cada cambio se guarda solo (con una pausa corta para no mandar uno por clic).
   // 19/11 (Diego: «las conciliaciones manuales no las guarda»): antes cada pestaña pisaba el período
   // entero con lo suyo, así que si dos personas (o dos pestañas) trabajaban a la vez, la última que
