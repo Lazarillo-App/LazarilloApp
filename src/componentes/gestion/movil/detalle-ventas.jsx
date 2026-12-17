@@ -125,13 +125,17 @@ const Seccion = ({ children, derecha }) => (
     <span>{children}</span>{derecha && <span style={{ marginLeft: "auto" }}>{derecha}</span>}
   </div>
 );
-function Indicador({ valor, titulo, sub, chico }) {
+// Con onClick abre una hoja con su detalle (Diego 17/12/2026: el ticket promedio por concepto de venta).
+function Indicador({ valor, titulo, sub, chico, onClick }) {
+  const Caja = onClick ? "button" : "div";
   return (
-    <div style={{ border: `1px solid ${BORDE}`, borderRadius: 12, padding: "8px 9px", minWidth: 0 }}>
+    <Caja {...(onClick ? { type: "button", onClick } : {})} style={{ position: "relative", border: `1px solid ${BORDE}`, borderRadius: 12, padding: onClick ? "8px 20px 8px 9px" : "8px 9px", minWidth: 0,
+      ...(onClick ? { textAlign: "left", font: "inherit", color: "inherit", background: "#fff", cursor: "pointer" } : {}) }}>
+      {onClick && <span style={{ position: "absolute", right: 8, top: 7, color: AZUL, fontSize: 15 }}>›</span>}
       <div style={{ fontSize: chico ? 15 : 22, fontWeight: 700, lineHeight: chico ? "25px" : 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontVariantNumeric: "tabular-nums" }}>{valor}</div>
       <div style={{ fontSize: 11.5, color: GRIS, marginTop: 2, whiteSpace: "nowrap" }}>{titulo}</div>
       {sub && <div style={{ fontSize: 11.5, color: GRIS, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontVariantNumeric: "tabular-nums" }}>{sub}</div>}
-    </div>
+    </Caja>
   );
 }
 
@@ -174,7 +178,27 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
   const [filtroAnul, setFiltroAnul] = useState(null);
   const ventas = d.total;
   let encabezado, total, sub, cuerpo;
-  if (tipo === "stock" && !d.stock) {
+  if (tipo === "ticket") {
+    // Ticket promedio por concepto de venta (Diego 17/12/2026): «no es lo mismo la venta mostrador que
+    // la venta de salón ni la venta de socio». Cada concepto con su cantidad, su venta y su promedio.
+    encabezado = "Ticket promedio"; total = d.tickets ? d.total / d.tickets : 0;
+    sub = `${num(d.tickets)} tickets · ${$(d.total)} · todos los conceptos juntos`;
+    const conceptos = d.servicio.filter((s) => s.tickets > 0).map((s) => ({ ...s, prom: s.importe / s.tickets })).sort((a, b) => b.tickets - a.tickets);
+    cuerpo = (<>
+      <Seccion derecha="promedio">Por concepto de venta</Seccion>
+      {conceptos.map((s) => {
+        const pedidos = String(s.tipo).toUpperCase() === "DOMIC";
+        return (
+          <div key={s.tipo} style={{ ...LINEA, flexWrap: "wrap" }}>
+            <span style={{ minWidth: 0, flex: 1 }}>{nombreServicio(s.tipo)}</span>
+            <b style={{ fontSize: 15, whiteSpace: "nowrap" }}>{$(s.prom)}</b>
+            <div style={{ width: "100%", fontSize: 11.5, color: GRIS }}>
+              {[`${num(s.tickets)} ${pedidos ? "pedidos" : "tickets"}`, `${$(s.importe)} (${pct(s.importe, d.total)}% de la venta)`, s.cubiertos > 0 && `${$(s.importe / s.cubiertos)} por cubierto`].filter(Boolean).join(" · ")}
+            </div>
+          </div>);
+      })}
+    </>);
+  } else if (tipo === "stock" && !d.stock) {
     encabezado = "Movimientos de stock"; total = 0; sub = "todavía sin datos para este lugar";
     cuerpo = <Nota>El kit de esta PC todavía no subió los informes 27 y 28.</Nota>;
   } else if (tipo === "stock") {
@@ -427,7 +451,7 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${d.cubiertos > 0 ? 3 : 2}, minmax(0, 1fr))`, gap: 8, marginTop: 10 }}>
         <Indicador valor={num(f ? Math.round(d.tickets * f) : d.tickets)} titulo={f ? "tickets proy." : "tickets"} sub={f ? `real ${num(d.tickets)}` : null} />
         {d.cubiertos > 0 && <Indicador valor={num(f ? Math.round(d.cubiertos * f) : d.cubiertos)} titulo={f ? "cubiertos proy." : "cubiertos"} sub={f ? `real ${num(d.cubiertos)}` : `${$(d.total / d.cubiertos)} c/u`} />}
-        <Indicador valor={$(d.tickets ? d.total / d.tickets : 0)} titulo="por ticket" sub="promedio" chico />
+        <Indicador valor={$(d.tickets ? d.total / d.tickets : 0)} titulo="por ticket" sub="promedio" chico onClick={d.servicio.length > 0 ? () => setHoja("ticket") : undefined} />
       </div>
 
       {/* tira de días del mes */}
@@ -550,8 +574,9 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
           ))}
         </div>
         <div style={{ fontSize: 11.5, color: GRIS, textAlign: "center", marginTop: 8 }}>tocá una tarjeta para ver el detalle</div>
-        {hoja && <HojaRevisar tipo={hoja} d={d} esMes={esMes} tituloPeriodo={tituloPeriodo} mover={mover} sigDeshabilitado={sigDeshabilitado} onCerrar={() => setHoja(null)} />}
       </>)}
+      {/* Las hojas de Revisar y la del ticket promedio (esa se abre desde el indicador, en cualquier pestaña). */}
+      {hoja && (hoja === "ticket" || tab === "revisar") && <HojaRevisar tipo={hoja} d={d} esMes={esMes} tituloPeriodo={tituloPeriodo} mover={mover} sigDeshabilitado={sigDeshabilitado} onCerrar={() => setHoja(null)} />}
     </div>
   );
 }
