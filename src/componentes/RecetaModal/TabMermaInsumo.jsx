@@ -14,6 +14,7 @@ import ConfirmDialog from './ConfirmDialog';
 import ModalAplicarMermaDefault from './ModalAplicarMermaDefault';
 import { useAccess } from '@/context/AccessContext';
 import BorrarMermaEnUsoDialog from './BorrarMermaEnUsoDialog';
+import { coincidePalabras } from '@/utils/buscarTexto';
 
 export default function TabMermaInsumo({ insumoId, businessId, insumoData, desperdicioGlobalPct = 5, todosInsumos = [] }) {
   // Staff: nada con valores de plata (usuaria 10/11). Pesos, %, contenidos y unidades quedan.
@@ -31,7 +32,7 @@ export default function TabMermaInsumo({ insumoId, businessId, insumoData, despe
   const otrosFiltrados = useMemo(() => {
     const q = otrosQuery.trim().toLowerCase();
     return todosInsumos
-      .filter(i => String(i.id) !== String(insumoId) && (!q || (i.nombre || '').toLowerCase().includes(q)))
+      .filter(i => String(i.id) !== String(insumoId) && coincidePalabras(i.nombre, q))
       .slice(0, 50);
   }, [todosInsumos, otrosQuery, insumoId]);
   const [guardando, setGuardando] = useState(false);

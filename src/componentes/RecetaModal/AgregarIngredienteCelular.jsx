@@ -11,6 +11,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import SearchIcon from '@mui/icons-material/Search';
 import { PRIMARY, ON_PRIMARY, canonicalUnit, ordenarInsumosBusqueda, unidadesParaInsumo, unidadesValidasElaborado } from './helpers';
 import { codigoPosArticulo } from '@/utils/codigoArticulo';
+import { coincidePalabras, palabrasDe } from '@/utils/buscarTexto';
 
 const NUM = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const pesos = (v) => `$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -43,7 +44,7 @@ export function unidadInicial(ins) {
   return { unidad: canonicalUnit(ins.unidad_med || ins.medida || 'u'), cantidad: 1 };
 }
 
-export default function AgregarIngredienteCelular({ open, onClose, onAgregar, insumos = [], articulos = [], conArticulos = false, excluirArticuloId }) {
+export default function AgregarIngredienteCelular({ open, onClose, onAgregar, insumos = [], articulos = [], conArticulos = false, excluirArticuloId, excluirInsumoId = null }) {
   const [q, setQ] = useState('');
   const [elegido, setElegido] = useState(null);   // { ins, unidad, val }
   const [guardando, setGuardando] = useState(false);
@@ -52,17 +53,19 @@ export default function AgregarIngredienteCelular({ open, onClose, onAgregar, in
 
   const resultados = useMemo(() => {
     const t = q.trim().toLowerCase();
+    const palabras = palabrasDe(t);   // «pan molde» encuentra «Pan de molde blanco»
     const coincide = (x) => !t
-      || String(x.nombre || '').toLowerCase().includes(t)
+      || coincidePalabras(x.nombre, palabras)
       || String(x.id).includes(t)
       || String(x.codigo_pos || codigoPosArticulo(x.id, x)).includes(t)
       || String(x.codigo_maxi || x.codigo || '').includes(t);
     const arts = conArticulos
       ? (articulos || []).filter((a) => Number(a.id) !== Number(excluirArticuloId) && coincide(a)).slice(0, 30).map((a) => ({ ...a, _tipo: 'articulo' }))
       : [];
-    const ins = ordenarInsumosBusqueda((insumos || []).filter(coincide)).slice(0, 40).map((i) => ({ ...i, _tipo: 'insumo' }));
+    // Un elaborado no puede llevarse a sí mismo.
+    const ins = ordenarInsumosBusqueda((insumos || []).filter((i) => (excluirInsumoId == null || String(i.id) !== String(excluirInsumoId)) && coincide(i))).slice(0, 40).map((i) => ({ ...i, _tipo: 'insumo' }));
     return [...arts, ...ins];
-  }, [q, insumos, articulos, conArticulos, excluirArticuloId]);
+  }, [q, insumos, articulos, conArticulos, excluirArticuloId, excluirInsumoId]);
 
   // Al pasar entre unidad y peso, la cantidad se lleva a la nueva unidad si se puede (1 u de 80 gr ↔ 80 gr);
   // entre kg y gr, igual. Si no hay cómo, queda lo escrito.

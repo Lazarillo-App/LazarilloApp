@@ -10,6 +10,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { insumoReemplazarPreview, insumoReemplazar } from '@/servicios/apiInsumos';
 import { PRIMARY, ON_PRIMARY, fmt, ordenarInsumosBusqueda } from './helpers';
 import FilaResultadoInsumo from './FilaResultadoInsumo';
+import { coincidePalabras } from '@/utils/buscarTexto';
 
 export default function ModalReemplazarInsumo({ insumoId, insumoNombre, businessId, insumos = [], alertaSemanas, onClose, onReemplazado }) {
   const [search, setSearch] = useState('');
@@ -38,7 +39,7 @@ export default function ModalReemplazarInsumo({ insumoId, insumoNombre, business
     return ordenarInsumosBusqueda(
       insumos
         .filter(i => Number(i.id) !== Number(insumoId))
-        .filter(i => (i.nombre || '').toLowerCase().includes(q) || String(i.codigo_maxi || '').includes(q))
+        .filter(i => coincidePalabras(i.nombre, q) || String(i.codigo_maxi || '').includes(q))
     ).slice(0, 20);
   }, [insumos, search, insumoId]);
 
