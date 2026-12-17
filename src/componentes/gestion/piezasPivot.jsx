@@ -18,6 +18,7 @@ import { useEgresosProyeccion, useEquilibrio, useProyeccionIngresos } from '@/ge
 import { usePanelGestion } from '@/gestion/panelContext';
 import { EquilibrioTip, ProyeccionEgresos, ProyeccionIngresos, TipProyectado } from './tooltipsProyeccion';
 import { EquilibrioConfigModal } from './EquilibrioConfig';
+import { FilasFinanciacion } from './Financiacion';
 
 export function PivotLoading() {
   return <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', py: 8 }}><CircularProgress size={32} /></Box>;
@@ -260,6 +261,13 @@ export function KpiBlock({ months, ingresosPorMes, egresosPorMes, ingresosTotal,
         <TableCell colSpan={1 + extra} />
       </TableRow>
       )}
+      {/* Préstamos (Diego 17/12/2026): Financiación en la Financiera, costo financiero en la Económica. */}
+      <FilasFinanciacion
+        months={months}
+        resultadoPorMes={(m) => (ingresosPorMes[m] == null && egresosPorMes[m] == null ? null : (ingresosPorMes[m] ?? 0) - (egresosPorMes[m] ?? 0))}
+        sinTotal={sinTotal}
+        extra={extra}
+      />
     </>
   );
 }

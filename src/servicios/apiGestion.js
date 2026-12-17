@@ -72,6 +72,13 @@ export const GestionAPI = {
   organizarProveedor: (id, concepto) => api(`${base()}/organizar/proveedor/${id}`, { method: 'PUT', body: { concepto } }),
   // «Desde el banco» (19/11/2026): lo que descontó Mercado Pago y todavía no entró al tablero (no suma).
   desdeElBanco: ({ anio, sucursal }) => api(`${base()}/desde-el-banco${qs({ anio, sucursal })}`),
+  // Préstamos (Mercado Pago solos, otros bancos a mano) y su bloque Financiación.
+  prestamos: ({ anio, sucursal }) => api(`${base()}/prestamos${qs({ anio, sucursal })}`),
+  crearPrestamo: (body) => api(`${base()}/prestamos`, { method: 'POST', body }),
+  editarPrestamo: (id, body) => api(`${base()}/prestamos/${id}`, { method: 'PUT', body }),
+  borrarPrestamo: (id) => api(`${base()}/prestamos/${id}`, { method: 'DELETE' }),
+  completarPrestamoMp: (ref, body) => api(`${base()}/prestamos-mp/${encodeURIComponent(ref)}`, { method: 'PUT', body }),
+  detallarCuotaPrestamo: (body) => api(`${base()}/prestamos-cuotas`, { method: 'PUT', body }),
   sinRubro: ({ anio, sucursal }) => api(`${base()}/sin-rubro${qs({ anio, sucursal })}`),
   // body: { concepto } (siempre el mismo) o { alternativas: [{ etiqueta, concepto }, …] } (depende de la compra)
   sinRubroRubroInsumo: (codigo, body) => api(`${base()}/sin-rubro/rubro-insumo/${encodeURIComponent(codigo)}`, { method: 'PUT', body }),
