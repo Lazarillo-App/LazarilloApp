@@ -60,11 +60,11 @@ function BuscadorItem({ insumos, conceptos, onElegir }) {
         </button>))}
     </div>);
 }
-function ImporteCampo({ valor, onCambio, className }) {
+function ImporteCampo({ valor, onCambio, className, placeholder }) {
     const [txt, setTxt] = useState(aTexto(valor));
     const [foco, setFoco] = useState(false);
     const mostrado = foco ? txt : aTexto(valor);
-    return (<input inputMode="decimal" value={mostrado} className={className} onFocus={() => { setTxt(aTexto(valor)); setFoco(true); }} onBlur={() => { setFoco(false); onCambio(r2(aNumero(txt))); }} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setTxt(t); onCambio(r2(aNumero(t))); }}/>);
+    return (<input inputMode="decimal" value={mostrado} placeholder={placeholder} className={className} onFocus={() => { setTxt(aTexto(valor)); setFoco(true); }} onBlur={() => { setFoco(false); onCambio(r2(aNumero(txt))); }} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setTxt(t); onCambio(r2(aNumero(t))); }}/>);
 }
 export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
     const queryClient = useQueryClient();
@@ -97,10 +97,13 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
     const total = est ? totalFactura(est) : 0;
     // Total de la factura, cargado ARRIBA y antes que los renglones (Diego 17/12/2026): los renglones se
     // validan contra este número, no contra su propia suma. Con QR viene del QR.
-    const [objetivo, setObjetivo] = useState(qr?.importe ?? 0);
+    // Arranca vacío (Diego 17/12/2026): el total se carga a mano mirando la factura, aunque haya QR.
+    const [objetivo, setObjetivo] = useState(0);
     const hayObjetivo = objetivo > 0;
     const dif = hayObjetivo ? r2(total - objetivo) : 0;
     const coincide = hayObjetivo && Math.abs(dif) <= 1;
+    // Si el total cargado no da con los renglones, toda la pantalla queda en tono rojizo (Diego 17/12/2026).
+    const noDa = hayObjetivo && !coincide && (est?.registros.length ?? 0) > 0;
     const { data: mediosData } = useMediosPago();
     const medios = mediosParaElegir(mediosData);
     const [pagar, setPagar] = useState(false);
@@ -195,20 +198,20 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
     const opcionesProv = busca.trim().length >= 2
         ? proveedores.filter((p) => normalizarBusqueda(`${p.nombre ?? ""} ${p.razon ?? ""}`).includes(normalizarBusqueda(busca))).slice(0, 8)
         : [];
-    return (<div className="pb-6">
+    return (<div className={`-mx-4 min-h-[calc(100svh-56px)] px-4 pb-6 transition-colors duration-300 ${noDa ? "bg-red-50 dark:bg-red-950/40" : ""}`}>
       {qr && (<div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-[13px] text-emerald-800 dark:text-emerald-300">
           ✓ QR leído: {qr.tipo} {String(qr.ptoVta).padStart(4, "0")}-{String(qr.numero).padStart(8, "0")} · {qr.fecha.split("-").reverse().join("/")} · <b>{$(qr.importe)}</b>
         </div>)}
 
       {/* Queda pegado debajo del header mientras se corrigen los renglones: el color dice si ya da. */}
-      <div className={`sticky z-10 -mx-4 mt-2 border-b px-4 py-2 ${!hayObjetivo || !est?.registros.length ? "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950" : coincide ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950" : "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950"}`} style={{ top: 56 }}>
+      <div className={`sticky z-10 -mx-4 mt-2 border-b px-4 py-2 ${!hayObjetivo || !est?.registros.length ? "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950" : coincide ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950" : "border-red-300 bg-red-100 dark:border-red-900 dark:bg-red-950"}`} style={{ top: 56 }}>
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-zinc-500">Total de<br/>la factura</span>
-          <ImporteCampo valor={objetivo} onCambio={setObjetivo} className={`h-11 min-w-0 flex-1 rounded-xl border-2 bg-white dark:bg-zinc-900 px-3 text-right text-[18px] font-bold tabular-nums ${!hayObjetivo || !est?.registros.length ? "border-zinc-300 dark:border-zinc-600" : coincide ? "border-emerald-500" : "border-red-500"}`}/>
+          <ImporteCampo valor={objetivo} onCambio={setObjetivo} placeholder="Cargá el total" className={`h-11 min-w-0 flex-1 rounded-xl border-2 bg-white dark:bg-zinc-900 px-3 text-right text-[18px] font-bold tabular-nums ${!hayObjetivo || !est?.registros.length ? "border-zinc-300 dark:border-zinc-600" : coincide ? "border-emerald-500" : "border-red-500"}`}/>
         </div>
         {prov && est && est.registros.length > 0 && (<div className="mt-1 flex items-center justify-between gap-2 text-[13px]">
             {!hayObjetivo
-                ? <span className="text-zinc-500">Los renglones suman {$(total)}. Cargá el total para controlarlo.</span>
+                ? <span className="text-zinc-500">Cargá el total que dice la factura para controlar los renglones.</span>
                 : coincide
                     ? <span className="font-semibold text-emerald-700 dark:text-emerald-400">✓ Los renglones dan el total</span>
                     : <span className="font-semibold text-red-700 dark:text-red-400">{dif > 0 ? "Sobran" : "Faltan"} {$(Math.abs(dif))} · suman {$(total)}</span>}
@@ -268,11 +271,6 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
               </div>))}
             <BuscadorItem insumos={insumos} conceptos={conceptos} onElegir={agregarItem}/>
           </div>
-          <div className="mt-2 flex items-center justify-between text-[15px]">
-            <span className="text-zinc-500">Suman los renglones</span>
-            <b className={`tabular-nums ${!hayObjetivo ? "" : coincide ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{$(total)}{hayObjetivo && !coincide ? ` de ${$(objetivo)}` : ""}</b>
-          </div>
-
           <label className="mt-4 flex items-center gap-2.5 text-[15px] font-semibold">
             <input type="checkbox" checked={pagar} onChange={(e) => setPagar(e.target.checked)} className="size-5"/>
             Registrar el pago ahora
@@ -287,6 +285,16 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
             </div>)}
         </>)}
 
+      {/* Abajo de todo, la suma de los renglones contra el total cargado arriba (Diego 17/12/2026). */}
+      {prov && est && est.registros.length > 0 && (<div className={`mt-4 rounded-xl border-2 px-3 py-2.5 ${!hayObjetivo ? "border-zinc-200 dark:border-zinc-700" : coincide ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40" : "border-red-500 bg-white dark:bg-zinc-900"}`}>
+          <div className="flex items-center justify-between text-[15px]">
+            <span className="text-zinc-600 dark:text-zinc-400">Suma de ingredientes y conceptos</span>
+            <b className={`text-[17px] tabular-nums ${!hayObjetivo ? "" : coincide ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{$(total)}</b>
+          </div>
+          {hayObjetivo && (<div className={`mt-0.5 text-right text-[12.5px] ${coincide ? "text-emerald-700 dark:text-emerald-400" : "font-semibold text-red-700 dark:text-red-400"}`}>
+              {coincide ? `✓ Da el total de la factura (${$(objetivo)})` : `${dif > 0 ? "Sobran" : "Faltan"} ${$(Math.abs(dif))} para el total de ${$(objetivo)}`}
+            </div>)}
+        </div>)}
       {error && <div className="mt-3 rounded-xl bg-red-50 dark:bg-red-950/40 px-3 py-2 text-[13px] text-red-700">{error}</div>}
       <button type="button" disabled={guardando || !prov} onClick={() => void guardar()} className="mt-4 h-12 w-full rounded-2xl bg-zinc-900 text-[15px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">
         {guardando ? "Guardando…" : "Guardar factura"}
