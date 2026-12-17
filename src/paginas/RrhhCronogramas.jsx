@@ -1448,6 +1448,7 @@ export default function RrhhCronogramas() {
           diasISO={diasISO}
           fechasMap={fechasMap}
           filas={filas}
+          licencias={licencias}
           empleadosMap={empleadosMap}
           totales={totales}
           avisar={avisar}

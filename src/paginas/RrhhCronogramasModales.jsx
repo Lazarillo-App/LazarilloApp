@@ -116,16 +116,23 @@ function pieImg(ctx, H, logo) {
     ctx.globalAlpha = 0.55; ctx.drawImage(logo, W - P - w, y - h + 1, w, h); ctx.globalAlpha = 1;
   }
 }
-// grupos: [{ turno:{nombre,entrada}, filas:[{ nombre, celdas:{dia:{puesto,hora,colorHora}} }] }] · dias: [{nro, dc, ev}]
+// grupos: [{ turno:{nombre,entrada}, filas:[{ nombre, celdas:{dia:{puesto,hora,colorHora,vacaciones,novedad}} }] }] · dias: [{nro, dc, ev, cerrado}]
 function dibujarCronograma({ titulo, sub, dias, grupos, logo, logoNeg }) {
   const gs = grupos.filter((g) => g.filas.length);
   if (!gs.length) return null;
   const { W, P } = IMG;
-  const NOM = 178; const GAP = 3; const FILA = 30;
+  const NOM = 178; const GAP = 3; const FILA_BASE = 30; const FILA_NOV = 41;
   const colW = (W - P * 2 - NOM - GAP * 7) / 7;
   const hayEv = dias.some((d) => d.ev);
   const DIAS_H = hayEv ? 32 : 22;
-  const H = P + CAB_H + gs.reduce((a, g) => a + 22 + DIAS_H + g.filas.length * (FILA + GAP) + 12, 0) + PIE_H + P;
+  const altoFila = (f) => {
+    for (let j = 0; j < 7; j++) {
+      const c = f.celdas[j];
+      if (!dias[j].cerrado && c && !c.vacaciones && c.novedad && c.novedad.tipo !== 'falto') return FILA_NOV;
+    }
+    return FILA_BASE;
+  };
+  const H = P + CAB_H + gs.reduce((a, g) => a + 22 + DIAS_H + g.filas.reduce((s, f) => s + altoFila(f) + GAP, 0) + 12, 0) + PIE_H + P;
   const { cv, ctx } = lienzo(H);
   cabeceraImg(ctx, titulo, sub, logoNeg);
   let y = P + CAB_H;
@@ -146,6 +153,7 @@ function dibujarCronograma({ titulo, sub, dias, grupos, logo, logoNeg }) {
     }
     y += DIAS_H;
     g.filas.forEach((f, fi) => {
+      const FILA = altoFila(f);
       if (fi % 2 === 1) { ctx.fillStyle = '#FAFBFD'; ctx.fillRect(P, y - 1, W - P * 2, FILA + 2); }
       ctx.textAlign = 'left'; ctx.fillStyle = IMG.ink; ctx.font = "600 12.5px Archivo, sans-serif";
       ctx.fillText(recortar(ctx, titular(f.nombre), NOM - 8), P + 2, y + FILA / 2 + 4.5);
@@ -153,6 +161,22 @@ function dibujarCronograma({ titulo, sub, dias, grupos, logo, logoNeg }) {
         const x = P + NOM + GAP + j * (colW + GAP); const c = f.celdas[j];
         // día cerrado (27/11/2026): no es franco, el local no abre
         if (dias[j].cerrado) { ctx.fillStyle = '#EEF1F5'; rrect(ctx, x, y, colW, FILA, 6); ctx.fill(); ctx.textAlign = 'center'; ctx.fillStyle = '#A9B6C6'; ctx.font = "600 10px Archivo, sans-serif"; ctx.fillText('cerrado', x + colW / 2, y + FILA / 2 + 3.5); continue; }
+        // vacaciones: se muestra «Vacaciones» en lugar del horario habitual para no confundir en la imagen
+        if (c?.vacaciones) {
+          ctx.fillStyle = '#E6F6F6'; rrect(ctx, x, y, colW, FILA, 6); ctx.fill();
+          ctx.strokeStyle = `${VACACIONES.color}55`; ctx.lineWidth = 1; rrect(ctx, x + 0.5, y + 0.5, colW - 1, FILA - 1, 6); ctx.stroke();
+          ctx.textAlign = 'center'; ctx.fillStyle = VACACIONES.color; ctx.font = "700 10.5px Archivo, sans-serif";
+          ctx.fillText('Vacaciones', x + colW / 2, y + FILA / 2 + 3.5);
+          continue;
+        }
+        // ausencia marcada («Faltó»): tampoco debe salir como horario normal
+        if (c?.novedad?.tipo === 'falto') {
+          ctx.fillStyle = '#FDECEC'; rrect(ctx, x, y, colW, FILA, 6); ctx.fill();
+          ctx.strokeStyle = `${c.novedad.color}55`; ctx.lineWidth = 1; rrect(ctx, x + 0.5, y + 0.5, colW - 1, FILA - 1, 6); ctx.stroke();
+          ctx.textAlign = 'center'; ctx.fillStyle = c.novedad.color; ctx.font = "700 10.5px Archivo, sans-serif";
+          ctx.fillText(c.novedad.corto, x + colW / 2, y + FILA / 2 + 3.5);
+          continue;
+        }
         ctx.fillStyle = c ? IMG.celda : IMG.libre; rrect(ctx, x, y, colW, FILA, 6); ctx.fill();
         ctx.textAlign = 'center';
         if (!c) { ctx.fillStyle = '#A9B6C6'; ctx.font = "500 10px Archivo, sans-serif"; ctx.fillText('franco', x + colW / 2, y + FILA / 2 + 3.5); continue; }
@@ -160,9 +184,23 @@ function dibujarCronograma({ titulo, sub, dias, grupos, logo, logoNeg }) {
         // —la propia en su color, si no la del turno— y abajo, chico, el puesto si lo tiene.
         const h = c.hora || g.turno.entrada || 'Trabaja';
         const colH = c.hora ? (c.colorHora || IMG.acc) : IMG.ink;
-        if (c.puesto) {
-          ctx.fillStyle = colH; ctx.font = "700 11.5px Archivo, sans-serif"; ctx.fillText(recortar(ctx, h, colW - 6), x + colW / 2, y + 13);
-          ctx.fillStyle = IMG.acc; ctx.font = "600 9.5px Archivo, sans-serif"; ctx.fillText(recortar(ctx, c.puesto, colW - 8), x + colW / 2, y + 25);
+        if (c.novedad) {
+          ctx.fillStyle = colH; ctx.font = "700 11px Archivo, sans-serif"; ctx.fillText(recortar(ctx, h, colW - 6), x + colW / 2, y + 12);
+          if (c.puesto) {
+            ctx.fillStyle = IMG.acc; ctx.font = "600 9px Archivo, sans-serif"; ctx.fillText(recortar(ctx, c.puesto, colW - 8), x + colW / 2, y + 23);
+          }
+          const badgeTxt = recortar(ctx, c.novedad.corto, colW - 14);
+          ctx.font = "700 8.5px Archivo, sans-serif";
+          const bw = Math.min(colW - 8, ctx.measureText(badgeTxt).width + 10);
+          const bh = 12;
+          const bx = x + (colW - bw) / 2;
+          const by = c.puesto ? y + 26.5 : y + 19;
+          ctx.fillStyle = c.novedad.color; rrect(ctx, bx, by, bw, bh, 4); ctx.fill();
+          ctx.fillStyle = '#FFFFFF'; ctx.fillText(badgeTxt, x + colW / 2, by + 9);
+        } else if (c.puesto) {
+          const yBase = y + (FILA - FILA_BASE) / 2;
+          ctx.fillStyle = colH; ctx.font = "700 11.5px Archivo, sans-serif"; ctx.fillText(recortar(ctx, h, colW - 6), x + colW / 2, yBase + 13);
+          ctx.fillStyle = IMG.acc; ctx.font = "600 9.5px Archivo, sans-serif"; ctx.fillText(recortar(ctx, c.puesto, colW - 8), x + colW / 2, yBase + 25);
         } else {
           ctx.fillStyle = colH; ctx.font = "700 11.5px Archivo, sans-serif"; ctx.fillText(recortar(ctx, h, colW - 6), x + colW / 2, y + FILA / 2 + 4);
         }
@@ -201,7 +239,7 @@ function dibujarFrancos({ titulo, sub, items, logo, logoNeg }) {
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 /* ───────── modal: exportar imagen ───────── */
-function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal = '', logoNegocio = null, semanaId, rango, diasISO, fechasMap, filas, empleadosMap, totales, onCerrar, avisar }) {
+function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal = '', logoNegocio = null, semanaId, rango, diasISO, fechasMap, filas, licencias = [], empleadosMap, totales, onCerrar, avisar }) {
   const [tildados, setTildados] = useState(() => Object.fromEntries((espacio.turnos || []).map((t) => [t.id, true])));
   const [urlCrono, setUrlCrono] = useState(null);
   const [urlFrancos, setUrlFrancos] = useState(null);
@@ -214,6 +252,7 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
       return { nro: new Date(iso + 'T12:00:00').getDate(), dc: DC[j], ev: f ? (f.nombre || etiquetaTipo(f.tipo)) : '',
         cerrado: !!f && !f.abrimos && tipoNorm(f.tipo) === 'cerrado' };
     });
+    const tieneVacaciones = (empId, iso) => Boolean(empId && iso && licencias.some((l) => l.empleadoId === empId && l.desde <= iso && l.hasta >= iso));
     // mismos colores que la grilla: se calculan sobre toda la semana, no solo los turnos tildados
     const colHoras = coloresHorarios(filas, espacio.turnos);
     // en la imagen va el nombre del puesto entero (Encargado, no E); si no está en la lista, el código
@@ -224,9 +263,27 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
       filas: filas.filter((f) => f.turnoId === t.id).map((f) => {
         const celdas = {}; let emp = null;
         Object.entries(f.celdas).forEach(([dia, c]) => {
-          if (c?.empleadoId) { emp = emp || c.empleadoId; const h = horarioDe(c, t); celdas[dia] = { puesto: c.puesto ? (nomPuesto.get(c.puesto) || c.puesto) : null, hora: h, colorHora: h ? colHoras.get(h) : null }; }
+          if (c?.empleadoId) {
+            emp = emp || c.empleadoId;
+            const h = horarioDe(c, t);
+            const nov = c.novedad && NOVEDAD[c.novedad.tipo] ? { tipo: c.novedad.tipo, ...NOVEDAD[c.novedad.tipo] } : null;
+            celdas[dia] = {
+              puesto: c.puesto ? (nomPuesto.get(c.puesto) || c.puesto) : null,
+              hora: h,
+              colorHora: h ? colHoras.get(h) : null,
+              vacaciones: tieneVacaciones(c.empleadoId, diasISO[Number(dia)]),
+              novedad: nov,
+            };
+          }
         });
         const dueno = f.ownerEmpleadoId || emp;
+        if (dueno) {
+          for (let j = 0; j < 7; j++) {
+            if (!celdas[j] && tieneVacaciones(dueno, diasISO[j])) {
+              celdas[j] = { vacaciones: true };
+            }
+          }
+        }
         return dueno ? { nombre: nombreFila(empleadosMap.get(dueno)), celdas } : null;
       }).filter(Boolean),
     }));
@@ -249,7 +306,7 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
     });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tildados]);
+  }, [tildados, licencias]);
 
   const base = slug(espacio.nombre) + (negocio ? '_' + slug(negocio) : '') + (sucursal ? '_' + slug(sucursal) : '') + '_sem' + String(semanaId).slice(-2);
   const nombreCrono = 'cronograma_' + base +
