@@ -14,7 +14,7 @@ import { ImpagasBoton } from './pagos/impagas-boton';
 import { SinCargaBoton } from './pagos/sin-carga-boton';
 import { SinRubroLinea, useSinRubro } from './SinRubro';
 import React, { useMemo, useState } from 'react';
-import { Box, Snackbar, Alert, Menu, MenuItem } from '@mui/material';
+import { Box, Snackbar, Alert, Menu, MenuItem, useMediaQuery } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import { useAnual, useCanasta, useEgresosProyeccion, useEquilibrio, useProyeccionIngresos } from '@/gestion/hooksPanel';
 import { usePanelGestion } from '@/gestion/panelContext';
@@ -71,6 +71,9 @@ export default function KpiTarjetas({ zoom = 1 } = {}) {
 
   // Tickets y $ por ticket del mes cerrado, los del celular (Diego 17/12/2026).
   const tk = useTicketsMes(mc ? `${year}-${String(mc).padStart(2, '0')}` : null);
+  // Con zoom, las tarjetas pasan a dos filas solo si en una no entran: con 115% en una notebook
+  // siguen en una sola fila, como sin zoom (Diego 17/12/2026: «2 filas»).
+  const entraEnUnaFila = useMediaQuery(`(min-width:${Math.round(1200 * zoom)}px)`);
   if (modo !== 'economica' || busquedaActiva) return null;
   const anteriorDic = anualAnt?.meses.find((m) => m.mes === 12) ?? null;
   const t = anual && mc ? tarjetasDelMes(anual.meses, mc, eq ? eq.porMes[mc]?.total ?? 0 : null, mc === 1 ? anteriorDic : undefined,
@@ -104,7 +107,7 @@ export default function KpiTarjetas({ zoom = 1 } = {}) {
   const verCanasta = rc && ver('canasta');
   const anchos = [ver('ventas') && '1fr', ver('equilibrio') && '1fr', ver('resultado') && '1fr', ver('mix') && '1.5fr', verCanasta && '1.1fr'].filter(Boolean);
   const columnas = [`${Math.max(1, anchos.length * 0.7).toFixed(1)}fr`, ...(enCurso ? ['1.4fr'] : []), ...(conMirar ? ['0.95fr'] : [])].join(' ');
-  const ampliado = zoom > 1.05;
+  const ampliado = zoom > 1.05 && !entraEnUnaFila;
   const aviseError = (p) => p.then((err) => { if (err) setAviso(err); });
 
   return (
@@ -142,7 +145,7 @@ export default function KpiTarjetas({ zoom = 1 } = {}) {
                   {t.ventasVsAnterior >= 0 ? '▲' : '▼'} {pc(Math.abs(t.ventasVsAnterior))} vs {MES[(t.mes + 10) % 12].slice(0, 3).toLowerCase()}
                 </Chico>
               )}
-              {tk && <Chico color="text.secondary"><Box component="span" sx={{ whiteSpace: 'nowrap' }}>{Math.round(tk.tickets).toLocaleString('es-AR')} tickets · $ {Math.round(tk.porTicket).toLocaleString('es-AR')} por ticket</Box></Chico>}
+              {tk && <Chico color="text.secondary"><Box component="span" sx={{ whiteSpace: 'nowrap' }}>{Math.round(tk.tickets).toLocaleString('es-AR')} tickets</Box> · <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{fmtMillones(tk.porTicket)} por ticket</Box></Chico>}
             </Tarjeta>}
             {ver('equilibrio') && <Tarjeta titulo="Equilibrio" activa={abierta === 'equilibrio'} onClick={() => toggle('equilibrio')} deshabilitada={!e?.equilibrio}>
               <Grande>{e?.equilibrio != null ? fmtMillones(e.equilibrio) : '—'}</Grande>

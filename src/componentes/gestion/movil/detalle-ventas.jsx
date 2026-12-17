@@ -116,8 +116,8 @@ const Segmento = ({ opciones, valor, onCambio, oscuro }) => (
     ))}
   </div>
 );
-const Flecha = ({ onClick, deshabilitada, children }) => (
-  <button type="button" onClick={onClick} disabled={deshabilitada} aria-label={children === "‹" ? "Anterior" : "Siguiente"}
+const Flecha = ({ onClick, deshabilitada, children, titulo }) => (
+  <button type="button" onClick={onClick} disabled={deshabilitada} title={titulo} aria-label={titulo || (children === "‹" ? "Anterior" : "Siguiente")}
     style={{ width: 30, height: 30, borderRadius: 15, border: `1px solid ${BORDE}`, background: "#fff", color: deshabilitada ? "#d4d4d8" : AZUL, fontSize: 16, cursor: deshabilitada ? "default" : "pointer", flexShrink: 0 }}>{children}</button>
 );
 const Seccion = ({ children, derecha }) => (
@@ -126,10 +126,10 @@ const Seccion = ({ children, derecha }) => (
   </div>
 );
 // Con onClick abre una hoja con su detalle (Diego 17/12/2026: el ticket promedio por concepto de venta).
-function Indicador({ valor, titulo, sub, chico, onClick }) {
+function Indicador({ valor, titulo, sub, chico, onClick, ayuda }) {
   const Caja = onClick ? "button" : "div";
   return (
-    <Caja {...(onClick ? { type: "button", onClick } : {})} style={{ position: "relative", border: `1px solid ${BORDE}`, borderRadius: 12, padding: onClick ? "8px 20px 8px 9px" : "8px 9px", minWidth: 0,
+    <Caja {...(onClick ? { type: "button", onClick, title: ayuda } : {})} style={{ position: "relative", border: `1px solid ${BORDE}`, borderRadius: 12, padding: onClick ? "8px 20px 8px 9px" : "8px 9px", minWidth: 0,
       ...(onClick ? { textAlign: "left", font: "inherit", color: "inherit", background: "#fff", cursor: "pointer" } : {}) }}>
       {onClick && <span style={{ position: "absolute", right: 8, top: 7, color: AZUL, fontSize: 15 }}>›</span>}
       <div style={{ fontSize: chico ? 15 : 22, fontWeight: 700, lineHeight: chico ? "25px" : 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontVariantNumeric: "tabular-nums" }}>{valor}</div>
@@ -336,11 +336,11 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <b style={{ fontSize: 17 }}>{encabezado}</b>
           <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-            <Flecha onClick={() => mover(-1)}>‹</Flecha>
+            <Flecha onClick={() => mover(-1)} titulo="Ver el período anterior">‹</Flecha>
             <span style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap" }}>{tituloPeriodo}</span>
-            <Flecha onClick={() => mover(1)} deshabilitada={sigDeshabilitado}>›</Flecha>
+            <Flecha onClick={() => mover(1)} deshabilitada={sigDeshabilitado} titulo={sigDeshabilitado ? "Todavía no hay datos" : "Ver el período siguiente"}>›</Flecha>
           </span>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" style={{ border: 0, background: "#f4f4f5", borderRadius: 14, width: 28, height: 28, fontSize: 15, color: GRIS, cursor: "pointer", flexShrink: 0 }}>✕</button>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" title="Cerrar" style={{ border: 0, background: "#f4f4f5", borderRadius: 14, width: 28, height: 28, fontSize: 15, color: GRIS, cursor: "pointer", flexShrink: 0 }}>✕</button>
         </div>
         <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4, whiteSpace: "nowrap" }}>{$(total)}</div>
         <div style={{ fontSize: 12, color: GRIS }}>{sub}</div>
@@ -435,9 +435,9 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <Segmento opciones={[["dia", "Día"], ["mes", "Mes"]]} valor={periodo.modo} onCambio={(v) => (v === "mes" ? aMes() : aDia())} oscuro />
         <span style={{ flex: 1 }} />
-        <Flecha onClick={() => mover(-1)}>‹</Flecha>
+        <Flecha onClick={() => mover(-1)} titulo={esMes ? "Mes anterior" : "Día anterior"}>‹</Flecha>
         <b style={{ fontSize: 15, whiteSpace: "nowrap" }}>{tituloPeriodo}</b>
-        <Flecha onClick={() => mover(1)} deshabilitada={sigDeshabilitado}>›</Flecha>
+        <Flecha onClick={() => mover(1)} deshabilitada={sigDeshabilitado} titulo={sigDeshabilitado ? "Todavía no hay datos" : esMes ? "Mes siguiente" : "Día siguiente"}>›</Flecha>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 12, gap: 8 }}>
         <b style={{ fontSize: 26, whiteSpace: "nowrap" }}>{$(f ? d.total * f : d.total)}</b>
@@ -452,7 +452,7 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${d.cubiertos > 0 ? 3 : 2}, minmax(0, 1fr))`, gap: 8, marginTop: 10 }}>
         <Indicador valor={num(f ? Math.round(d.tickets * f) : d.tickets)} titulo={f ? "tickets proy." : "tickets"} sub={f ? `real ${num(d.tickets)}` : null} />
         {d.cubiertos > 0 && <Indicador valor={num(f ? Math.round(d.cubiertos * f) : d.cubiertos)} titulo={f ? "cubiertos proy." : "cubiertos"} sub={f ? `real ${num(d.cubiertos)}` : `${$(d.total / d.cubiertos)} c/u`} />}
-        <Indicador valor={$(d.tickets ? d.total / d.tickets : 0)} titulo="por ticket" sub="promedio" chico onClick={d.servicio.length > 0 ? () => setHoja("ticket") : undefined} />
+        <Indicador valor={$(d.tickets ? d.total / d.tickets : 0)} titulo="por ticket" sub="promedio" chico onClick={d.servicio.length > 0 ? () => setHoja("ticket") : undefined} ayuda="Ver el ticket promedio por concepto de venta" />
       </div>
 
       {/* tira de días del mes */}
@@ -462,7 +462,7 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
           const fecha = `${mesAct}-${pad(n)}`;
           const futuro = fecha > d.ultimoDia;
           return (
-            <button key={n} type="button" disabled={futuro} onClick={() => setPeriodo({ modo: "dia", dia: fecha, mes: null })} aria-label={`Día ${n}`}
+            <button key={n} type="button" disabled={futuro} onClick={() => setPeriodo({ modo: "dia", dia: fecha, mes: null })} aria-label={`Día ${n}`} title={futuro ? undefined : `Ver el día ${n}`}
               style={{ flex: 1, height: "100%", border: 0, padding: 0, background: "none", display: "flex", alignItems: "flex-end", cursor: futuro ? "default" : "pointer" }}>
               <i style={{ display: "block", width: "100%", height: v > 0 ? `${Math.max(6, (v / maxDia) * 100)}%` : 2, borderRadius: "2px 2px 0 0", background: diaSel === n ? "#0284c7" : v > 0 ? "#bae6fd" : "#f4f4f5" }} />
             </button>
