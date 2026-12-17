@@ -95,6 +95,7 @@ import AgregarIngredienteCelular from './AgregarIngredienteCelular';
 import RecetaConsultaCelular from './RecetaConsultaCelular';
 import ComprasInsumoCelular from './ComprasInsumoCelular';
 import RecetaServicio from './RecetaServicio';
+import { coincidePalabras } from '@/utils/buscarTexto';
 
 /* ════════════════════════════════════════
    MODAL PRINCIPAL
@@ -618,8 +619,9 @@ export default function RecetaModal({
       // búsqueda "cargaran lento por etapas" en vez de aparecer al instante.
       const insumosItems = ordenarInsumosBusqueda(
         insumos.filter(i =>
-          Number(i.id) !== Number(articulo?.id) && (
-            (i.nombre || '').toLowerCase().includes(term) ||
+          // Solo en un elaborado el insumo es «él mismo»; en un artículo los ids son de otra tabla.
+          (!(modoInsumo || esElaborado) || Number(i.id) !== Number(articulo?.id)) && (
+            coincidePalabras(i.nombre, term) ||
             String(i.id).includes(term) ||
             String(i.codigo_maxi || i.codigo_mostrar || '').toLowerCase().includes(term)
           )
@@ -647,7 +649,7 @@ export default function RecetaModal({
     } finally {
       setLupaLoading(false);
     }
-  }, [businessId, insumos, articulo?.id]);
+  }, [businessId, insumos, articulo?.id, modoInsumo, esElaborado]);
 
   // Botón compartido "Receta / Compras" (selector de entrada) y resolución automática
   // en cascada: MISMO criterio en los dos lugares — antes el selector usaba
@@ -2921,7 +2923,8 @@ export default function RecetaModal({
           )}
           {consultaCel && agregarCelOpen && (
             <AgregarIngredienteCelular open onClose={() => setAgregarCelOpen(false)} onAgregar={agregarIngredienteCel}
-              insumos={insumos} articulos={allArticulos} conArticulos={promoMode || modoPromoNueva} excluirArticuloId={articulo?.id} />
+              insumos={insumos} articulos={allArticulos} conArticulos={promoMode || modoPromoNueva} excluirArticuloId={articulo?.id}
+              excluirInsumoId={(modoInsumo || esElaborado) ? articulo?.id : null} />
           )}
           {/* Artículo creado en Lazarillo: sin código del POS, o sin elegir qué nombre queda al vincular
               (Diego 07/12/2026). En la Ficha lo resuelve el campo «Cód. del POS». */}
@@ -3410,6 +3413,7 @@ export default function RecetaModal({
                               index={realIndex}
                               gridTemplate={gridIngredientes}
                               esPromo={promoMode || modoPromoNueva}
+                              excluirInsumoId={(modoInsumo || esElaborado) ? articulo?.id : null}
                               getPrecioSinPromo={getPrecioSinPromo}
                               colorSinPromo={colorSinPromo}
                               objetivoReceta={pctCostoIdeal}

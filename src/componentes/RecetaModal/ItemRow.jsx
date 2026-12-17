@@ -17,6 +17,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import TuneIcon from '@mui/icons-material/Tune';
 import { insumoEquivalenciasList, insumoMermasList, insumoUpdate, insumoDeshacerCostoManual, insumoRecargoAlcance, insumoRecargo } from '@/servicios/apiInsumos';
 import { codigoPosArticulo } from '@/utils/codigoArticulo';
+import { coincidePalabras, palabrasDe } from '@/utils/buscarTexto';
 import { sanitizeDecimal } from '@/utils/decimales';
 import {
   PRIMARY, UNIDADES, TIPO_COSTO_OPTS, fmt, fmtDate, stepCantidad,
@@ -42,6 +43,8 @@ export default function ItemRow({
   allArticulos = [],
   objetivoReceta = 30,
   articuloId,
+  // Elaborado que se está costeando: no puede elegirse como ingrediente de sí mismo (Diego 17/12/2026).
+  excluirInsumoId = null,
   businessId,
   insumosBizId,
   onOpenRecetaElaborado,
@@ -234,12 +237,14 @@ export default function ItemRow({
 
   const filtrados = useMemo(() => {
     const q = search.trim().toLowerCase();
+    // Por palabras sueltas, en cualquier orden y sin tildes: «pan molde» encuentra «Pan de molde blanco».
+    const palabras = palabrasDe(q);
 
     // ── Buscador GENERAL: artículos + insumos juntos, con etiqueta _tipo ──
     // Artículos (excluyendo el propio dueño de la receta)
     let arts = !esPromo ? [] : (q
       ? allArticulos.filter(a =>
-        a.nombre?.toLowerCase().includes(q) ||
+        coincidePalabras(a.nombre, palabras) ||
         String(a.id).includes(q) ||
         codigoPosArticulo(a.id, a).includes(q))
       : [...allArticulos])
@@ -260,13 +265,15 @@ export default function ItemRow({
       });
     }
 
-    let list = q
+    let list = (q
       ? insumos.filter(i =>
-        i.nombre?.toLowerCase().includes(q) ||
+        coincidePalabras(i.nombre, palabras) ||
         String(i.id).includes(q) ||
         String(i.codigo_maxi || '').includes(q)
       )
-      : [...insumos];
+      : [...insumos])
+      // Un elaborado no puede llevarse a sí mismo.
+      .filter(i => excluirInsumoId == null || String(i.id) !== String(excluirInsumoId));
 
     // Filtro "solo con compras"
     if (soloConCompras) {
@@ -322,7 +329,7 @@ export default function ItemRow({
     // esté vacía de resultados para poder dar de alta uno.
     const crearOpcion = { _tipo: 'crear', id: '__crear_insumo__' };
     return [crearOpcion, ...arts.slice(0, 30), ...insumosTag];
-  }, [insumos, search, soloConCompras, allArticulos, articuloId, esPromo, item.supplyId]);
+  }, [insumos, search, soloConCompras, allArticulos, articuloId, esPromo, item.supplyId, excluirInsumoId]);
 
   // "Crear insumo nuevo" queda siempre primero en la lista, pero el foco por
   // defecto no debe caer ahí: si hay resultados reales, el índice 1 (el primer
