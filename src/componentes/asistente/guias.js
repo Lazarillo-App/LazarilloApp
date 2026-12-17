@@ -12,7 +12,7 @@ const IA_ACTIVA = iaHabilitadaEnEntorno();
 
 export const GUIAS = [
   { id: 'tabla_articulos', grupo: 'Recetas', titulo: 'Artículos', detalle: 'Ventas, costo, precio, objetivo y nuevo precio', ruta: '/menu', sectores: ['lateral', 'tabla', 'barra', 'header'], claves: 'carta precios precio nuevo objetivo costo rentabilidad ventas agrupación rubro listas pendientes marcar columnas' },
-  { id: 'tabla_insumos', grupo: 'Recetas', titulo: 'Insumos', detalle: 'Agrupar, cargar y revisar los insumos', ruta: '/insumos', sectores: ['lateral', 'tabla', 'barra', 'header'], claves: 'compras mercadería elaborado marcar listas pendientes rubro unidad agrupar' },
+  { id: 'tabla_insumos', grupo: 'Recetas', titulo: 'Insumos', detalle: 'Agrupar, cargar y revisar los insumos', ruta: '/insumos', sectores: ['lateral', 'tabla', 'barra', 'header'], claves: 'compras mercadería elaborado marcar listas pendientes rubro unidad agrupar a revisar desfasaje consumo teórico recetas' },
   { id: 'food_cost', grupo: 'Recetas', titulo: 'Food cost', detalle: 'Qué es, cómo se calcula y cómo armarlo por área', ruta: '/menu', claves: 'costo de mercadería porcentaje área bebidas comidas configurar compras ventas' },
   { id: 'crear_insumo', grupo: 'Recetas', titulo: 'Crear un insumo', detalle: 'Nombre, rubro, unidad y precio', ruta: '/insumos', claves: 'alta insumo nuevo cargar producto precio unidad' },
   { id: 'menu_accion', grupo: 'Recetas', titulo: 'Acciones de un artículo', detalle: 'Editar, mover, armar una promo o discontinuar', ruta: '/menu', claves: 'editar mover promo promoción combo discontinuar menú tres puntos' },
