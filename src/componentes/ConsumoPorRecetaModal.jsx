@@ -48,6 +48,7 @@ export default function ConsumoPorRecetaModal({ open, onClose, businessId, insum
   const fila = data?.fila || consumo || null;
   const u = unidadDe(data?.insumo?.unidad || fila?.unidad || insumo?.unidad_med);
   const recetas = data?.recetas || [];
+  const eq = data?.insumo?.equivalencia?.en_unidad > 0 ? data.insumo.equivalencia : null;
   const cuentan = recetas.filter((r) => (r.vendidas || 0) + (r.salidas || 0) > 0);
   const soloSinPrecio = recetas.filter((r) => !((r.vendidas || 0) + (r.salidas || 0) > 0) && r.sin_precio > 0);
   const maxPct = Math.max(1, ...cuentan.map((r) => Math.abs(r.pct || 0)));
@@ -95,7 +96,7 @@ export default function ConsumoPorRecetaModal({ open, onClose, businessId, insum
               <Box sx={{ py: 3, color: '#64748b' }}>Ninguna receta usó este insumo en el período.</Box>
             ) : (
               <Box sx={{ overflowX: 'auto' }}>
-                <Table size="small" sx={{ '& th': { fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '.03em' } }}>
+                <Table size="small" sx={{ '& th': { fontSize: '0.72rem', color: 'var(--on-primary, #fff)', textTransform: 'uppercase', letterSpacing: '.03em' } }}>
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ px: 1 }}>Receta</TableCell>
@@ -130,7 +131,15 @@ export default function ConsumoPorRecetaModal({ open, onClose, businessId, insum
                           {fmtU(r.vendidas)}
                           {r.salidas > 0 && <Box component="span" sx={{ display: 'block', fontSize: '0.7rem', color: '#94a3b8' }}>{fmtU(r.vendidas)} + {fmtU(r.salidas)} salidas</Box>}
                         </TableCell>
-                        <TableCell align="right" sx={celda}>{fmt(r.por_unidad, u, 3)}</TableCell>
+                        <TableCell align="right" sx={celda}>
+                          {fmt(r.por_unidad, u, 3)}
+                          {/* Traducido a la equivalencia del insumo: 0,071 u de pan = 1 rodaja (Diego 17/12/2026). */}
+                          {eq && r.por_unidad != null && (
+                            <Box component="span" sx={{ display: 'block', fontSize: '0.7rem', color: '#94a3b8' }}>
+                              ≈ {fmtU(r.por_unidad / eq.en_unidad)} {eq.nombre.toLowerCase()}
+                            </Box>
+                          )}
+                        </TableCell>
                         <TableCell align="right" sx={{ ...celda, fontWeight: 700, color: (r.unidades || 0) < 0 ? '#2563eb' : '#15213E' }}>{fmt(r.unidades, u)}</TableCell>
                         <TableCell sx={{ px: 1, py: 0.75 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
