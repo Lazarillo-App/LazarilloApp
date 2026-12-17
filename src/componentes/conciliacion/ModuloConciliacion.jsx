@@ -678,6 +678,7 @@ export default function ModuloConciliacion({
       if (siguiente) setDayCenter(siguiente);
     }
   }, [sugerencias]);
+
   // aplicar una sugerencia = conciliar ese par como manual
   function aplicarSugerencia(s) {
     if (!result) return;
@@ -916,6 +917,7 @@ export default function ModuloConciliacion({
     return result.B.filter((b) => parB.has(b.id)).reduce((a, b) => a + b.imp, 0);
   }, [result, parB]);
   const hayHighlight = filterV !== "pend" && (parV.size > 0 || parB.size > 0);
+
   // toggles de selección (multi, ambos lados)
   function toggleIng(id) { setSelIng((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
   function toggleBan(id) { setSelBan((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
