@@ -233,6 +233,8 @@ const InsumosTable = forwardRef(function InsumosTable({
   // «A revisar» (16/12/2026, #236): Map id → fila de GET …/gestion/insumos/consumo, y los adicionados a $ 0.
   consumoRevisar = null,
   sinPrecioRevisar = null,
+  // Tocar «Según recetas» abre cuánto aportó cada receta (Diego 17/12/2026).
+  onOpenConsumoRecetas,
   onOpenGroupModalForInsumo,
   onCreateGroupFromRubro,
   rubrosMap = new Map(),
@@ -1094,7 +1096,8 @@ const InsumosTable = forwardRef(function InsumosTable({
             sub: `${c.ciclo} · ${p > 0 ? 'se compró de más' : 'las recetas piden más'}`,
             medio: `${d > 0 ? '+' : '−'}${fmtCelular(Math.abs(d), 0)}`,
             pct: `${p > 0 ? '+' : '−'}${Math.abs(Math.round(p)).toLocaleString('es-AR')} %`,
-            onClick: () => onOpenRecetaElaborado?.(r),
+            // En «A revisar» tocar la fila abre el detalle por receta (Diego 17/12/2026).
+            onClick: () => (onOpenConsumoRecetas ? onOpenConsumoRecetas(r, c) : onOpenRecetaElaborado?.(r)),
           };
         });
       return (
@@ -1208,7 +1211,7 @@ const InsumosTable = forwardRef(function InsumosTable({
                 const ayuda = {
                   rv_ciclo: 'Cada cuánto se compra. Cada insumo se compara en sus últimos 3 ciclos, hasta donde su proveedor tiene cargado.',
                   rv_comprado: 'Lo comprado en el período del insumo, en su unidad de compra.',
-                  rv_recetas: 'Lo que tendrían que haber usado las recetas: vendido + salidas de stock × receta, con elaborados, desperdicio y mermas.',
+                  rv_recetas: 'Lo que tendrían que haber usado las recetas: vendido + salidas de stock × receta, con elaborados, desperdicio y mermas. Tocá el número para ver cuánto usó cada receta.',
                   rv_dif: 'Comprado − según recetas. Arriba: se compró de más. Abajo: las recetas piden más de lo que se compró.',
                 }[col.id];
                 return (
@@ -1710,7 +1713,19 @@ const InsumosTable = forwardRef(function InsumosTable({
                             );
                           }
                           if (col.id === 'rv_comprado') return <div key={col.id} style={celda}>{n(c.comprado)}</div>;
-                          if (col.id === 'rv_recetas') return <div key={col.id} style={celda}>{n(c.segun_recetas)}</div>;
+                          if (col.id === 'rv_recetas') {
+                            if (!onOpenConsumoRecetas) return <div key={col.id} style={celda}>{n(c.segun_recetas)}</div>;
+                            return (
+                              <div key={col.id} style={celda}>
+                                <span role="button" tabIndex={0} title="Ver cuánto usó cada receta"
+                                  onClick={(e) => { e.stopPropagation(); onOpenConsumoRecetas(r, c); }}
+                                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenConsumoRecetas(r, c); } }}
+                                  style={{ cursor: 'pointer', color: '#2492C8', textDecoration: 'underline', textDecorationStyle: 'dotted', textUnderlineOffset: 3 }}>
+                                  {n(c.segun_recetas)}
+                                </span>
+                              </div>
+                            );
+                          }
                           const pct = Number(c.diferencia_pct || 0);
                           const deMas = pct > 0;
                           const color = deMas ? '#c2410c' : '#2563eb';

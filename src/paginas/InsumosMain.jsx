@@ -63,6 +63,7 @@ import RecetaModal from '../componentes/RecetaModal';
 import { InsumoNuevoModal, ArticuloNuevoModal } from '../componentes/configuracion/ABMModals';
 import EditarItemModal from '../componentes/EditarItemModal';
 import UploadArticulosModal from '../componentes/UploadArticulosModal';
+import ConsumoPorRecetaModal from '../componentes/ConsumoPorRecetaModal';
 import { useGlobalSearchOptions } from '@/hooks/useGlobalSearchOptions';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -152,6 +153,8 @@ export default function InsumosMain() {
   const { firstDate: firstDateCompras, loadingFirst: loadingFirstCompras } =
     useFirstDate(businessId, 'purchases', effectiveBranchIdForFirst, firstDateKey);
   const [recetaInsumoModal, setRecetaInsumoModal] = useState(null);
+  // «A revisar»: detalle de «Según recetas» por receta (Diego 17/12/2026). { insumo, consumo }
+  const [consumoRecetasModal, setConsumoRecetasModal] = useState(null);
 
   // Ojito «solo con compras»: arranca ACTIVO la primera vez; después recuerda la última
   // elección (apagado o prendido) en este navegador (Diego 11/11).
@@ -1838,7 +1841,7 @@ export default function InsumosMain() {
     'tabla_insumos', pasosIns.length,
     // Espera a que lleguen los insumos: si no, la guía arrancaba sobre la tabla vacía (Diego 14/11/2026).
     !isStaff && !!businessId && barraGestion.paginaActiva === 'insumos' && insumosListData !== undefined
-      && !nuevoInsumoOpen && !insumoEditando && !recetaInsumoModal && !groupModalOpen
+      && !nuevoInsumoOpen && !insumoEditando && !recetaInsumoModal && !consumoRecetasModal && !groupModalOpen
       && !uploadInsumosOpen && !uploadComprasOpen && !uploadRubrosOpen,
     // «Hacerlo ahora» solo si el último paso es «+ Agregar» (por sector puede terminar en otro).
     { siguiente: pasosIns[pasosIns.length - 1]?.k === 'agregar' ? { id: 'crear_insumo', label: 'Cargar un insumo ahora' } : undefined },
@@ -1972,6 +1975,7 @@ export default function InsumosMain() {
             altasNuevos={altasNuevosIns}
             consumoRevisar={consumoRevisar}
             sinPrecioRevisar={consumoData?.sinPrecio || null}
+            onOpenConsumoRecetas={(insumo, consumo) => setConsumoRecetasModal({ insumo, consumo })}
             branches={veMontos && activeBranchFilter?.mode === 'all' ? (rawBranches || []) : []}
             comprasMapByBranch={comprasMapByBranch}
             rows={tableRowsFiltrados}
@@ -2150,6 +2154,17 @@ export default function InsumosMain() {
         onClose={() => setUploadArticulosOpen(false)}
         businessId={businessId}
       />
+
+      {consumoRecetasModal && (
+        <ConsumoPorRecetaModal
+          open={!!consumoRecetasModal}
+          onClose={() => setConsumoRecetasModal(null)}
+          businessId={resolvedBizId}
+          insumo={consumoRecetasModal.insumo}
+          consumo={consumoRecetasModal.consumo}
+          hasta={consumoData?.hasta || null}
+        />
+      )}
 
       {recetaInsumoModal && (
         <RecetaModal
