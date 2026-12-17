@@ -41,10 +41,13 @@ function CantidadCampo({ registro, onCambio, className }) {
 function BuscadorItem({ insumos, conceptos, onElegir }) {
     const [q, setQ] = useState("");
     const n = normalizarBusqueda(q.trim());
+    // Por palabras sueltas, en cualquier orden: «pan molde» encuentra «Pan de molde blanco» (Diego 17/12/2026).
+    const palabras = q.trim().split(/\s+/).map(normalizarBusqueda).filter(Boolean);
+    const coincide = (texto) => { const t = normalizarBusqueda(texto); return palabras.every((p) => t.includes(p)); };
     const opciones = n.length >= 2
         ? [
-            ...insumos.filter((i) => !i.discontinuado && normalizarBusqueda(`${i.nombre ?? ""} ${i.codigo ?? ""}`).includes(n)).map((i) => ({ tipo: "insumo", clave: `i${i.codigo}`, nombre: i.nombre, sub: i.medida || "", item: i })),
-            ...conceptos.filter((c) => !c.discontinuado && normalizarBusqueda(`${c.nombre ?? ""} ${c.rubro ?? ""}`).includes(n)).map((c) => ({ tipo: "concepto", clave: `c${c.codigo}`, nombre: c.nombre, sub: c.rubro || "", item: c })),
+            ...insumos.filter((i) => !i.discontinuado && coincide(`${i.nombre ?? ""} ${i.codigo ?? ""}`)).map((i) => ({ tipo: "insumo", clave: `i${i.codigo}`, nombre: i.nombre, sub: i.medida || "", item: i })),
+            ...conceptos.filter((c) => !c.discontinuado && coincide(`${c.nombre ?? ""} ${c.rubro ?? ""}`)).map((c) => ({ tipo: "concepto", clave: `c${c.codigo}`, nombre: c.nombre, sub: c.rubro || "", item: c })),
         ]
             // Primero lo que empieza con lo tipeado.
             .sort((a, b) => (normalizarBusqueda(b.nombre ?? "").startsWith(n) - normalizarBusqueda(a.nombre ?? "").startsWith(n)) || String(a.nombre).localeCompare(String(b.nombre), "es"))
