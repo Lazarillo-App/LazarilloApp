@@ -151,6 +151,42 @@ function CuentaMovs({ cuenta, diaFoco }) {
       </span>
     );
   };
+  // Cobranzas del mismo día agrupadas (Diego 17/12/2026: «que me agrupe los pagos del cliente del mismo día y si
+  // quiero lo apertura, así veo el total pagado»). Solo con el orden por fecha; con otro orden van sueltas.
+  const [diasAb, setDiasAb] = React.useState(new Set());
+  const itemsC = (() => {
+    if (sC.k !== "fecha") return listC.map((k) => ({ k }));
+    const out = []; let i = 0;
+    while (i < listC.length) {
+      let j = i; while (j < listC.length && listC[j].fecha === listC[i].fecha) j++;
+      const grupo = listC.slice(i, j);
+      if (grupo.length > 1) {
+        const f = grupo[0].fecha;
+        const ab = diasAb.has(f) || (selComp && grupo.some((k) => nComp(k.paga) === selComp));
+        out.push({ hdr: true, fecha: f, n: grupo.length, total: grupo.reduce((a, k) => a + k.imp, 0), ab });
+        if (ab) grupo.forEach((k) => out.push({ k, sangria: true }));
+      } else out.push({ k: grupo[0] });
+      i = j;
+    }
+    return out;
+  })();
+  const hdrC = (it) => (
+    <div key={"d" + it.fecha} data-foco={it.fecha === diaFoco ? "1" : undefined} onClick={() => setDiasAb((st) => { const n = new Set(st); n.has(it.fecha) ? n.delete(it.fecha) : n.add(it.fecha); return n; })}
+      title={it.ab ? "Cerrar" : "Ver cada pago"}
+      style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12.5, cursor: "pointer", background: "#F7F9FB", ...(it.fecha === diaFoco ? marca : {}) }}>
+      <span style={{ width: 58, flexShrink: 0, fontSize: 11, color: it.fecha === diaFoco ? C.celesteDeep : C.txt3, fontWeight: 700 }}>{fmtF(it.fecha)}</span>
+      <span style={{ flex: 1, minWidth: 0, color: C.tinta, fontWeight: 700 }}>{it.ab ? "▾" : "▸"} {it.n} pagos</span>
+      <span style={{ width: 90, flexShrink: 0, textAlign: "right", fontFamily: "'Sora',sans-serif", fontWeight: 800, color: C.green }}>{fmt(it.total)}</span>
+    </div>
+  );
+  const filaC = (k, i, sangria) => (
+                <div key={i} data-foco={k.fecha === diaFoco ? "1" : undefined} data-sel={selComp && nComp(k.paga) === selComp ? "1" : undefined} onClick={() => k.paga && toggleComp(k.paga)} title={k.paga ? "Ver el comprobante que paga este cobro" : ""}
+                  style={{ display: "flex", alignItems: "center", gap: 8, padding: sangria ? "5px 14px 5px 30px" : "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12.5, cursor: k.paga ? "pointer" : "default", ...(k.fecha === diaFoco ? marca : {}), ...(selComp && nComp(k.paga) === selComp ? marcaSel : {}) }}>
+                  <span style={{ width: 58, flexShrink: 0, fontSize: 11, color: k.fecha === diaFoco ? C.celesteDeep : C.txt3, fontWeight: k.fecha === diaFoco ? 700 : 400 }}>{fmtF(k.fecha)}</span>
+                  <span style={{ flex: 1, minWidth: 0, color: C.txt2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k.conc && k.pagador ? <span title="Pagador del movimiento de banco con que se concilió">{k.pagador}</span> : k.medio}{k.conc && <span title="Conciliada con su pago" style={{ fontSize: 9, fontWeight: 800, color: C.green, marginLeft: 6 }}>✓ conciliada</span>}</span>
+                  <span style={{ width: 90, flexShrink: 0, textAlign: "right", fontFamily: "'Sora',sans-serif", fontWeight: 700, color: C.green }}>{fmt(k.imp)}</span>
+                </div>
+              );
   const colHead = { display: "flex", alignItems: "center", gap: 8, padding: "7px 14px", background: "#F7F9FB", borderBottom: "1px solid " + C.line2 };
   const titulo = { padding: "8px 14px", fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".4px", color: C.tinta, fontWeight: 800, background: "#00000006", borderBottom: "1px solid " + C.line, display: "flex", justifyContent: "space-between" };
   return (
@@ -237,14 +273,7 @@ function CuentaMovs({ cuenta, diaFoco }) {
               </div>
             )}
             <div ref={refC} style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
-              {listC.length ? listC.map((k, i) => (
-                <div key={i} data-foco={k.fecha === diaFoco ? "1" : undefined} data-sel={selComp && nComp(k.paga) === selComp ? "1" : undefined} onClick={() => k.paga && toggleComp(k.paga)} title={k.paga ? "Ver el comprobante que paga este cobro" : ""}
-                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12.5, cursor: k.paga ? "pointer" : "default", ...(k.fecha === diaFoco ? marca : {}), ...(selComp && nComp(k.paga) === selComp ? marcaSel : {}) }}>
-                  <span style={{ width: 58, flexShrink: 0, fontSize: 11, color: k.fecha === diaFoco ? C.celesteDeep : C.txt3, fontWeight: k.fecha === diaFoco ? 700 : 400 }}>{fmtF(k.fecha)}</span>
-                  <span style={{ flex: 1, minWidth: 0, color: C.txt2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k.conc && k.pagador ? <span title="Pagador del movimiento de banco con que se concilió">{k.pagador}</span> : k.medio}{k.conc && <span title="Conciliada con su pago" style={{ fontSize: 9, fontWeight: 800, color: C.green, marginLeft: 6 }}>✓ conciliada</span>}</span>
-                  <span style={{ width: 90, flexShrink: 0, textAlign: "right", fontFamily: "'Sora',sans-serif", fontWeight: 700, color: C.green }}>{fmt(k.imp)}</span>
-                </div>
-              )) : <div style={{ padding: "12px 14px", fontSize: 12.5, color: C.txt3 }}>{rango ? "Sin cobranzas en este período" : "Sin cobranzas"}</div>}
+              {listC.length ? itemsC.map((it, i) => (it.hdr ? hdrC(it) : filaC(it.k, i, it.sangria))) : <div style={{ padding: "12px 14px", fontSize: 12.5, color: C.txt3 }}>{rango ? "Sin cobranzas en este período" : "Sin cobranzas"}</div>}
             </div>
           </div>
         </div>
