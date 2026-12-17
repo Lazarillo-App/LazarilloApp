@@ -23,7 +23,7 @@ import { notifyGroupMovedToDivision } from '../servicios/notifyGroupActions';
 import { assignInsumoGroupToDivision as assignInsumoGroupToDivisionAPI } from '@/servicios/apiDivisions';
 import { showConfirm } from '@/servicios/appConfirm';
 import { downwardMenuProps } from '@/utils/menuProps';
-import { esTodoGroup, esDiscontinuadosGroup, esElaboradosGroup, esTop20Group, grupoNuevosInsumos, esNuevosInsumos } from '@/utils/insumoGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup, esElaboradosGroup, esTop20Group, grupoNuevosInsumos, esNuevosInsumos, grupoARevisarInsumos, esARevisarInsumos, esVistaAutoInsumos } from '@/utils/insumoGruposEspeciales';
 import { nombreAgrupacionVisible, estiloAgrupacion } from '@/utils/agrupacionNombre';
 import { useAccess } from '@/context/AccessContext';
 
@@ -106,6 +106,7 @@ function InsumosSidebar({
   elaboradosGroupId = null,
   top20GroupId = null,
   nuevosResumen = null, // «Nuevos» (07/12/2026): { n, sinCompras }
+  revisarResumen = null, // «A revisar» (16/12/2026): { n, deMas, deMenos, cargando }
   idsSinAgrupCount,
 
   onMutateGroups,
@@ -206,7 +207,7 @@ function InsumosSidebar({
     const ordered = [];
     if (isMainDivision && top20) ordered.push(top20);
     // «Nuevos» (Diego 07/12/2026): los últimos 10 dados de alta, vista virtual.
-    if (isMainDivision && !staff) ordered.push(grupoNuevosInsumos);
+    if (isMainDivision && !staff) { ordered.push(grupoNuevosInsumos); ordered.push(grupoARevisarInsumos); }
     if (isMainDivision && todo) ordered.push(todo);
     if (isMainDivision && elaborados) ordered.push(elaborados);
     ordered.push(...middle);
@@ -270,7 +271,7 @@ function InsumosSidebar({
     // viene de `group.items` — si `visibleIds` da un Set vacío (negocio sin
     // elaborados/compras todavía) no hay que caer al fallback de abajo, que buscaría
     // en items y mostraría algo incorrecto.
-    if (isTodoSelected || isElabSelected || isTop20Selected || esNuevosInsumos(selectedGroupId)) {
+    if (isTodoSelected || isElabSelected || isTop20Selected || esVistaAutoInsumos(selectedGroupId)) {
       return visibleIds instanceof Set ? visibleIds : new Set();
     }
 
@@ -347,8 +348,8 @@ function InsumosSidebar({
       } else if (Number.isFinite(top20IdNum) && Number(g.id) === top20IdNum) {
         // Top 20: ídem, membresía calculada (ranking de compras), no viene de g.items
         ids = Array.from(idsTop20Set || []);
-      } else if (esNuevosInsumos(g)) {
-        // «Nuevos»: no se muestra monto (no es una agrupación de gasto).
+      } else if (esVistaAutoInsumos(g)) {
+        // «Nuevos» / «A revisar»: no se muestra monto (no son agrupaciones de gasto).
         continue;
       } else {
         const items = g.items || g.insumos || [];
@@ -519,7 +520,7 @@ function InsumosSidebar({
               {opcionesSelect.map((g) => (
                 <MenuItem key={g.id} value={Number(g.id)} sx={{ minHeight: 44 }}>
                   {/* Mismo formato que en la compu (Diego 14/12/2026). */}
-                  <span style={estiloAgrupacion({ top20: esTop20Group(g) || esNuevosInsumos(g), sistema: esTodoGroup(g) || esElaboradosGroup(g), discontinuados: esDiscontinuadosGroup(g) })}>{nombreAgrupacionVisible(g)}</span>
+                  <span style={estiloAgrupacion({ top20: esTop20Group(g) || esVistaAutoInsumos(g), sistema: esTodoGroup(g) || esElaboradosGroup(g), discontinuados: esDiscontinuadosGroup(g) })}>{nombreAgrupacionVisible(g)}</span>
                 </MenuItem>
               ))}
             </Select>
@@ -681,7 +682,7 @@ function InsumosSidebar({
                   <MenuItem key={g.id} value={Number(g.id)}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
                       <span style={estiloAgrupacion({
-                        top20: esTop20Group(g) || esNuevosInsumos(g),
+                        top20: esTop20Group(g) || esVistaAutoInsumos(g),
                         sistema: esTodoGroup(g) || esElaboradosGroup(g),
                         discontinuados: esDiscontinuadosGroup(g),
                       })}>
@@ -710,7 +711,7 @@ function InsumosSidebar({
                           const isElab = esElaboradosGroup(g);
                           const isTop20 = esTop20Group(g);
 
-                          if (isDisc || isTop20 || esNuevosInsumos(g)) return null;
+                          if (isDisc || isTop20 || esVistaAutoInsumos(g)) return null;
 
                           if (isElab) {
                             // Su contenido se calcula (igual que Sin agrupación), no se
@@ -847,7 +848,21 @@ function InsumosSidebar({
           )}
         </div>
       )}
-      {activeTab === 'agrupaciones' && !(top20GroupId && Number(selectedGroupId) === Number(top20GroupId)) && !esNuevosInsumos(selectedGroupId) && (
+      {activeTab === 'agrupaciones' && esARevisarInsumos(selectedGroupId) && (
+        <div style={{ padding: '4px 14px 8px', fontSize: '0.75rem', color: '#64748b', lineHeight: 1.45 }}>
+          Lo comprado contra lo que piden las recetas, cada insumo en su ciclo de compra (semanal, quincenal, mensual…). De mayor a menor diferencia en pesos.
+          {revisarResumen?.cargando && <div style={{ marginTop: 6 }}>Calculando…</div>}
+          {!revisarResumen?.cargando && revisarResumen?.n > 0 && (
+            <div style={{ marginTop: 6 }}>
+              <b style={{ color: '#c2410c' }}>{revisarResumen.n}</b> insumos para revisar.
+            </div>
+          )}
+          {!revisarResumen?.cargando && revisarResumen && revisarResumen.n === 0 && (
+            <div style={{ marginTop: 6 }}>Nada para revisar por ahora. Un insumo se mide desde su tercera compra, cuando ya se sabe cada cuánto se repone.</div>
+          )}
+        </div>
+      )}
+      {activeTab === 'agrupaciones' && !(top20GroupId && Number(selectedGroupId) === Number(top20GroupId)) && !esVistaAutoInsumos(selectedGroupId) && (
         <>
           <ul className="sidebar-draggable-list">
             {loading && <li style={{ opacity: 0.7 }}>Cargando rubros…</li>}
