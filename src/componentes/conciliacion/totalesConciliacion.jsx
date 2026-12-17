@@ -46,7 +46,7 @@ export function totalesPorDia(result, pagos) {
     if (/GALICIA|BANCO/i.test(p.cobro || "") || (!esMercadoPago(p.cobro) && !esPosnet(p.cobro))) return; // otro banco: no está en esta conciliación
     t.mp.pos += p.imp; t.nCc++; t.det["Cobros de cta. cte."] = (t.det["Cobros de cta. cte."] || 0) + p.imp;
   });
-  result.B.forEach((b) => { if (b.fecha && b.imp > 0) T(b.fecha).mp.ban += b.imp; });
+  result.B.forEach((b) => { if (b.fecha && b.imp > 0 && b.matchTipo !== "noneg") T(b.fecha).mp.ban += b.imp; }); // «No es del negocio» no cuenta
   return m;
 }
 
@@ -146,7 +146,7 @@ export function TotalesDia({ dia, totales, efectivoPorDia, contado, onContado, o
   }
 
   const th = { fontSize: 11, textTransform: "uppercase", letterSpacing: ".5px", color: C.txt3, fontWeight: 700, padding: "8px 14px", textAlign: "right", background: "#F7F9FB", borderRadius: 0, boxShadow: "none", position: "static" };
-  const td = { padding: "9px 14px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: 14, borderTop: "1px solid " + C.line };
+  const td = { padding: "9px 14px", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: 14, borderTop: "1px solid " + C.line, whiteSpace: "nowrap" };
   return (
     <div data-tour="conc-totales" style={{ background: C.white, border: "1px solid " + C.line, borderRadius: 12, marginBottom: 14, overflow: "hidden" }}>
       {cabecera}
@@ -158,7 +158,7 @@ export function TotalesDia({ dia, totales, efectivoPorDia, contado, onContado, o
           <tbody>
             {filas.map((x) => (
               <tr key={x.k} style={{ background: x.sinCargar || x.e.ok ? undefined : "#B7791F0a" }}>
-                <td style={{ ...td, textAlign: "left" }}><div style={{ fontWeight: 700, color: C.tinta }}>{x.l}</div><div style={{ fontSize: 11.5, color: C.txt3 }}>{x.s}</div></td>
+                <td style={{ ...td, textAlign: "left", whiteSpace: "normal" }}><div style={{ fontWeight: 700, color: C.tinta }}>{x.l}</div><div style={{ fontSize: 11.5, color: C.txt3 }}>{x.s}</div></td>
                 <td style={td}>{fmt(x.r.pos)}</td>
                 <td style={td}>{x.manual ? campo(true) : fmt(x.r.ban)}</td>
                 <td style={td}>{x.sinCargar ? <span style={{ color: C.txt3, fontSize: 12.5 }}>Falta el conteo</span> : <Dif e={x.e} caja={x.manual} />}</td>
