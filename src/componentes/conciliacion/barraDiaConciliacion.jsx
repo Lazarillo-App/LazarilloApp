@@ -5,7 +5,8 @@
 // cantidad), verde = día cerrado, gris = sin movimientos o futuro. Tocar un día lleva a ese día.
 // 19/11 (Diego: «la vista de conciliadas saca la fecha, no debería, tampoco el todas»): la barra
 // está también en Todas y Conciliadas; ahí tocar un día FILTRA la tabla a ese día y «Todo el mes»
-// lo saca. Arriba de la tira, ‹ mes › y «Elegir fechas» cambian el período sin abrir la configuración.
+// lo saca. 17/12/2026: el día que cierra por total («Totales del día») queda verde con «Σ✓».
+// Arriba de la tira, ‹ mes › y «Elegir fechas» cambian el período sin abrir la configuración.
 import React from "react";
 import { C, fmt } from './motorConciliacion';
 
@@ -17,7 +18,7 @@ const aFecha = (s) => new Date(s + "T12:00:00");
 const dm = (s) => (s ? s.slice(8, 10) + "/" + s.slice(5, 7) : "");
 const ultimoDia = (ym) => { const [y, m] = ym.split("-").map(Number); return ym + "-" + String(new Date(y, m, 0).getDate()).padStart(2, "0"); };
 
-export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, result, pendPorDia, pendingDays, onMove, onPick, desde, hasta, nSugerencias, meses, onMes, onPeriodo, onDeshacerDia = null }) {
+export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, result, pendPorDia, pendingDays, onMove, onPick, desde, hasta, nSugerencias, meses, onMes, onPeriodo, onDeshacerDia = null, cierranTotal = null }) {
   const tira = React.useRef(null);
   const enPend = modo === "pend";
   const f0 = enPend ? dayCenter : diaFiltro;
@@ -50,10 +51,10 @@ export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, re
     for (let d = new Date(c.getFullYear(), c.getMonth(), 1, 12); d.getMonth() === c.getMonth(); d.setDate(d.getDate() + 1)) {
       const f = iso(d);
       if ((desde && f < desde) || (hasta && f > hasta)) continue;
-      out.push({ f, n: d.getDate(), ini: INI[d.getDay()], pend: (pendPorDia || {})[f] || 0, datos: info ? info.conDatos.has(f) : false, futuro: f > hoy });
+      out.push({ f, n: d.getDate(), ini: INI[d.getDay()], pend: (pendPorDia || {})[f] || 0, total: !!(cierranTotal && cierranTotal.has(f)), datos: info ? info.conDatos.has(f) : false, futuro: f > hoy });
     }
     return out;
-  }, [ref, desde, hasta, pendPorDia, info]);
+  }, [ref, desde, hasta, pendPorDia, info, cierranTotal]);
 
   // que el día en foco quede a la vista en la tira (celular / pantallas chicas)
   React.useEffect(() => {
@@ -154,17 +155,17 @@ export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, re
           const esFoco = x.f === foco;
           const st = esFoco ? { background: C.celeste, color: C.tinta, fontWeight: 800, boxShadow: "0 0 0 2px #5BC2EA55" }
             : x.futuro ? { background: "transparent", color: "#c4c9d2" }
-            : x.pend ? { background: "#fff4e0", color: "#8a5a00" }
+            : x.pend && !x.total ? { background: "#fff4e0", color: "#8a5a00" }
             : x.datos ? { background: "#eaf7f0", color: "#1a7c56" }
             : { background: "transparent", color: C.txt3 };
           const pick = () => (enPend ? onPick(x.f) : onFiltrarDia(esFoco ? null : x.f));
           return (
             <button type="button" key={x.f} data-foco={esFoco ? "" : undefined} disabled={x.futuro} onClick={pick}
-              title={x.futuro ? "" : (x.pend ? `${x.pend} pendiente${x.pend === 1 ? "" : "s"}` : x.datos ? "Conciliado" : "Sin movimientos") + (enPend ? "" : esFoco ? " · tocá para ver todo el período" : " · tocá para ver solo este día")}
+              title={x.futuro ? "" : (x.total ? "Cierra por total" + (x.pend ? ` · ${x.pend} sin parear` : "") : x.pend ? `${x.pend} pendiente${x.pend === 1 ? "" : "s"}` : x.datos ? "Conciliado" : "Sin movimientos") + (enPend ? "" : esFoco ? " · tocá para ver todo el período" : " · tocá para ver solo este día")}
               style={{ flex: "1 0 34px", minWidth: 34, maxWidth: 52, height: 54, border: "none", borderRadius: 9, padding: "3px 0", cursor: x.futuro ? "default" : "pointer", fontFamily: "inherit", textAlign: "center", ...st }}>
               <div style={{ fontSize: 10.5, opacity: 0.75 }}>{x.ini}</div>
               <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>{x.n}</div>
-              <div style={{ fontSize: 10, height: 13 }}>{x.futuro ? "" : x.pend ? x.pend : x.datos ? "✓" : ""}</div>
+              <div style={{ fontSize: 10, height: 13 }}>{x.futuro ? "" : x.total ? "Σ✓" : x.pend ? x.pend : x.datos ? "✓" : ""}</div>
             </button>
           );
         })}
