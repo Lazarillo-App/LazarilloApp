@@ -739,9 +739,9 @@ export default function ModuloConciliacion({
     return { ing: new Set(s.ingIds), ban: new Set(s.banIds) };
   }, [sugActiva, sugerencias]);
 
-  // totales de la barra: en Pendientes barriendo día a día → lo del DÍA en foco
-  // (con referencia al total del período); en Todas/Conciliadas → lo PENDIENTE del período.
-  const barTotals = React.useMemo(() => calcBarTotals({ dayCenter, dayView, faltantes, filterV, result }), [result, dayView, filterV, dayCenter, faltantes]);
+  // totales de la barra (pendientes de ingreso, de banco y diferencia): con un día elegido → lo del DÍA
+  // (en Pendientes el día en foco; en Todas/Conciliadas el día filtrado); sin día → lo PENDIENTE del período.
+  const barTotals = React.useMemo(() => calcBarTotals({ dayCenter, dayView, diaFiltro, faltantes, filterV, result }), [result, dayView, filterV, dayCenter, diaFiltro, faltantes]);
 
   // pendientes agrupados por mes, para el panel de abajo (izq: comprobantes, der: pagos)
   const pendPorMes = React.useMemo(() => {

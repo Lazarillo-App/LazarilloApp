@@ -315,14 +315,17 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
   }
 
 // barTotals (useMemo de ModuloConciliacion)
-export function calcBarTotals({ dayCenter, dayView, faltantes, filterV, result }) {
+export function calcBarTotals({ dayCenter, dayView, diaFiltro, faltantes, filterV, result }) {
     if (!result) return { ing: 0, ban: 0, ctxIng: "", ctxBan: "" };
     const pendV = result.V.filter((v) => v.status === "pend");
     const pendB = result.B.filter((b) => b.status === "pend");
     const perIng = pendV.reduce((a, v) => a + v.imp, 0) + faltantes.reduce((a, f) => a + f.monto, 0);
     const perBan = pendB.reduce((a, b) => a + b.imp, 0);
-    const enDia = dayView && filterV === "pend" && dayCenter;
-    if (enDia) {
+    // Diego 17/12/2026: con un día elegido, pendientes de ingreso, de banco y la diferencia son solo de ese día
+    // (igual que Conciliados); sin día, el total del período. Mismo día que usan los KPI (diaKpi).
+    const dia = dayView ? (filterV === "pend" ? dayCenter : null) : diaFiltro;
+    if (dia) {
+      const dayCenter = dia;
       const ing = pendV.filter((v) => v.fecha === dayCenter).reduce((a, v) => a + v.imp, 0)
         + faltantes.filter((f) => f.fecha === dayCenter).reduce((a, f) => a + f.monto, 0);
       const ban = pendB.filter((b) => b.fecha === dayCenter).reduce((a, b) => a + b.imp, 0);
