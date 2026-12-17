@@ -66,6 +66,7 @@ export default function ModuloConciliacion({
   onTrasladar = null, // (items, hacia) → manda lo tildado a otro PDV
   onDeshacerDia = null, // (dia) → devuelve los traslados de ese día y vuelve a armar el período (03/12/2026)
   onAnular = null, // (venta) → abre «Anular comprobante» (Diego 15/12/2026: un ticket cargado de más)
+  onPeriodoVisto = null, // (desde, hasta) → la página vuelve a leer del POS ese período (Diego 17/12/2026)
   // Lazarillo (14/11): guardado en el servidor. { fuentes, onFuente(tipo, filas, archivo),
   // cargarEstado(periodo) → Promise<estado|null>, guardarEstado(periodo, estado) }. Sin esto,
   // el módulo funciona igual que el prototipo (todo en memoria).
@@ -284,6 +285,9 @@ export default function ModuloConciliacion({
     if (!desde || !hasta) return;
     try { localStorage.setItem(periodoKey0, JSON.stringify({ desde, hasta, mes: mesActivo, dia: dayCenter })); } catch (e) { /* sin storage */ }
   }, [desde, hasta, mesActivo, dayCenter]);
+  // Diego 17/12/2026: «que tome todo el mes entero que estoy estudiando y si lo cambio hace lo mismo» —
+  // avisa el período que se está mirando para que la página lo vuelva a leer del POS (correcciones hechas allá).
+  React.useEffect(() => { if (desde && hasta && onPeriodoVisto) onPeriodoVisto(desde, hasta); }, [desde, hasta]);
   const [expandedGroups, setExpandedGroups] = React.useState(new Set()); // grupos de importe expandidos en banco
   // ── Sugerencias de conciliación manual ──
   const [sugerir, setSugerir] = React.useState(true); // panel de sugerencias (activo por defecto en pendientes)
@@ -474,7 +478,6 @@ export default function ModuloConciliacion({
       setFilterV("pend"); setFilterB("pend"); setSubFilterV("all"); setDayView(true); setSugerir(true);
     }
   }, [puedeConciliar]);
-
 
   // Navegación de tabs espejada: cambiar de tab en un lado cambia ambos.
   const goTab = (f) => { editSnap.current = null; setFilterV(f); setFilterB(f); setSubFilterV("all"); setDifFiltro(null); setDayView(f === "pend"); setParV(new Set()); setParB(new Set()); setLimiteFilas(150); if (f === "pend") setSugerir(true); };
