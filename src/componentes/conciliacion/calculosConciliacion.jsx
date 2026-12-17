@@ -63,11 +63,14 @@ export function calcDifSigno({ result, tipDe }) {
     const link = (a, b) => { if (par[a] === undefined) par[a] = a; if (par[b] === undefined) par[b] = b; par[find(a)] = find(b); };
     V.filter((v) => v.status === "ok").forEach((v) => { if (par[v.id] === undefined) par[v.id] = v.id; (v.matchedWith || []).forEach((bid) => link(v.id, bid)); });
     const clu = {};
-    V.filter((v) => v.status === "ok").forEach((v) => { const r = find(v.id); (clu[r] = clu[r] || { i: 0, b: 0, ids: [] }); clu[r].i += v.imp; clu[r].ids.push(v.id); });
+    V.filter((v) => v.status === "ok").forEach((v) => { const r = find(v.id); (clu[r] = clu[r] || { i: 0, b: 0, ids: [], f: v.fecha }); clu[r].i += v.imp; clu[r].ids.push(v.id); if (v.fecha < clu[r].f) clu[r].f = v.fecha; });
     B.filter((b) => b.status === "ok" && par[b.id] !== undefined).forEach((b) => { const r = find(b.id); (clu[r] = clu[r] || { i: 0, b: 0, ids: [] }); clu[r].b += (b.imp - tipDe(b)); clu[r].ids.push(b.id); });
-    let deMas = 0, deMenos = 0; const signo = {};
-    Object.values(clu).forEach((c) => { const d = c.b - c.i; const s = d > 0 ? "mas" : d < 0 ? "menos" : "cero"; if (d > 0) deMas += d; else if (d < 0) deMenos += -d; c.ids.forEach((id) => (signo[id] = s)); });
-    return { deMas, deMenos, signo };
+    let deMas = 0, deMenos = 0; const signo = {}; const porDia = {}; // porDia: para los KPI de un día (Diego 17/12/2026)
+    Object.values(clu).forEach((c) => {
+      const d = c.b - c.i; const s = d > 0 ? "mas" : d < 0 ? "menos" : "cero"; if (d > 0) deMas += d; else if (d < 0) deMenos += -d; c.ids.forEach((id) => (signo[id] = s));
+      if (c.f) { const p = (porDia[c.f] = porDia[c.f] || { deMas: 0, deMenos: 0 }); if (d > 0) p.deMas += d; else if (d < 0) p.deMenos += -d; }
+    });
+    return { deMas, deMenos, signo, porDia };
   }
 
 // view (useMemo de ModuloConciliacion)
