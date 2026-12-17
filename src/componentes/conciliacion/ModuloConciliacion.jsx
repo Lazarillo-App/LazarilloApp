@@ -5,6 +5,7 @@ import { CORTE_DEFAULT, aplicarCorte, esInterno, C, COLS_BANCO, COLS_INGRESOS, F
 import { BuscadorBox, ColErrorModal, CuentaModal, DynThead, Empty, Field, GrupoCCHead, ImportModal, InfoTip, InstructivoModal, NotaChip, NotaEditor, Panel, PanelColapsable, PanelHead, Rows, SubFilter, UploaderCard, fldLbl, ghostBtn, inputStyle } from './piezasConciliacion';
 import VistaCelularConciliacion from './celularConciliacion';
 import useCelular from '@/componentes/base/useCelular';
+import { totalesPorDia, diasQueCierran } from './totalesConciliacion';
 import { DayCompareBar, DayGroupedRows, DayNav, DiaCompartido, DynRow, PendItem, SugerenciasPanel } from './vistasDiaConciliacion';
 import { calcBarTotals, calcCcPorDia, calcCobrosCcPorDia, calcDifSigno, calcResComp, calcSugerencias, calcView } from './calculosConciliacion';
 import { renderBarraSuperior, renderCuerpo } from './pantallaConciliacion';
@@ -50,6 +51,7 @@ function mezclarEstados(base, local, remoto) {
     efecReclas: lista(b.efecReclas, local.efecReclas, r.efecReclas), sugDescartadas: lista(b.sugDescartadas, local.sugDescartadas, r.sugDescartadas),
     ccConc: lista(b.ccConc, local.ccConc, r.ccConc), ccNoAuto: lista(b.ccNoAuto, local.ccNoAuto, r.ccNoAuto),
     ccSaldadasMano: lista(b.ccSaldadasMano, local.ccSaldadasMano, r.ccSaldadasMano),
+    contados: mapa(b.contados, local.contados, r.contados),
   };
 }
 
@@ -103,6 +105,9 @@ export default function ModuloConciliacion({
   const [formaEdit, setFormaEdit] = React.useState(null); // comprobante cuyo selector de forma está abierto
   const formaReal = (comp, def) => (comp && formaOverride[comp]) || def;
   const [efectivoOpen, setEfectivoOpen] = React.useState(new Set()); // días con el grupo de efectivo desplegado
+  // efectivo contado al cerrar la caja, por día (17/12/2026, «Totales del día»): { 'AAAA-MM-DD': monto }
+  const [contados, setContados] = React.useState({});
+  const setContadoDia = React.useCallback((d, v) => setContados((o) => { const n = { ...o }; if (v === '' || v == null) delete n[d]; else n[d] = v; return n; }), []);
   const [selEfec, setSelEfec] = React.useState(new Set()); // tickets de efectivo tildados (para conciliar)
   const [efecReclas, setEfecReclas] = React.useState(new Set()); // efectivo ya reclasificado (conciliado) → sale del grupo
   // ventas en EFECTIVO por día (no se concilian; se muestran agrupadas a la izquierda)
@@ -130,6 +135,9 @@ export default function ModuloConciliacion({
   // Los cobros de tickets de otro período (no están en el 22 cargado) van en el día del cobro.
   const ccPorDia = React.useMemo(() => calcCcPorDia({ ccConc, data, facturasCC, ccSaldadasMano }), [data.pagos, facturasCC, ccConc, ccSaldadasMano]);
   const cobrosCcPorDia = React.useMemo(() => calcCobrosCcPorDia({ ccConc, data }), [data.pagos, ccConc]);
+  // «Primero el total» (Diego 17/12/2026): totales por día y medio, y los días que cierran por total.
+  const totalesDia = React.useMemo(() => totalesPorDia(result, cobrosCcPorDia), [result, cobrosCcPorDia]);
+  const cierranTotal = React.useMemo(() => diasQueCierran(totalesDia, efectivoPorDia, contados), [totalesDia, efectivoPorDia, contados]);
   const selCCTotal = React.useMemo(() => [...selCC].reduce((a, id) => a + (ccById[id] ? ccById[id].imp : 0), 0), [selCC, ccById]);
   // buscadores
   const [busqComp, setBusqComp] = React.useState(""); // comprobante / cliente
@@ -1120,6 +1128,7 @@ export default function ModuloConciliacion({
     setEfecReclas(new Set(e.efecReclas || [])); setSugDescartadas(new Set(e.sugDescartadas || []));
     setFormaOverride(e.formaOverride || {}); setCcConc(new Set(e.ccConc || [])); setCcNoAuto(new Set(e.ccNoAuto || []));
     setCcSaldadasMano(new Set(e.ccSaldadasMano || []));
+    setContados(e.contados || {});
   };
 
   // ── Deshacer el día (usuaria 03/12/2026) ──
@@ -1209,6 +1218,8 @@ export default function ModuloConciliacion({
         V: cv.est, Vextra: cv.extra, B: cb.est, Bextra: cb.extra,
         tips, aprobadas, faltantes, notas, efecReclas: [...efecReclas], sugDescartadas: [...sugDescartadas],
         formaOverride, ccConc: [...ccConc], ccNoAuto: [...ccNoAuto], ccSaldadasMano: [...ccSaldadasMano],
+        // solo si hay algo contado: así abrir un período viejo no lo vuelve a guardar por un campo vacío
+        ...(Object.keys(contados).length ? { contados } : {}),
       };
       const base = baseRef.current && baseRef.current.periodo === periodo ? baseRef.current : null;
       const jsonLocal = estable(local);
@@ -1225,7 +1236,7 @@ export default function ModuloConciliacion({
     }, 1500);
     return () => clearTimeout(t);
      
-  }, [result, tips, aprobadas, faltantes, notas, efecReclas, sugDescartadas, formaOverride, ccConc, ccNoAuto, ccSaldadasMano, margenVal, margenTipo]);
+  }, [result, tips, aprobadas, faltantes, notas, efecReclas, sugDescartadas, formaOverride, ccConc, ccNoAuto, ccSaldadasMano, margenVal, margenTipo, contados]);
 
   // Guardar / cargar el TRABAJO (conciliaciones, propinas, notas, reclasificaciones) en
   // un archivo. Persistencia manual y portable; la automática irá en el Shell/backend.
@@ -1346,7 +1357,7 @@ export default function ModuloConciliacion({
         {renderBarraSuperior({ corte, setCorte, allDates, allLoaded, autoMargenTipo, autoMargenVal, data, desde, hasta, margenTipo, margenVal, mesActivo, months, selectMonth, setAutoMargenTipo, setAutoMargenVal, setDesde, setHasta, setMargenTipo, setMargenVal, setMesActivo, setModal, setSetupOpen, setTol, setupOpen, tol, xlsxReady })}
 
         {/* RESULTADOS */}
-        {(cel ? (a) => <VistaCelularConciliacion {...a} /> : renderCuerpo)({ marcarDif, deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
+        {(cel ? (a) => <VistaCelularConciliacion {...a} /> : renderCuerpo)({ totalesDia, cierranTotal, contados, setContadoDia, marcarDif, deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
       </div>
 
       {/* MODAL DE CUENTA CORRIENTE (al tocar el nombre del cliente) */}
