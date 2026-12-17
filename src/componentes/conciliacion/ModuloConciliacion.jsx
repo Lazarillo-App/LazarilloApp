@@ -136,7 +136,7 @@ export default function ModuloConciliacion({
   const ccPorDia = React.useMemo(() => calcCcPorDia({ ccConc, data, facturasCC, ccSaldadasMano }), [data.pagos, facturasCC, ccConc, ccSaldadasMano]);
   const cobrosCcPorDia = React.useMemo(() => calcCobrosCcPorDia({ ccConc, data }), [data.pagos, ccConc]);
   // «Primero el total» (Diego 17/12/2026): totales por día y medio, y los días que cierran por total.
-  const totalesDia = React.useMemo(() => totalesPorDia(result, cobrosCcPorDia), [result, cobrosCcPorDia]);
+  const totalesDia = React.useMemo(() => totalesPorDia(result, data.pagos), [result, data.pagos]);
   const cierranTotal = React.useMemo(() => diasQueCierran(totalesDia, efectivoPorDia, contados), [totalesDia, efectivoPorDia, contados]);
   const selCCTotal = React.useMemo(() => [...selCC].reduce((a, id) => a + (ccById[id] ? ccById[id].imp : 0), 0), [selCC, ccById]);
   // buscadores
@@ -957,7 +957,6 @@ export default function ModuloConciliacion({
       setFilterV("ok"); setFilterB("ok"); setSubFilterV("all"); setDayView(false);
     }
   }
-
   // conciliar lo seleccionado (se permite aunque no coincidan los totales)
   function conciliarManual() {
     if (!result || (selIng.size === 0 && selBan.size === 0 && selEfec.size === 0 && selCC.size === 0)) return;
@@ -1198,7 +1197,6 @@ export default function ModuloConciliacion({
     listoRef.current = periodoKey;
      
   }, [result, restaurarTick]);
-
   // 3) cada cambio se guarda solo (con una pausa corta para no mandar uno por clic).
   // 19/11 (Diego: «las conciliaciones manuales no las guarda»): antes cada pestaña pisaba el período
   // entero con lo suyo, así que si dos personas (o dos pestañas) trabajaban a la vez, la última que
