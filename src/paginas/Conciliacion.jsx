@@ -96,7 +96,13 @@ export default function Conciliacion() {
       .then((r) => {
         if (!vivo) return;
         const f = r?.fuentes || {};
+        const crudas = {
+          ventas: f.ventas?.filas || null,
+          pagos: f.pagos?.filas || null,
+          facturas_cc: f.facturas_cc?.filas || [],
+        };
         setInicial({
+          crudas, // tal como están guardadas, sin traslados: lo que se vuelve a leer del POS se mezcla sobre esto
           fuentes: conTraslados({
             ventas: f.ventas?.filas || null,
             pagos: f.pagos?.filas || null,
@@ -115,6 +121,8 @@ export default function Conciliacion() {
   // Mandar registros a otro PDV (Diego 20/11/2026: «lo tildo y aprieto el PDV donde lo quiero mandar»).
   // Se sacan de esta sucursal en el momento y el módulo se rearma con lo que queda (sin volver a pedir todo).
   const [rearme, setRearme] = useState(0);
+  const [periodoVisto, setPeriodoVisto] = useState(null); // { desde, hasta } que mira el módulo (17/12/2026)
+  const onPeriodoVisto = useCallback((desde, hasta) => setPeriodoVisto((p) => (p && p.desde === desde && p.hasta === hasta ? p : { desde, hasta })), []);
   const [aMano, setAMano] = useState(false); // «subir los archivos a mano» (negocio sin integración)
   useEffect(() => { setAMano(false); }, [bid, suc]);
   // 20/11 (Diego: «otro PDV puede ser cualquiera de la organización, incluso el Bar»): los destinos son
@@ -287,7 +295,7 @@ export default function Conciliacion() {
       })()}
       {guiaConc}
       <TraerSolo enTarjeta={faltaParaConciliar && !aMano} bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxi}
-        guardadas={inicial.fuentes} onTraido={() => setVer((n) => n + 1)} avisar={avisar} />
+        guardadas={inicial.crudas} periodo={periodoVisto} onTraido={() => setVer((n) => n + 1)} avisar={avisar} />
       {(inicial.fuentes.banco?.length > 0 || inicial.egresos.length > 0 || inicial.anuladas?.length > 0) && (
         <div data-tour="conc-extras" style={{ maxWidth: ANCHO_CONC, margin: '6px auto 0', padding: '0 22px', display: 'flex', gap: 16, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {inicial.anuladas?.length > 0 && (
@@ -327,7 +335,7 @@ export default function Conciliacion() {
         ? <SinFuentes maxi={maxi} mp={mp} sucNombre={reales.length ? sucNombre : ''} fuentes={inicial.fuentes} onAMano={() => setAMano(true)} />
         : <ModuloConciliacion key={`${bid}:${suc}:${ver}:${rearme}`} business={business} embedded persist={persist}
         pagadorMap={inicial.pagadores} onPagadorMap={onPagadorMap} abrirClientes={abrirClientes} abrirCargas={aMano}
-        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} onAnular={setAnulando} />}
+        destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} onAnular={setAnulando} onPeriodoVisto={onPeriodoVisto} />}
     </div>
   );
 }
@@ -472,6 +480,16 @@ const MAX_MESES_HISTORIAL = 36;
 // Una vez por sucursal mientras la app está abierta: al recargar las fuentes la pantalla se rearma (y este
 // componente también), y un día sin ventas al final no tiene que hacer que se vuelva a traer en bucle.
 const yaTraido = new Set();
+const enCurso = new Set();
+// Diego 17/12/2026 («a veces la cuenta corriente en MaxiRest está mal saldada… si modifico solo en Maxi, ¿se
+// actualiza en Lazarillo?» → «que tome todo el mes entero que estoy estudiando y si lo cambio hace lo mismo»):
+// después de traer lo que falta, el período que se está mirando se vuelve a leer entero del POS. Si algo
+// cambió allá (un importe corregido, un ticket que se borró), se reemplaza acá y la pantalla se rearma; lo
+// conciliado de lo que no cambió queda. Una vez por período mientras la app está abierta.
+const yaRelei = new Set();
+const ordenado = (arr, desde, hasta) => JSON.stringify((arr || [])
+  .filter((x) => x.fecha >= desde && x.fecha <= hasta)
+  .map((x) => JSON.stringify(x, Object.keys(x).sort())).sort()); // claves ordenadas: la base (jsonb) no guarda el orden
 // Qué falta para conciliar (16/12/2026), con el mismo estilo que el vacío de Clientes: cada fuente con
 // su estado y, si falta, cómo se conecta. Nada se sube a mano salvo que se elija.
 function SinFuentes({ maxi, mp, sucNombre, fuentes, onAMano }) {
@@ -516,7 +534,8 @@ function SinFuentes({ maxi, mp, sucNombre, fuentes, onAMano }) {
   );
 }
 
-function TraerSolo({ enTarjeta, bid, suc, sucNombre, mp, maxi, guardadas, onTraido, avisar }) {
+function TraerSolo({ enTarjeta, bid, suc, sucNombre, mp, maxi, guardadas, periodo, onTraido, avisar }) {
+  const [principalListo, setPrincipalListo] = useState(0);
   const [avance, setAvance] = useState(null); // { mes } mientras trae
   const cb = useRef({ avisar, onTraido });
   cb.current = { avisar, onTraido };
@@ -531,7 +550,8 @@ function TraerSolo({ enTarjeta, bid, suc, sucNombre, mp, maxi, guardadas, onTrai
     const tope = maxi.datos_hasta && maxi.datos_hasta < hoy ? maxi.datos_hasta : hoy;
     const dias = (guardadas.ventas || []).map((x) => String(x.fecha || '').slice(0, 10)).filter(Boolean).sort();
     const ultima = dias[dias.length - 1] || null;
-    if (ultima && ultima >= tope) return; // al día: no hay nada que traer
+    if (ultima && ultima >= tope) { setPrincipalListo((n) => n + 1); return; } // al día: no hay nada que traer
+    enCurso.add(clave);
     const todo = !ultima;
     const tramos = tramosPorMes(todo ? tope.slice(0, 8) + '01' : restarDias(ultima, 2), tope);
     (async () => {
@@ -568,6 +588,8 @@ function TraerSolo({ enTarjeta, bid, suc, sucNombre, mp, maxi, guardadas, onTrai
         }
       }
       setAvance(null);
+      enCurso.delete(clave);
+      setPrincipalListo((n) => n + 1);
       if (hechos) {
         cb.current.onTraido();
         if (nVentas || nCobranzas) cb.current.avisar(`Se trajeron del POS ${nVentas.toLocaleString('es-AR')} venta${nVentas === 1 ? '' : 's'} y ${nCobranzas.toLocaleString('es-AR')} cobranza${nCobranzas === 1 ? '' : 's'}`, 5000);
@@ -575,6 +597,44 @@ function TraerSolo({ enTarjeta, bid, suc, sucNombre, mp, maxi, guardadas, onTrai
       if (fallo) cb.current.avisar('No se pudieron traer todas las ventas del POS: se vuelve a intentar la próxima vez que abras Conciliación.', 8000);
     })();
   }, [conMaxi, guardadas, bid, suc, maxi]);
+
+  // El período que se está mirando, entero, otra vez del POS (ver yaRelei). Espera a que termine lo de arriba.
+  useEffect(() => {
+    if (!conMaxi || !guardadas || !periodo?.desde || !periodo?.hasta) return;
+    const clave = `${bid}:${suc}`;
+    if (!yaTraido.has(clave) || enCurso.has(clave)) return;
+    const k = `${clave}:${periodo.desde}:${periodo.hasta}`;
+    if (yaRelei.has(k)) return;
+    yaRelei.add(k);
+    const hoy = hoyISO();
+    const tope = maxi.datos_hasta && maxi.datos_hasta < hoy ? maxi.datos_hasta : hoy;
+    const desde = periodo.desde, hasta = periodo.hasta < tope ? periodo.hasta : tope;
+    if (desde > hasta) return;
+    (async () => {
+      let acc = { ventas: guardadas.ventas || [], pagos: guardadas.pagos || [], facturas_cc: guardadas.facturas_cc || [] };
+      try {
+        for (const t of tramosPorMes(desde, hasta)) {
+          const r = await ConciliacionAPI.maxiTraer(bid, suc, t.desde, t.hasta);
+          const f = fuentesDesdeMaxi(r, acc, t.desde, t.hasta);
+          acc = { ventas: f.ventas, pagos: f.pagos, facturas_cc: f.facturas_cc };
+        }
+      } catch {
+        yaRelei.delete(k); // la próxima vez que se abra, se vuelve a intentar
+        return;
+      }
+      const cambio = ['ventas', 'pagos', 'facturas_cc'].filter((t) => ordenado(guardadas[t], desde, hasta) !== ordenado(acc[t], desde, hasta));
+      if (!cambio.length) return; // el POS dice lo mismo: no se guarda ni se rearma nada
+      try {
+        const nombre = `POS (releído ${desde} al ${hasta})`;
+        for (const t of cambio) await ConciliacionAPI.guardarFuente(bid, suc, t, acc[t], nombre);
+      } catch {
+        yaRelei.delete(k);
+        return;
+      }
+      cb.current.onTraido();
+      cb.current.avisar('Se actualizó el período con los cambios que se hicieron en el POS', 5000);
+    })();
+  }, [conMaxi, guardadas, bid, suc, maxi, periodo?.desde, periodo?.hasta, principalListo]);
 
   const linea = { maxWidth: ANCHO_CONC, margin: '10px auto 0', padding: '0 22px', fontSize: 13, color: '#5b6577', display: 'flex', gap: 16, flexWrap: 'wrap' };
   const avisos = [];
