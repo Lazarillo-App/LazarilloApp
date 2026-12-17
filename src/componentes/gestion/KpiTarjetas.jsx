@@ -60,7 +60,13 @@ export default function KpiTarjetas({ zoom = 1 } = {}) {
   const ultimo = anual && modo === 'economica' && !busquedaActiva ? mesCerrado(anual.meses, year, hoyAm) : null;
   const mc = ultimo && elegido?.year === year && cerrados.includes(elegido.mes) ? elegido.mes : ultimo;
   const canasta = useCanasta(mc ? { anio: year, mes: mc } : null);
-  const rc = canasta.data && canasta.data.componentes.length ? resumirCanasta(canasta.data) : null;
+  // Si el último aumento es del mes de referencia o posterior, "Desde" se mide con el mes en curso
+  // (Diego 17/12/2026): se pide la canasta hasta hoy solo en ese caso.
+  const refMes = mc ? `${year}-${String(mc).padStart(2, '0')}` : null;
+  const hoyMes = `${hoyAm.anio}-${String(hoyAm.mes).padStart(2, '0')}`;
+  const necesitaEnCurso = !!(refMes && refMes < hoyMes && canasta.data?.aumentos?.some((a) => a.fecha.slice(0, 7) >= refMes));
+  const canastaEnCurso = useCanasta(necesitaEnCurso ? hoyAm : null);
+  const rc = canasta.data && canasta.data.componentes.length ? resumirCanasta(canasta.data, canastaEnCurso.data) : null;
   // Food cost = el KPI «General» de Artículos tal como está configurado (Diego 23/11/2026); Mix = ese + personal.
   const { activeBranchFilter } = useBranch() || {};
   const fcGen = useFoodCostGeneral(businessId ? { bizId: businessId, activeBranchFilter } : null);

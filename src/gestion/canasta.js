@@ -63,14 +63,60 @@ export function pesoRelativo(comps) {
   return new Map(comps.map((c) => [c.clave, c.cuenta && tot > 0 ? Math.max(0, c.peso) / tot : 0]));
 }
 
+/**
+ * La canasta del mes de referencia (d) seguida de los meses posteriores que trae dEnCurso (la canasta
+ * pedida hasta el mes en curso). Sirve para medir "Desde el aumento" cuando el aumento cae en el mes de
+ * referencia o después: antes daba 0% fijo hasta que cerraba el mes siguiente (Diego 17/12/2026,
+ * Comercio: «dice desde el 16/11, que lo mida desde ahí»). Los pesos siguen siendo los de d.
+ * Devuelve null si dEnCurso no agrega meses.
+ */
+export function extenderConEnCurso(d, dEnCurso) {
+  if (!d || !dEnCurso || !d.meses.length) return null;
+  const ref = d.meses[d.meses.length - 1];
+  const extra = dEnCurso.meses.filter((m) => m > ref);
+  if (!extra.length) return null;
+  const idx = extra.map((m) => dEnCurso.meses.indexOf(m));
+  const porClave = new Map(dEnCurso.componentes.map((c) => [c.clave, c]));
+  return {
+    meses: [...d.meses, ...extra],
+    componentes: d.componentes.map((c) => {
+      const h = porClave.get(c.clave);
+      return {
+        ...c,
+        variaciones: [...c.variaciones, ...idx.map((i) => h?.variaciones?.[i] ?? null)],
+        ...(c.estimados ? { estimados: [...c.estimados, ...idx.map((i) => !!h?.estimados?.[i])] } : {}),
+      };
+    }),
+    aumentos: d.aumentos,
+    enCurso: extra[extra.length - 1],
+  };
+}
+
+/**
+ * Variación "desde el aumento" de una serie: si la ventana cae después del mes de referencia y hay
+ * meses en curso (serieExt), los usa; sin ellos, 0 (como antes).
+ */
+export function desdeAumento(serie, desdeIdx, serieExt) {
+  const ult = serie.length - 1;
+  if (desdeIdx == null) return null;
+  if (desdeIdx <= ult) return acumulada(serie, desdeIdx, ult);
+  if (serieExt && serieExt.length > desdeIdx) return acumulada(serieExt, desdeIdx, serieExt.length - 1) ?? 0;
+  return 0;
+}
+
 // De components/dashboard/canasta-tarjeta.tsx: resumen de la canasta para la tarjeta y el detalle.
-export function resumirCanasta(d) {
+// dEnCurso (opcional): la canasta hasta el mes en curso, para "Desde" cuando el aumento es del mes de referencia.
+export function resumirCanasta(d, dEnCurso = null) {
   const serie = canastaMensual(d.componentes, d.meses.length);
   const ult = d.meses.length - 1;
   const v = ventanaUltimoAumento(d.meses, d.aumentos.map((a) => a.fecha));
+  const ext = extenderConEnCurso(d, dEnCurso);
+  const serieExt = ext ? canastaMensual(ext.componentes, ext.meses.length) : null;
+  const usaEnCurso = !!(ext && v.desdeIdx != null && v.desdeIdx > ult);
   return {
     serie, mes: serie[ult], tres: acumulada(serie, ult - 2, ult), doce: acumulada(serie, 0, ult),
-    desde: v.desdeIdx == null ? null : v.desdeIdx > ult ? 0 : acumulada(serie, v.desdeIdx, ult),
+    desde: desdeAumento(serie, v.desdeIdx, serieExt),
     base: v.base, posterior: v.posterior,
+    ext, serieExt, desdeEnCurso: usaEnCurso ? ext.enCurso : null,
   };
 }
