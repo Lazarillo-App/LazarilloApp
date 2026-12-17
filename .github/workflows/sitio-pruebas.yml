@@ -33,4 +33,4 @@ jobs:
       - run: npm run build
       - run: cp vercel.json dist/vercel.json
       - name: Publicar en Vercel
-        run: npx --yes vercel@39 deploy dist --prod --yes --token="${{ secrets.VERCEL_TOKEN }}"
+        run: npx --yes vercel@latest deploy dist --prod --yes --token="${{ secrets.VERCEL_TOKEN }}"
