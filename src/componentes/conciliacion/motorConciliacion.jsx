@@ -498,7 +498,7 @@ export function aplicarCorte(banco, corteHora) {
 // Ventanas medidas en esos datos (15/11): el pago entra el mismo día (1.022) o el siguiente
 // (446, después de medianoche); antes de la venta = cupón mal cargado; hasta 3 tickets por pago;
 // la diferencia de importe es casi siempre propina (+1% a +12%).
-export const CUPON_DIAS = [-1, 3];      // pago desde 1 día antes hasta 3 días después de la venta
+export const CUPON_DIAS = [-1, 3];      // pago desde 1 día antes hasta 3 días después de la venta (con importe exacto, cualquier día)
 export const CUPON_MARGEN = 0.15;       // ±15% (propina / redondeo); más que eso, el cupón está mal cargado
 export const CUPON_MAX_TICKETS = 3;     // un cupón en más tickets es un número de relleno, no se usa
 export function claveCupon(x) {
@@ -535,7 +535,12 @@ export function conciliarPorCupon(V, B) {
     if (items.length > CUPON_MAX_TICKETS) return;
     const total = items.reduce((a, v) => a + v.imp, 0);
     const enVentana = (b) => b.status === "pend" && items.every((v) => { const d = dias(v.fecha, b.fecha); return d >= CUPON_DIAS[0] && d <= CUPON_DIAS[1]; });
-    const b = (porClave.get(k) || []).filter(enVentana).sort((x, y) => Math.abs(x.imp - total) - Math.abs(y.imp - total))[0];
+    // Diego 17/12/2026: «mismo id e importe es conciliación segura», sin importar el día. Primero se busca en la
+    // ventana de días (ahí se acepta la diferencia de propina); si no, el mismo cupón con el importe exacto, cualquier día.
+    const cands = porClave.get(k) || [];
+    const b = cands.filter(enVentana).sort((x, y) => Math.abs(x.imp - total) - Math.abs(y.imp - total))[0]
+      || cands.filter((x) => x.status === "pend" && x.imp === total)
+        .sort((x, y) => Math.abs(dias(items[0].fecha, x.fecha)) - Math.abs(dias(items[0].fecha, y.fecha)))[0];
     if (!b) return;
     const dif = b.imp - total;
     if (Math.abs(dif) > Math.round(total * CUPON_MARGEN)) return;
