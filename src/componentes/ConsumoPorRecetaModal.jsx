@@ -28,7 +28,7 @@ const fmt = (v, u, dec = 2) => {
 };
 const fmtU = (v) => Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
-export default function ConsumoPorRecetaModal({ open, onClose, businessId, insumo, consumo, hasta }) {
+export default function ConsumoPorRecetaModal({ open, onClose, businessId, insumo, consumo, hasta, onAbrirReceta = null }) {
   const celular = useCelular();
   const insumoId = Number(insumo?.id);
   const { data, isLoading, error } = useQuery({
@@ -109,7 +109,17 @@ export default function ConsumoPorRecetaModal({ open, onClose, businessId, insum
                     {cuentan.map((r) => (
                       <TableRow key={r.article_id} hover>
                         <TableCell sx={{ px: 1, py: 0.75, minWidth: 140 }}>
-                          <Box sx={{ fontWeight: 600, color: '#15213E', lineHeight: 1.25 }}>{r.nombre}</Box>
+                          {/* Tocar el nombre abre la receta para corregirla; al guardarla se recalcula este
+                              detalle y la fila de «A revisar» (Diego 17/12/2026). */}
+                          <Box
+                            onClick={onAbrirReceta ? () => onAbrirReceta(r) : undefined}
+                            role={onAbrirReceta ? 'button' : undefined}
+                            title={onAbrirReceta ? 'Abrir la receta' : undefined}
+                            sx={{
+                              fontWeight: 600, color: '#15213E', lineHeight: 1.25,
+                              ...(onAbrirReceta && { cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }),
+                            }}
+                          >{r.nombre}</Box>
                           {r.via?.length > 0 && (
                             <Box sx={{ fontSize: '0.72rem', color: '#94a3b8', lineHeight: 1.3 }}>
                               vía {r.via.map((v) => `${v.camino.join(' › ')}${r.via.length > 1 ? ` (${fmt(v.por_unidad, u, 3)})` : ''}`).join(' · ')}

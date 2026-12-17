@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { useRecorrido } from '@/hooks/useRecorrido';
 import {
@@ -101,7 +102,7 @@ import { coincidePalabras } from '@/utils/buscarTexto';
    MODAL PRINCIPAL
 ════════════════════════════════════════ */
 export default function RecetaModal({
-  open, onClose, articulo, businessId, onSaved, costoObjetivoExterno,
+  open, onClose, articulo, businessId, onSaved: onSavedProp, costoObjetivoExterno,
   insumosBizId = null,
   recetasElaborados = {},
   esElaborado = false,
@@ -138,6 +139,18 @@ export default function RecetaModal({
   activeBizId = null,       // sucursal REALMENTE activa (para Compras: businessId acá puede ser
                              // el negocio raíz cuando modoInsumo, que no es donde se registró la compra)
 }) {
+  // Al guardar o borrar una receta, el consumo «Según recetas» de Insumos › A revisar
+  // (y su detalle por receta) se calculan de nuevo con la receta actual. Antes quedaban
+  // en caché hasta 10 minutos y parecía que el cambio no impactaba (Diego 17/12/2026).
+  const queryClient = useQueryClient();
+  const invalidarConsumo = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['insumosConsumo'] });
+    queryClient.invalidateQueries({ queryKey: ['insumoConsumoRecetas'] });
+  }, [queryClient]);
+  const onSaved = useCallback((...args) => {
+    invalidarConsumo();
+    return onSavedProp?.(...args);
+  }, [invalidarConsumo, onSavedProp]);
   // Negocio donde REALMENTE viven los insumos. En setups de agrupaciones/franquicias,
   // TablaArticulos pasa `insumosBizId` (negocio raíz) distinto de `businessId` (la
   // sucursal de la receta actual) — los insumos, sus equivalencias, mermas y su propia
@@ -2154,7 +2167,7 @@ export default function RecetaModal({
           precio_sugerido: json?.precio_sugerido ?? precioSugerido,
           porciones: Math.max(1, Number(rendimiento) || 1),
       };
-      if (keepOpen) autoguardadoSinAvisarRef.current = avisoGuardado;
+      if (keepOpen) { autoguardadoSinAvisarRef.current = avisoGuardado; invalidarConsumo(); }
       if (!keepOpen) {
         autoguardadoSinAvisarRef.current = null;
         onSaved?.({
