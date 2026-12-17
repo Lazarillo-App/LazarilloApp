@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { Box, Table, TableHead, TableBody, TableRow, TableCell, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { acumulada, pesoRelativo, ventanaUltimoAumento } from '@/gestion/canasta';
+import { acumulada, desdeAumento, pesoRelativo, ventanaUltimoAumento } from '@/gestion/canasta';
 import { alcanceAumento, aumentosVsCostos, GRUPOS, NOMBRE_GRUPO } from '@/gestion/aumentos';
 
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -57,7 +57,13 @@ const sxTd = { fontSize: 13, py: 0.75, px: 1.5, borderBottom: 0, borderTop: `1px
 /** Detalle a todo el ancho (al tocar la tarjeta). */
 export function CanastaDetalle({ d, r, mesRef, conSucursal, onAgregar, onQuitar, onCerrar }) {
   const [nueva, setNueva] = useState('');
-  const filas = aumentosVsCostos(d.meses, r.serie, d.aumentos).filter((f) => f.costos != null);
+  // Con el mes en curso (r.ext), cada aumento se compara con los costos hasta hoy, no solo hasta el mes elegido.
+  const refMes = d.meses[d.meses.length - 1];
+  const filas = (r.ext ? aumentosVsCostos(r.ext.meses, r.serieExt, d.aumentos) : aumentosVsCostos(d.meses, r.serie, d.aumentos))
+    .filter((f) => f.costos != null)
+    .map((f) => (r.ext && f.fecha.slice(0, 7) > refMes ? { ...f, enCurso: true } : f));
+  const compExt = new Map((r.ext?.componentes ?? []).map((c) => [c.clave, c.variaciones]));
+  const nombreEnCurso = r.ext ? MES[Number(r.ext.enCurso.slice(5)) - 1] : null;
   const ultimoAum = d.aumentos.length ? d.aumentos[d.aumentos.length - 1] : null;
   const aumPorFecha = new Map(d.aumentos.map((a) => [a.fecha, a]));
   const ult = d.meses.length - 1;
@@ -66,7 +72,7 @@ export function CanastaDetalle({ d, r, mesRef, conSucursal, onAgregar, onQuitar,
   const nombreMes = MES[mesRef - 1];
   const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
   const fila = (c) => {
-    const desde = v.desdeIdx == null ? null : v.desdeIdx > ult ? 0 : acumulada(c.variaciones, v.desdeIdx, ult);
+    const desde = desdeAumento(c.variaciones, v.desdeIdx, compExt.get(c.clave));
     return (
       <TableRow key={c.clave} sx={!c.cuenta ? { '& td': { color: 'text.disabled' } } : undefined}>
         <TableCell sx={{ ...sxTd, pl: 0 }}>
@@ -107,7 +113,11 @@ export function CanastaDetalle({ d, r, mesRef, conSucursal, onAgregar, onQuitar,
                 <TableCell sx={{ ...sxTh, textAlign: 'right', textTransform: 'capitalize' }}>{nombreMes.slice(0, 3)}</TableCell>
                 <TableCell sx={{ ...sxTh, textAlign: 'right' }}>3 meses</TableCell>
                 <TableCell sx={{ ...sxTh, textAlign: 'right' }}>12 meses</TableCell>
-                {v.base && <TableCell sx={{ ...sxTh, textAlign: 'right' }}>Desde {ddmm(v.base)}</TableCell>}
+                {v.base && (
+                  <TableCell sx={{ ...sxTh, textAlign: 'right' }} title={r.desdeEnCurso ? `Incluye ${nombreEnCurso} en curso: se completa a medida que se carga` : undefined}>
+                    Desde {ddmm(v.base)}{r.desdeEnCurso && <Box component="span">²</Box>}
+                  </TableCell>
+                )}
                 <TableCell sx={sxTh}>Cómo se mide</TableCell>
               </TableRow>
             </TableHead>
@@ -121,7 +131,9 @@ export function CanastaDetalle({ d, r, mesRef, conSucursal, onAgregar, onQuitar,
                 <TableCell sx={{ ...sxTd, ...num }}>{pct(r.tres)}</TableCell>
                 <TableCell sx={{ ...sxTd, ...num }}>{pct(r.doce)}</TableCell>
                 {v.base && <TableCell sx={{ ...sxTd, ...num }}>{pct(r.desde)}</TableCell>}
-                <TableCell sx={{ ...sxTd, fontSize: 11.5, fontWeight: '400 !important', color: 'text.secondary !important' }}>mes a mes salta; mirá 3 meses o desde el aumento</TableCell>
+                <TableCell sx={{ ...sxTd, fontSize: 11.5, fontWeight: '400 !important', color: 'text.secondary !important' }}>
+                  mes a mes salta; mirá 3 meses o desde el aumento{r.desdeEnCurso ? ` · ² con ${nombreEnCurso} en curso` : ''}
+                </TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -150,8 +162,8 @@ export function CanastaDetalle({ d, r, mesRef, conSucursal, onAgregar, onQuitar,
                           {alcance && <Box component="span" sx={{ ml: 0.5, fontSize: 11, color: 'text.secondary' }}>{alcance}</Box>}
                         </TableCell>
                         <TableCell sx={{ ...sxTd, px: 0, fontSize: 12.5, ...num }}>{pct(f.carta)}</TableCell>
-                        <TableCell sx={{ ...sxTd, px: 0, fontSize: 12.5, ...num }} title={f.hastaMes ? `hasta ${MES[Number(f.hastaMes.slice(5)) - 1]}` : undefined}>
-                          {pct(f.costos)}{f.hastaMes && <Box component="span" sx={{ color: 'text.secondary' }}>¹</Box>}
+                        <TableCell sx={{ ...sxTd, px: 0, fontSize: 12.5, ...num }} title={f.enCurso ? `con ${nombreEnCurso} en curso` : f.hastaMes ? `hasta ${MES[Number(f.hastaMes.slice(5)) - 1]}` : undefined}>
+                          {pct(f.costos)}{f.enCurso ? <Box component="span" sx={{ color: 'text.secondary' }}>²</Box> : f.hastaMes && <Box component="span" sx={{ color: 'text.secondary' }}>¹</Box>}
                         </TableCell>
                         <TableCell sx={{ ...sxTd, px: 0, fontSize: 12.5, ...num, fontWeight: 600, color: f.brecha == null ? undefined : f.brecha >= 0 ? VERDE : ROJO }}>
                           {f.brecha == null ? '—' : `${f.brecha >= 0 ? '+' : '−'}${Math.abs(f.brecha * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} pts`}
@@ -162,7 +174,7 @@ export function CanastaDetalle({ d, r, mesRef, conSucursal, onAgregar, onQuitar,
                 </TableBody>
               </Table>
               <Box sx={{ mt: 0.5, fontSize: 11, lineHeight: 1.4, color: 'text.secondary' }}>
-                Brecha positiva = el aumento cubrió lo que subieron tus costos.{filas.some((f) => f.provisorio) && ' * provisorio.'}{filas.some((f) => f.hastaMes) && ` ¹ costos hasta ${nombreMes}.`}
+                Brecha positiva = el aumento cubrió lo que subieron tus costos.{filas.some((f) => f.provisorio) && ' * provisorio.'}{filas.some((f) => f.hastaMes && !f.enCurso) && ` ¹ costos hasta ${nombreMes}.`}{filas.some((f) => f.enCurso) && ` ² con ${nombreEnCurso} en curso, se completa a medida que se carga.`}
               </Box>
             </div>
           )}
