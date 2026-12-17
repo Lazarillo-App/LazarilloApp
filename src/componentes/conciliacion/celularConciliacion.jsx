@@ -15,6 +15,7 @@ import { C, fmt } from "./motorConciliacion";
 import { BuscadorBox } from "./piezasConciliacion";
 import { DesgloseDiferencia, SugerenciasPanel } from "./vistasDiaConciliacion";
 import { BarraDia } from "./barraDiaConciliacion";
+import { TotalesDia } from "./totalesConciliacion";
 
 const hhmm = (h) => String(h || "").slice(0, 5);
 
@@ -102,7 +103,9 @@ export default function VistaCelularConciliacion(p) {
     <div style={{ paddingBottom: haySeleccion ? 110 : 16 }}>
       <BarraDia modo="pend" dayCenter={dayCenter} result={result} pendPorDia={p.pendPorDia} pendingDays={pendingDays}
         onMove={moveDay} onPick={p.elegirDia} desde={p.desde} hasta={p.hasta} nSugerencias={sugerir ? sugerencias.length : 0}
-        meses={p.months} onMes={p.cambiarMes} onPeriodo={p.cambiarPeriodo} onDeshacerDia={p.deshacerDia && !p.deshaciendo ? p.deshacerDia : null} />
+        meses={p.months} onMes={p.cambiarMes} onPeriodo={p.cambiarPeriodo} onDeshacerDia={p.deshacerDia && !p.deshaciendo ? p.deshacerDia : null} cierranTotal={p.cierranTotal} />
+      <TotalesDia celular dia={dayCenter} totales={p.totalesDia} efectivoPorDia={p.efectivoPorDia} contado={(p.contados || {})[dayCenter]} onContado={p.setContadoDia}
+        onVerDetalle={() => window.scrollBy({ top: 320, behavior: "smooth" })} onVerEfectivo={() => window.scrollBy({ top: 320, behavior: "smooth" })} />
       {sugerir && sugerencias.length > 0 && (
         <div data-keep-sel>
           <SugerenciasPanel sugerencias={sugerencias} activa={sugActiva} dayCenter={dayCenter} onMoveDay={moveDay}
