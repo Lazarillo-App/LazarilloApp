@@ -479,6 +479,7 @@ export default function ModuloConciliacion({
     }
   }, [puedeConciliar]);
 
+
   // Navegación de tabs espejada: cambiar de tab en un lado cambia ambos.
   const goTab = (f) => { editSnap.current = null; setFilterV(f); setFilterB(f); setSubFilterV("all"); setDifFiltro(null); setDayView(f === "pend"); setParV(new Set()); setParB(new Set()); setLimiteFilas(150); if (f === "pend") setSugerir(true); };
   // Tab "activo" mostrado: si hay un tipo de subfiltro elegido → Conciliadas;
