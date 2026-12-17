@@ -110,6 +110,10 @@ export default function RrhhCronogramas() {
   const [semanaExiste, setSemanaExiste] = useState(false);
   // Semana que se armó sola repitiendo la última guardada (usuaria 26/11/2026): id de la semana de origen.
   const [repetidaDe, setRepetidaDe] = useState(null);
+  // Semana en BORRADOR (Diego 17/12/2026, MOCKUP): la precargó Lazarillo y todavía no la revisó nadie.
+  // Pasa a armada al tocar cualquier celda o con «Confirmar semana».
+  const [borrador, setBorrador] = useState(false);
+  const [preguntaVista, setPreguntaVista] = useState(false);
   const [cargandoSemana, setCargandoSemana] = useState(false);
   const [guardado, setGuardado] = useState('ok');       // ok | pendiente | guardando | error
   const [celdaSel, setCeldaSel] = useState(null);
@@ -170,6 +174,7 @@ export default function RrhhCronogramas() {
   const variasSucursales = branches.length > 1;
   const nombreNegocio = negocioActivo?.name || negocioActivo?.nombre || '';
   const saveTimer = useRef(null);
+  const preguntasVistas = useRef(new Set()); // «Nada más» en la pregunta del borrador: no se repite en la sesión
   const editadaRef = useRef(null);   // semana que la persona editó (para no pisarla con la repetición)
   const pendienteRef = useRef(null); // { semanaId, body } del guardado programado
   const putEnVuelo = useRef(null);   // promesa del PUT en tránsito
@@ -285,6 +290,7 @@ export default function RrhhCronogramas() {
     let alive = true;
     setCargandoSemana(true);
     setRepetidaDe(null);
+    setBorrador(false); setPreguntaVista(preguntasVistas.current.has(`${espacio?.id}:${semanaId}`));
     // Primero persistir lo que quedó pendiente del espacio/semana anterior:
     // así este GET (y el del regreso) ya encuentran todo guardado.
     Promise.resolve(flushRef.current())
@@ -302,6 +308,8 @@ export default function RrhhCronogramas() {
           });
           setFilas(fs);
           setSemanaExiste(true);
+          setBorrador(r.semana.estado === 'borrador');
+          if (r.semana.origen) setRepetidaDe(r.semana.origen);
           setGuardado('ok');
           return;
         }
@@ -315,20 +323,22 @@ export default function RrhhCronogramas() {
           }
           setFilas(rep.fs);
           setRepetidaDe(rep.origen);
+          setBorrador(true);
           // Se guarda recién si la persona se queda en la semana: pasando de largo no se crea nada.
           editadaRef.current = null;
           await new Promise((res) => setTimeout(res, 1500));
           if (!alive) return;
           if (editadaRef.current === semanaId) { setSemanaExiste(true); return; } // ya la guarda el autoguardado
           setGuardado('guardando');
-          const body = armarBody(rep.fs, startDeId(semanaId));
+          // Semana BORRADOR (Diego 17/12/2026): la precarga queda marcada hasta que una persona la toca o la confirma.
+          const body = { ...armarBody(rep.fs, startDeId(semanaId)), estado: 'borrador', origen: rep.origen };
           const g = await RrhhAPI.putSemana(semanaId, body);
           if (!alive) return;
           setSemanaExiste(true);
           setRepetidaDe(rep.origen);
           setGuardado('ok');
           setSemanasIdx((prev) => (prev.some((x) => Number(x.semana) === semanaId && x.espacioId === espacio.id) ? prev
-            : [...prev, { id: g?.semana?.id, espacioId: espacio.id, semana: semanaId, fechaInicio: startDeId(semanaId) }]));
+            : [...prev, { id: g?.semana?.id, espacioId: espacio.id, semana: semanaId, fechaInicio: startDeId(semanaId), estado: 'borrador' }]));
           // Recargar con los ids del servidor para que lo que se edite después pise esta misma semana.
           const r2 = await RrhhAPI.getSemana(semanaId, espacio.id);
           if (alive && r2?.found) {
@@ -410,8 +420,10 @@ export default function RrhhCronogramas() {
       setGuardado((g) => (pendienteRef.current ? g : 'ok'));
       setSemanaExiste((v) => v || (p.semanaId === semanaId && p.body.espacioId === espacio?.id));
       setSemanasIdx((prev) => {
-        if (prev.some((s) => s.semana === p.semanaId && s.espacioId === p.body.espacioId)) return prev;
-        return [...prev, { id: r?.semana?.id, espacioId: p.body.espacioId, semana: p.semanaId, fechaInicio: p.body.fechaInicio }];
+        if (prev.some((s) => Number(s.semana) === p.semanaId && s.espacioId === p.body.espacioId)) {
+          return prev.map((s) => (Number(s.semana) === p.semanaId && s.espacioId === p.body.espacioId && s.estado === 'borrador' ? { ...s, estado: 'armada' } : s));
+        }
+        return [...prev, { id: r?.semana?.id, espacioId: p.body.espacioId, semana: p.semanaId, fechaInicio: p.body.fechaInicio, estado: 'armada' }];
       });
     } catch (e) {
       setGuardado('error');
@@ -434,11 +446,33 @@ export default function RrhhCronogramas() {
 
   const programarGuardado = useCallback((filasSnapshot) => {
     setGuardado('pendiente');
+    setBorrador(false); // una persona la tocó: deja de ser borrador
     editadaRef.current = semanaId; // la persona tocó esta semana: la repetición automática no la pisa
     pendienteRef.current = { semanaId, body: armarBody(filasSnapshot), bizId: negocioActual() };
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(guardarAhora, 1200);
   }, [semanaId, armarBody, guardarAhora]);
+
+  // «Confirmar semana» (Diego 17/12/2026): el borrador que precargó Lazarillo queda armado tal como está.
+  const confirmarSemana = useCallback(async () => {
+    if (!espacio) return;
+    editadaRef.current = semanaId;
+    setBorrador(false); setRepetidaDe(null);
+    setGuardado('guardando');
+    try {
+      await flushRef.current();
+      await RrhhAPI.putSemana(semanaId, armarBody(filas));
+      setSemanasIdx((prev) => (prev.some((s) => Number(s.semana) === semanaId && s.espacioId === espacio.id)
+        ? prev.map((s) => (Number(s.semana) === semanaId && s.espacioId === espacio.id ? { ...s, estado: 'armada' } : s))
+        : [...prev, { espacioId: espacio.id, semana: semanaId, fechaInicio: startDeId(semanaId), estado: 'armada' }]));
+      setSemanaExiste(true);
+      setGuardado('ok');
+      avisar(`Semana ${nroSemana(semanaId)} confirmada ✓`);
+    } catch (e) {
+      setBorrador(true); setGuardado('error');
+      avisar(e?.data?.message || e.message || 'No se pudo confirmar la semana.', 'error');
+    }
+  }, [espacio, semanaId, armarBody, filas, avisar]);
   useEffect(() => () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     flushRef.current();            // mejor esfuerzo al salir de la página
@@ -994,6 +1028,10 @@ export default function RrhhCronogramas() {
     () => new Set(semanasIdx.filter((s) => s.espacioId === espacioId).map((s) => Number(s.semana))),
     [semanasIdx, espacioId]
   );
+  const semanasBorrador = useMemo(
+    () => new Set(semanasIdx.filter((s) => s.espacioId === espacioId && s.estado === 'borrador').map((s) => Number(s.semana))),
+    [semanasIdx, espacioId]
+  );
 
   // Habituales del espacio (aprendidos de los cronogramas) sin turno esta semana.
   // Sin historia no hay habituales: no se deduce nada (estado sin datos).
@@ -1051,7 +1089,7 @@ export default function RrhhCronogramas() {
     { k: 'fila', t: <>Cada fila es una persona. <b>Clic</b> en un día le carga el turno, <b>clic derecho</b> lo saca y con <b style={{ whiteSpace: 'nowrap' }}>⋮⋮</b> la arrastrás a otro lugar o turno. Tocando el nombre cambiás toda la fila. En la ventana del día también le cargás las <b>vacaciones</b> (desde y hasta): se marcan con 🏖 sin tocar su horario.</> },
     { k: 'agregar', t: <>¿Falta alguien? Sumalo acá. Si no está en la nómina, lo <b>das de alta</b> en el momento.</>, abajo: true },
     { k: 'puestos', t: <>Tus <b>puestos</b>: tocá uno para editarlo o borrarlo, y con <b>+ Puesto</b> agregás otro.</>, abajo: true },
-    { k: 'copiar', t: <><b>+ Semana</b> crea la semana siguiente copiando esta, así no la armás de cero.</> },
+    { k: 'copiar', t: <><b>+ Semana</b> crea la semana siguiente copiando esta, así no la armás de cero. Si entrás a una semana nueva, Lazarillo la <b>precarga</b> con la anterior y la marca <b>BORRADOR</b> (rayada) hasta que alguien la toque o la <b>confirme</b>; antes te pregunta si viene algún evento o feriado.</> },
     { k: 'exportar', t: <>Arma la <b>imagen</b> del cronograma y de los francos y la mandás por <b>WhatsApp</b> al equipo.</> },
   ].filter((p) => !cel || ['dias', 'fila', 'agregar'].includes(p.k)) // celu: la barra es otra, solo la grilla
     .map((p) => ({ ...p, s: 'cronograma' }))
@@ -1249,7 +1287,51 @@ export default function RrhhCronogramas() {
         </div>
       ) : (
         <>
-          {repetidaDe && semanaExiste && !cargandoSemana && (
+          {borrador && !cargandoSemana && (() => {
+            // Lo que Lazarillo ya sabe de esta semana (feriados, vísperas, eventos, cerrados)
+            const especiales = diasISO.map((iso) => ({ iso, f: fechasMap.get(iso) })).filter((x) => x.f && !x.f.abrimos);
+            const dd = (iso) => `${DIAS[new Date(iso + 'T12:00:00').getDay()].slice(0, 2)} ${iso.slice(8, 10)}`;
+            return (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontFamily: FB, fontSize: 12.5, color: '#8A5A00', background: '#FFF4D6',
+                  border: '1px dashed #E0A526', borderRadius: 10, padding: '8px 12px', marginBottom: 10 }}>
+                  <span style={{ fontWeight: 800, letterSpacing: 0.6, fontSize: 11, background: '#E0A526', color: '#fff', borderRadius: 6, padding: '2px 7px' }}>BORRADOR</span>
+                  <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    {repetidaDe ? <>{cel ? 'Copia de la semana del' : 'Lazarillo copió la semana del'} <b>{rangoLargo(startDeId(repetidaDe))}</b>. </> : null}
+                    {cel ? 'Nadie la revisó todavía.' : 'Todavía no la revisó nadie: tocá lo que cambia o confirmala si está bien así.'}
+                  </span>
+                  <Boton activo onClick={confirmarSemana} title="La semana queda armada tal como está: deja de ser borrador">Confirmar semana</Boton>
+                </div>
+                {!preguntaVista && (
+                  <div style={{ background: T.band, border: `1px solid ${T.border}`, borderRadius: 12, padding: '12px 14px', marginBottom: 10, display: 'flex', flexWrap: cel ? 'wrap' : 'nowrap', gap: cel ? 10 : 14, alignItems: 'flex-start', boxShadow: '0 4px 14px #15213E10' }}>
+                    <div style={{ fontSize: 22, lineHeight: 1 }}>📅</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontFamily: FT, fontWeight: 700, fontSize: 14.5, color: T.text }}>¿Esta semana hay algo especial que mueva las ventas?</div>
+                      {cel ? <div style={{ height: 6 }} /> : <div style={{ fontFamily: FB, fontSize: 12, color: T.text3, margin: '2px 0 8px' }}>Un evento, un feriado, un día que cierran… Antes de revisar quién trabaja, conviene saber qué semana viene.</div>}
+                      {especiales.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+                          <span style={{ fontFamily: FB, fontSize: 12, color: T.text2, fontWeight: 600 }}>Ya sabemos:</span>
+                          {especiales.map(({ iso, f }) => (
+                            <span key={iso} onClick={() => setFechaSel(iso)} title="Ver o cambiar" style={{ cursor: 'pointer', fontFamily: FB, fontSize: 12, fontWeight: 700, color: colorCat(f.tipo), background: colorCat(f.tipo) + '18', border: `1px solid ${colorCat(f.tipo)}55`, borderRadius: 8, padding: '3px 8px' }}>
+                              {f.heredado ? '🔒 ' : ''}{dd(iso)} · {f.nombre || etiquetaTipo(f.tipo)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                        <span style={{ fontFamily: FB, fontSize: 12, color: T.text2, fontWeight: 600 }}>Sumar en:</span>
+                        {diasISO.map((iso) => (
+                          <Boton key={iso} onClick={() => setFechaSel(iso)} title={`Cargar un evento, feriado o cierre el ${dd(iso)}`}>{dd(iso)}</Boton>
+                        ))}
+                      </div>
+                    </div>
+                    <Boton activo onClick={() => { preguntasVistas.current.add(`${espacioId}:${semanaId}`); setPreguntaVista(true); }} title="No hay nada más esta semana: oculta esta pregunta">Nada más</Boton>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+          {!borrador && repetidaDe && semanaExiste && !cargandoSemana && (
             <div style={{ fontFamily: FB, fontSize: 12.5, color: T.text2, background: T.band, border: `1px solid ${T.border}`, borderRadius: 10, padding: '7px 12px', marginBottom: 10 }}>
               ↻ Esta semana repite el horario de la semana del {rangoLargo(startDeId(repetidaDe))}. Cambiá solo lo puntual: se guarda solo.
             </div>
@@ -1373,7 +1455,8 @@ export default function RrhhCronogramas() {
                                   style={{
                                     padding: '4px 2px', borderBottom: `1px solid ${T.border}`, borderLeft: `1px solid ${T.border}`,
                                     cursor: c ? 'grab' : 'pointer', minWidth: cel ? 0 : 78,
-                                    background: iso === hoyIso ? (c ? T.accent + (destelloHoy ? '55' : '2E') : T.accent + (destelloHoy ? '40' : '14')) : (c ? T.card : 'transparent'),
+                                    background: c && borrador ? 'repeating-linear-gradient(135deg, #FFF8E6, #FFF8E6 7px, #FCEBC2 7px, #FCEBC2 8px)'
+                                      : iso === hoyIso ? (c ? T.accent + (destelloHoy ? '55' : '2E') : T.accent + (destelloHoy ? '40' : '14')) : (c ? T.card : 'transparent'),
                                     transition: 'background .4s',
                                     outline: dropSobre === `${f.key}:${dia}` ? `2px dashed ${T.accent}` : 'none', outlineOffset: -3,
                                   }}
@@ -1382,7 +1465,7 @@ export default function RrhhCronogramas() {
                                     {c ? (
                                       <>
                                         {/* en el celu no se repite el nombre: la fila ya es de esa persona */}
-                                        {!cel && <div style={{ ...dosRenglones, fontFamily: FB, fontWeight: 700, fontSize: 12.5, color: T.text, maxWidth: 90, textAlign: 'center' }}>{nombreCorto(emp)}</div>}
+                                        {!cel && <div style={{ ...dosRenglones, fontFamily: FB, fontWeight: 700, fontSize: 12.5, color: borrador ? '#8A6D3B' : T.text, fontStyle: borrador ? 'italic' : 'normal', maxWidth: 90, textAlign: 'center' }}>{nombreCorto(emp)}</div>}
                                         {cel && !c.puesto && !horarioDe(c, t) && <span style={{ color: T.accentTxt, fontWeight: 800, fontSize: 14 }}>✓</span>}
                                         <div style={{ minHeight: 16, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 3, alignItems: 'center' }}>
                                           {c.puesto && <span style={{ fontFamily: FB, fontWeight: 700, fontSize: 9.5, lineHeight: '13px', color: T.accentTxt, border: `1px solid ${T.accentTxt}55`, borderRadius: 6, padding: '0 4px', whiteSpace: 'nowrap' }}>{nomPuesto.get(c.puesto) || c.puesto}</span>}
@@ -1485,6 +1568,7 @@ export default function RrhhCronogramas() {
           diasISO={diasISO}
           fechasMap={fechasMap}
           filas={filas}
+          borrador={borrador}
           licencias={licencias}
           empleadosMap={empleadosMap}
           totales={totales}
@@ -1507,6 +1591,7 @@ export default function RrhhCronogramas() {
         <ModalCalendario
           semanaId={semanaId}
           creadas={semanasCreadas}
+          borradores={semanasBorrador}
           fechasMap={fechasMap}
           onElegir={(id) => { setCalOpen(false); setSemanaId(id); }}
           onFecha={(iso) => { setCalOpen(false); setFechaSel(iso); }}
