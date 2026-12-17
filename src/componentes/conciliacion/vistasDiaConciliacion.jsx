@@ -521,6 +521,22 @@ export function DayGroupedRows({ rows, windowDays, center, renderRow, innerRef, 
 // misma altura (flex stretch), así la banda del día siempre queda alineada.
 export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, renderIng, renderBan, faltantes, tipDia, selIng, selBan, onSelDia, efectivoDia, efectivoOpen, onToggleEfectivo, efectivoSosp, selEfec, onToggleEfec, ccDia, cobrosDia, ccOpen, onToggleCC, onCliente, tieneCuentaFn, formaFn, selCC, onToggleCCSel, ccConc, onSaldarMano }) {
   const [verConcCC, setVerConcCC] = React.useState(new Set()); // días donde mostrás también las CC ya conciliadas
+  // Diego 17/12/2026: «Deudas nuevas» y «Deudas saldadas», agrupadas por cliente; el cliente con varios
+  // comprobantes queda en un renglón con su total y se abre para ver cada uno.
+  const [cliAbiertos, setCliAbiertos] = React.useState(new Set());
+  const togCli = (k) => setCliAbiertos((st) => { const n = new Set(st); n.has(k) ? n.delete(k) : n.add(k); return n; });
+  const [saldadasCerradas, setSaldadasCerradas] = React.useState(new Set()); // días con «Deudas saldadas» achicado
+  const porCliente = (items) => { const m = new Map(); items.forEach((r) => { const k = String(r.cliente || "").trim().toUpperCase() || "—"; const gr = m.get(k) || { k, cliente: String(r.cliente || "").trim() || "Sin cliente", items: [], total: 0 }; gr.items.push(r); gr.total += r.imp; m.set(k, gr); }); return [...m.values()]; };
+  const filaCli = (key, gr, abierto, extra) => (
+    <div key={"cli-" + key} onClick={(e) => { e.stopPropagation(); togCli(key); }}
+      style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12.5, cursor: "pointer", background: "#FAFBFC" }}>
+      <span style={{ color: C.txt3, fontSize: 10, width: 15, textAlign: "center", flexShrink: 0 }}>{abierto ? "▾" : "▸"}</span>
+      {extra}
+      <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: C.tinta, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{gr.cliente}</span>
+      <span style={{ fontSize: 11, color: C.txt3, whiteSpace: "nowrap", flexShrink: 0 }}>{gr.items.length} comprobantes</span>
+      <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, color: C.tinta, textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{fmt(gr.total)}</span>
+    </div>
+  );
   const fmtSep = (d) => {
     const dt = new Date(d + "T12:00:00");
     const dias = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
@@ -587,10 +603,20 @@ export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, 
                   </div>
                 ); })()}
                 {ccDia && ccDia[g.d] && ccDia[g.d].items.length > 0 && (() => { const cc = ccDia[g.d]; const open = ccOpen && ccOpen.has(g.d);
-                  const pendCC = cc.items.filter((r) => !r.saldado), concCC = cc.items.filter((r) => r.saldado);
+                  // pagada el mismo día = no es una deuda nueva: va a «Deudas saldadas» (Diego 17/12/2026)
+                  const delDia = cc.items.filter((r) => !(r.saldado && r.cobroFecha === g.d));
+                  if (!delDia.length) return null;
+                  const pendCC = delDia.filter((r) => !r.saldado), concCC = delDia.filter((r) => r.saldado);
                   const totPend = pendCC.reduce((a, r) => a + r.imp, 0), totConc = concCC.reduce((a, r) => a + r.imp, 0);
                   const verConc = verConcCC.has(g.d);
-                  const lista = verConc ? [...pendCC, ...concCC] : pendCC;
+                  const lista0 = verConc ? [...pendCC, ...concCC] : pendCC;
+                  const lista = [];
+                  porCliente(lista0).forEach((gr) => {
+                    if (gr.items.length === 1) { lista.push(gr.items[0]); return; }
+                    const key = g.d + "|n|" + gr.k; const ab = cliAbiertos.has(key);
+                    lista.push({ hdr: true, key, gr, ab });
+                    if (ab) gr.items.forEach((r) => lista.push(r));
+                  });
                   const fC = (d) => d ? fmtFecha(d).slice(0, 5).replace("-", "/") : "";
                   const motivo = (r) => r.estado === "impaga" ? "sin cobro en el ERP"
                     : r.estado === "erp" ? "ERP: cobrada " + fC(r.cobroFecha) + " · falta en banco"
@@ -603,13 +629,13 @@ export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, 
                     <div onClick={(e) => { e.stopPropagation(); onToggleCC && onToggleCC(g.d); }} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 16px", borderBottom: "1px solid " + C.line, cursor: "pointer", background: "#7c5fd30c", opacity: g.isCenter ? 1 : 0.62 }}>
                       <span style={{ color: C.txt3, fontSize: 10, width: 10, flexShrink: 0 }}>{open ? "▾" : "▸"}</span>
                       <span style={{ fontSize: 10.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".3px", color: "#7c5fd3" }}>{"🧾"} Deudas nuevas · cta. cte.</span>
-                      <span style={{ fontSize: 11, color: C.txt3 }}>{pendCC.length ? pendCC.length + " impaga" + (pendCC.length === 1 ? "" : "s") : "todas saldadas"}</span>
+                      <span style={{ fontSize: 11, color: C.txt3 }}>{pendCC.length ? pendCC.length + " impaga" + (pendCC.length === 1 ? "" : "s") : "todas ya pagadas"}</span>
                       {concCC.length > 0 && <span onClick={(e) => { e.stopPropagation(); setVerConcCC((s) => { const n = new Set(s); n.has(g.d) ? n.delete(g.d) : n.add(g.d); return n; }); if (!open && onToggleCC) onToggleCC(g.d); }}
                         title={verConc ? "Ocultar las ya saldadas" : "Ver las ya saldadas (" + fmt(totConc) + ")"}
-                        style={{ fontSize: 9.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".3px", background: verConc ? "#1a9c6e" : "#1a9c6e1c", color: verConc ? C.white : C.green, borderRadius: 6, padding: "1px 6px", cursor: "pointer" }}>{"✓"} {concCC.length} saldada{concCC.length === 1 ? "" : "s"} {verConc ? "▴" : "▾"}</span>}
+                        style={{ fontSize: 9.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".3px", background: verConc ? "#1a9c6e" : "#1a9c6e1c", color: verConc ? C.white : C.green, borderRadius: 6, padding: "1px 6px", cursor: "pointer" }}>{"✓"} {concCC.length} ya pagada{concCC.length === 1 ? "" : "s"} después {verConc ? "▴" : "▾"}</span>}
                       <span style={{ marginLeft: "auto", fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 12.5, color: pendCC.length ? "#7c5fd3" : C.txt3 }}>{fmt(totPend)}</span>
                     </div>
-                    {open && lista.map((r) => { const clic = onCliente && r.cliente && (!tieneCuentaFn || tieneCuentaFn(r.cliente)); const conc = r.saldado; const selec = r.cobroIds.length > 0; const sel = selec && selCC && r.cobroIds.every((id) => selCC.has(id)); return (
+                    {open && lista.map((r) => { if (r.hdr) return filaCli(r.key, r.gr, r.ab); const clic = onCliente && r.cliente && (!tieneCuentaFn || tieneCuentaFn(r.cliente)); const conc = r.saldado; const selec = r.cobroIds.length > 0; const sel = selec && selCC && r.cobroIds.every((id) => selCC.has(id)); return (
                       <div key={r.key} onClick={(e) => { e.stopPropagation(); if (!conc && selec && onToggleCCSel) onToggleCCSel(r.cobroIds); }}
                         title={r.estado === "impaga" ? "El ERP no tiene cobro de este ticket: queda impaga hasta que se cobre" : r.estado === "erp" ? "Tildalo para conciliar su cobro con el pago del banco" : r.estado === "galicia" ? "Se cobró por Banco Galicia: se va a conciliar cuando carguemos ese banco" : ""}
                         style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 14px", borderBottom: "1px solid " + C.line, fontSize: 12, cursor: !conc && selec ? "pointer" : "default", background: sel ? "#5BC2EA14" : (conc ? "#1a9c6e0a" : "#7c5fd306"), boxShadow: sel ? "inset 3px 0 0 " + C.celeste : (conc ? "inset 3px 0 0 " + C.green : undefined), opacity: g.isCenter ? 1 : 0.62 }}>
@@ -636,10 +662,17 @@ export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, 
                 ); })()}
                 {/* Pagos de cuenta corriente del día (20/11, Diego): sueltos en la lista, con un chip, para conciliarlos
                     con la venta del día y el pago del banco. Los ya conciliados no se listan acá. */}
-                {(cobrosPend[g.d] || []).map((r) => { const sel = selCC && selCC.has(r.id); const clic = onCliente && r.cliente && (!tieneCuentaFn || tieneCuentaFn(r.cliente)); return (
+                {(() => {
+                  // «Deudas saldadas · cta. cte.» (Diego 17/12/2026): lo que se cobró ese día de cuentas corrientes con medios
+                  // bancarios (de tickets viejos o del mismo día), agrupado por cliente. Se tildan para cruzarlos con el banco.
+                  const todos = cobrosDia && cobrosDia[g.d] ? cobrosDia[g.d] : [];
+                  if (!todos.length) return null;
+                  const pend = todos.filter((r) => !r.conciliado);
+                  const cerr = saldadasCerradas.has(g.d);
+                  const fila = (r, sangria) => { const sel = selCC && selCC.has(r.id); const clic = onCliente && r.cliente && (!tieneCuentaFn || tieneCuentaFn(r.cliente)); return (
                   <div key={r.key} onClick={(e) => { e.stopPropagation(); onToggleCCSel && onToggleCCSel([r.id]); }}
                     title={"Cobro de su cuenta corriente (paga " + (r.comp || "un ticket") + (r.ticketFecha ? " del " + fmtFecha(r.ticketFecha).slice(0, 5).replace("-", "/") : "") + "). Tildalo junto con la venta del día y el pago del banco para conciliarlos."}
-                    style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", borderBottom: "1px solid " + C.line, fontSize: 13, cursor: "pointer", background: sel ? "#5BC2EA14" : "#7c5fd308", boxShadow: sel ? "inset 3px 0 0 " + C.celeste : "inset 3px 0 0 #7c5fd3", opacity: g.isCenter ? 1 : 0.62 }}>
+                    style={{ display: "flex", alignItems: "center", gap: 10, padding: sangria ? "6px 14px 6px 34px" : "8px 14px", borderBottom: "1px solid " + C.line, fontSize: 13, cursor: "pointer", background: sel ? "#5BC2EA14" : "#7c5fd308", boxShadow: sel ? "inset 3px 0 0 " + C.celeste : "inset 3px 0 0 #7c5fd3", opacity: g.isCenter ? 1 : 0.62 }}>
                     <span style={{ width: 15, height: 15, borderRadius: 4, border: "1.5px solid " + (sel ? C.celeste : C.line2), background: sel ? C.celeste : C.white, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{sel ? "✓" : ""}</span>
                     <span style={{ fontSize: 9.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".3px", background: "#7c5fd31f", color: "#7c5fd3", borderRadius: 6, padding: "2px 7px", flexShrink: 0, whiteSpace: "nowrap" }}>{"🧾"} Pago cta. cte.</span>
                     <span onClick={clic ? (e) => { e.stopPropagation(); onCliente(r.cliente); } : undefined} title={clic ? "Ver cuenta corriente de " + r.cliente : ""}
@@ -647,7 +680,44 @@ export function DiaCompartido({ ingRows, banRows, windowDays, center, innerRef, 
                     <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 14.5, color: C.tinta, textAlign: "right", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{fmt(r.imp)}</span>
                     <span style={{ width: 100, flexShrink: 0, fontSize: 11, color: C.txt3, textTransform: "uppercase", letterSpacing: ".3px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={r.comp}>{(r.comp || "Cta. cte.").replace(/^(\S+)\s+\d+-0*/, "$1 …")}</span>
                   </div>
-                ); })}
+                );};
+                  const filaConc = (r, sangria) => (
+                    <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: sangria ? "5px 14px 5px 34px" : "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12, color: C.txt3, opacity: g.isCenter ? 1 : 0.62 }}>
+                      <span title="Ya cruzado con el banco" style={{ width: 15, height: 15, borderRadius: 4, background: C.green, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{"✓"}</span>
+                      <span style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.cliente || "—"}</span>
+                      <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, color: C.txt2, textAlign: "right", flexShrink: 0 }}>{fmt(r.imp)}</span>
+                      <span style={{ width: 100, flexShrink: 0, fontSize: 11, textTransform: "uppercase", letterSpacing: ".3px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={r.comp}>{(r.comp || "Cta. cte.").replace(/^(\S+)\s+\d+-0*/, "$1 …")}</span>
+                    </div>
+                  );
+                  const unaFila = (r, sangria) => (r.conciliado ? filaConc(r, sangria) : fila(r, sangria));
+                  return (
+                    <div>
+                      <div onClick={(e) => { e.stopPropagation(); setSaldadasCerradas((st) => { const n = new Set(st); n.has(g.d) ? n.delete(g.d) : n.add(g.d); return n; }); }}
+                        style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 16px", borderBottom: "1px solid " + C.line, cursor: "pointer", background: "#1a9c6e0a" }}>
+                        <span style={{ color: C.txt3, fontSize: 10, width: 10, flexShrink: 0 }}>{cerr ? "▸" : "▾"}</span>
+                        <span style={{ fontSize: 10.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".3px", color: C.green }}>{"✓"} Deudas saldadas · cta. cte.</span>
+                        <span style={{ fontSize: 11, color: C.txt3 }}>{todos.length} pago{todos.length === 1 ? "" : "s"}{pend.length ? " · " + pend.length + " sin cruzar con el banco" : " · todos cruzados"}</span>
+                        <span style={{ marginLeft: "auto", fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 12.5, color: C.green }}>{fmt(todos.reduce((a, r) => a + r.imp, 0))}</span>
+                      </div>
+                      {!cerr && porCliente(todos).map((gr) => {
+                        if (gr.items.length === 1) return unaFila(gr.items[0], false);
+                        const key = g.d + "|s|" + gr.k; const ab = cliAbiertos.has(key);
+                        const ids = gr.items.filter((r) => !r.conciliado).map((r) => r.id);
+                        const todosSel = ids.length > 0 && selCC && ids.every((id) => selCC.has(id));
+                        const caja = ids.length
+                          ? <span onClick={(e) => { e.stopPropagation(); onToggleCCSel && onToggleCCSel(ids); }} title="Tildar todos los pagos de este cliente"
+                              style={{ width: 15, height: 15, borderRadius: 4, border: "1.5px solid " + (todosSel ? C.celeste : C.line2), background: todosSel ? C.celeste : C.white, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: "pointer" }}>{todosSel ? "✓" : ""}</span>
+                          : <span style={{ width: 15, height: 15, borderRadius: 4, background: C.green, color: C.white, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{"✓"}</span>;
+                        return (
+                          <React.Fragment key={key}>
+                            {filaCli(key, gr, ab, caja)}
+                            {ab && gr.items.map((r) => unaFila(r, true))}
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 {g.ing.map((r) => renderIng(r, !g.isCenter))}
                 {g.falt.map((f) => (
                   <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 16px 8px 30px", borderBottom: "1px solid " + C.line, background: "#7c5fd30c", opacity: g.isCenter ? 1 : 0.62 }}>
