@@ -23,6 +23,43 @@ const aNumero = (t) => { const v = parseFloat(t.replace(/\./g, "").replace(",", 
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const lbl = "block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mt-3 mb-1";
 const inp = "w-full h-11 rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 text-[15px]";
+// Cantidad con hasta 3 decimales (kilos, litros): vacío = sin cantidad.
+const aTextoCant = (n) => (n ? n.toLocaleString("es-AR", { maximumFractionDigits: 3 }) : "");
+// El renglón se toma como estaba al entrar al campo: así, aunque se borre la cantidad para tipear
+// otra, el precio por unidad no se pierde.
+function CantidadCampo({ registro, onCambio, className }) {
+    const valor = registro.cantidad ?? 0;
+    const [txt, setTxt] = useState(aTextoCant(valor));
+    const [foco, setFoco] = useState(false);
+    const [base, setBase] = useState(registro);
+    const mostrado = foco ? txt : aTextoCant(valor);
+    const leer = (t) => Math.round(aNumero(t) * 1000) / 1000;
+    return (<input inputMode="decimal" value={mostrado} placeholder="Cant." className={className} onFocus={() => { setTxt(aTextoCant(valor)); setBase(registro); setFoco(true); }} onBlur={() => { setFoco(false); onCambio(base, leer(txt)); }} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, ""); setTxt(t); onCambio(base, leer(t)); }}/>);
+}
+// Buscador de lo que se agrega a la factura (Diego 17/12/2026, prueba con Flor): ingredientes
+// (insumos) y conceptos juntos, con la misma búsqueda tolerante que el proveedor.
+function BuscadorItem({ insumos, conceptos, onElegir }) {
+    const [q, setQ] = useState("");
+    const n = normalizarBusqueda(q.trim());
+    const opciones = n.length >= 2
+        ? [
+            ...insumos.filter((i) => !i.discontinuado && normalizarBusqueda(`${i.nombre ?? ""} ${i.codigo ?? ""}`).includes(n)).map((i) => ({ tipo: "insumo", clave: `i${i.codigo}`, nombre: i.nombre, sub: i.medida || "", item: i })),
+            ...conceptos.filter((c) => !c.discontinuado && normalizarBusqueda(`${c.nombre ?? ""} ${c.rubro ?? ""}`).includes(n)).map((c) => ({ tipo: "concepto", clave: `c${c.codigo}`, nombre: c.nombre, sub: c.rubro || "", item: c })),
+        ]
+            // Primero lo que empieza con lo tipeado.
+            .sort((a, b) => (normalizarBusqueda(b.nombre ?? "").startsWith(n) - normalizarBusqueda(a.nombre ?? "").startsWith(n)) || String(a.nombre).localeCompare(String(b.nombre), "es"))
+            .slice(0, 12)
+        : [];
+    return (<div className="px-3 py-2">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="+ Agregar: buscá ingrediente o concepto…" autoComplete="off" className="h-10 w-full rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 text-[14px]"/>
+      {n.length >= 2 && opciones.length === 0 && <p className="px-1 pt-2 text-[13px] text-zinc-500">No hay ingredientes ni conceptos con «{q.trim()}».</p>}
+      {opciones.map((o) => (<button key={o.clave} type="button" onClick={() => { onElegir(o); setQ(""); }} className="flex w-full items-center gap-2 border-b border-zinc-100 dark:border-zinc-800 px-1 py-2.5 text-left">
+          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold uppercase ${o.tipo === "insumo" ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"}`}>{o.tipo === "insumo" ? "Ingrediente" : "Concepto"}</span>
+          <span className="min-w-0 flex-1 truncate text-[15px]">{o.nombre}</span>
+          {o.sub && <span className="shrink-0 text-[12px] text-zinc-500">{o.sub}</span>}
+        </button>))}
+    </div>);
+}
 function ImporteCampo({ valor, onCambio, className }) {
     const [txt, setTxt] = useState(aTexto(valor));
     const [foco, setFoco] = useState(false);
@@ -56,9 +93,14 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
         setEstDe(provId);
     }
     const conceptos = maestros?.conceptos ?? [];
-    const [nuevoConc, setNuevoConc] = useState("");
+    const insumos = maestros?.insumos ?? [];
     const total = est ? totalFactura(est) : 0;
-    const difQr = qr ? r2(total - qr.importe) : 0;
+    // Total de la factura, cargado ARRIBA y antes que los renglones (Diego 17/12/2026): los renglones se
+    // validan contra este número, no contra su propia suma. Con QR viene del QR.
+    const [objetivo, setObjetivo] = useState(qr?.importe ?? 0);
+    const hayObjetivo = objetivo > 0;
+    const dif = hayObjetivo ? r2(total - objetivo) : 0;
+    const coincide = hayObjetivo && Math.abs(dif) <= 1;
     const { data: mediosData } = useMediosPago();
     const medios = mediosParaElegir(mediosData);
     const [pagar, setPagar] = useState(false);
@@ -67,6 +109,39 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState(null);
     const setReg = (i, cambio) => setEst((e) => e && { ...e, registros: e.registros.map((r, ix) => (ix === i ? { ...r, ...cambio } : r)) });
+    // Al cambiar la cantidad se mantiene el precio por unidad (y el imp. interno por unidad).
+    // `base` es el renglón como estaba al empezar a tipear la cantidad.
+    const cambioCantidad = (base, c) => {
+        const antes = base.cantidad ?? 0;
+        if (!(c > 0))
+            return { cantidad: null, neto: base.neto, impInt: base.impInt ?? 0 };
+        if (!(antes > 0))
+            return { cantidad: c };
+        const k = c / antes;
+        return { cantidad: c, neto: r2(base.neto * k), impInt: r2((base.impInt ?? 0) * k) };
+    };
+    // IVA e II de la última carga en Lazarillo mandan sobre los de MaxiRest, como en la compu.
+    const recDe = (t, k) => (maestros?.recordados ?? []).find((x) => x.t === t && String(x.k) === String(k));
+    function agregarItem(o) {
+        const vacia = { registros: [], percepciones: [], impIntGeneral: 0 };
+        let reg;
+        if (o.tipo === "insumo") {
+            const i = o.item;
+            const rec = recDe("insumo", i.codigo);
+            const alic = rec?.alic ?? i.alic;
+            const unit = i.unit > 0 ? i.unit : i.precio > 0 ? i.precio : 0;
+            // Con varios conceptos posibles para su rubro, va sin concepto y se resuelve en Sin rubro.
+            reg = { tipo: "insumo", conceptoCodigo: !i.alternativas && conceptos.some((c) => c.codigo === String(i.codCga ?? "").trim()) ? String(i.codCga).trim() : null, insumoCodigo: String(i.codigo), nombre: i.nombre, medida: i.medida ?? null,
+                cantidad: 1, neto: r2(unit), alicuota: alic != null ? Number(alic) : (tipo === "Ticket" ? 0 : 21), impInt: r2((rec?.ii ?? i.ii) || 0), puntoDeVentaId: pdvId, reparto: null };
+        }
+        else {
+            const c = o.item;
+            const rec = recDe("concepto", c.codigo);
+            reg = { tipo: "concepto", conceptoCodigo: c.codigo, insumoCodigo: null, nombre: c.nombre, medida: null, cantidad: null, neto: 0,
+                alicuota: rec?.alic != null ? Number(rec.alic) : (tipo === "Ticket" ? 0 : 21), impInt: 0, puntoDeVentaId: pdvId, reparto: null };
+        }
+        setEst((e) => ({ ...(e ?? vacia), registros: [...(e?.registros ?? []), reg] }));
+    }
     async function guardar() {
         setError(null);
         if (!prov) {
@@ -81,8 +156,8 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
             setError("Agregá al menos un renglón con importe.");
             return;
         }
-        if (qr && Math.abs(difQr) > 1) {
-            setError(`El total no da: ${$(total)} contra ${$(qr.importe)} del QR. Ajustá los importes.`);
+        if (hayObjetivo && !coincide) {
+            setError(`El total no da: los renglones suman ${$(total)} y la factura es de ${$(objetivo)}. Ajustá los importes o el total.`);
             return;
         }
         const medioPago = medio || medioPorDefecto(medios)?.nombre;
@@ -125,6 +200,22 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
           ✓ QR leído: {qr.tipo} {String(qr.ptoVta).padStart(4, "0")}-{String(qr.numero).padStart(8, "0")} · {qr.fecha.split("-").reverse().join("/")} · <b>{$(qr.importe)}</b>
         </div>)}
 
+      {/* Queda pegado debajo del header mientras se corrigen los renglones: el color dice si ya da. */}
+      <div className={`sticky z-10 -mx-4 mt-2 border-b px-4 py-2 ${!hayObjetivo || !est?.registros.length ? "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950" : coincide ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950" : "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950"}`} style={{ top: 56 }}>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-zinc-500">Total de<br/>la factura</span>
+          <ImporteCampo valor={objetivo} onCambio={setObjetivo} className={`h-11 min-w-0 flex-1 rounded-xl border-2 bg-white dark:bg-zinc-900 px-3 text-right text-[18px] font-bold tabular-nums ${!hayObjetivo || !est?.registros.length ? "border-zinc-300 dark:border-zinc-600" : coincide ? "border-emerald-500" : "border-red-500"}`}/>
+        </div>
+        {prov && est && est.registros.length > 0 && (<div className="mt-1 flex items-center justify-between gap-2 text-[13px]">
+            {!hayObjetivo
+                ? <span className="text-zinc-500">Los renglones suman {$(total)}. Cargá el total para controlarlo.</span>
+                : coincide
+                    ? <span className="font-semibold text-emerald-700 dark:text-emerald-400">✓ Los renglones dan el total</span>
+                    : <span className="font-semibold text-red-700 dark:text-red-400">{dif > 0 ? "Sobran" : "Faltan"} {$(Math.abs(dif))} · suman {$(total)}</span>}
+            {hayObjetivo && !coincide && <button type="button" onClick={() => setEst(escalarA(est, objetivo))} className="shrink-0 font-semibold text-red-700 underline dark:text-red-400">Ajustar al total</button>}
+          </div>)}
+      </div>
+
       <span className={lbl}>Proveedor {qr && porCuit && <span className="ml-1 rounded bg-emerald-50 px-1 text-emerald-700 normal-case">✓ por CUIT</span>}</span>
       {prov ? (<div className="flex items-center gap-2">
           <div className={`${inp} flex items-center font-semibold`}>{prov.nombre ?? prov.razon}</div>
@@ -148,46 +239,39 @@ export function FacturaMovil({ qr, localId, pdvId, onCerrar, proveedorId }) {
           <span className={lbl}>Renglones {ult?.ultima && <span className="normal-case font-normal text-zinc-500">· como la última de este proveedor{qr ? ", llevada al total del QR" : ""}</span>}</span>
           {buscandoUlt && !est && <p className="text-[13px] text-zinc-500">Buscando la última factura…</p>}
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 divide-y divide-zinc-100 dark:divide-zinc-800">
-            {est?.registros.map((r, i) => (<div key={i} className="flex items-center gap-2 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px]">{r.nombre}</div>
-                  <div className="text-[12px] text-zinc-500">{r.cantidad ? `${r.cantidad} ${r.medida ?? ""} · ` : ""}
-                    <select value={r.alicuota} onChange={(e) => setReg(i, { alicuota: Number(e.target.value) })} className="bg-transparent">
-                      {ALICUOTAS.map((a) => <option key={a} value={a}>IVA {a}%</option>)}
-                    </select>
-                  </div>
+            {est?.registros.map((r, i) => {
+                const esInsumo = r.tipo === "insumo";
+                const unit = esInsumo && r.cantidad > 0 ? r.neto / r.cantidad : null;
+                return (<div key={i} className="px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1 truncate text-[14px]">{r.nombre}</div>
+                  <button type="button" onClick={() => setEst((e) => e && { ...e, registros: e.registros.filter((_, ix) => ix !== i) })} className="px-1 text-zinc-400" aria-label="Sacar">×</button>
                 </div>
-                <ImporteCampo valor={r.neto} onCambio={(n) => setReg(i, { neto: n })} className="h-10 w-32 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 text-right text-[15px] tabular-nums"/>
-                <button type="button" onClick={() => setEst((e) => e && { ...e, registros: e.registros.filter((_, ix) => ix !== i) })} className="px-1 text-zinc-400" aria-label="Sacar">×</button>
-              </div>))}
+                <div className="mt-1 flex items-center gap-2">
+                  {esInsumo && (<>
+                      {/* Cantidad editable (Diego 17/12/2026, «es clave»): el precio por unidad se mantiene y cambia el importe. */}
+                      <CantidadCampo registro={r} onCambio={(base, c) => setReg(i, cambioCantidad(base, c))} className="h-10 w-20 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 text-right text-[15px] tabular-nums"/>
+                      <span className="max-w-[56px] truncate text-[12px] text-zinc-500">{r.medida ?? ""}</span>
+                    </>)}
+                  <select value={r.alicuota} onChange={(e) => setReg(i, { alicuota: Number(e.target.value) })} className="min-w-0 flex-1 bg-transparent text-[12px] text-zinc-500">
+                    {ALICUOTAS.map((a) => <option key={a} value={a}>IVA {a}%</option>)}
+                  </select>
+                  <ImporteCampo valor={r.neto} onCambio={(n) => setReg(i, { neto: n })} className="h-10 w-32 shrink-0 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 text-right text-[15px] tabular-nums"/>
+                </div>
+                {unit != null && r.neto > 0 && <div className="mt-0.5 text-right text-[11.5px] text-zinc-500">{$(r2(unit))} por {r.medida || "unidad"} · neto sin IVA</div>}
+              </div>);
+            })}
             {est?.percepciones.map((p, i) => (<div key={`p${i}`} className="flex items-center gap-2 px-3 py-2">
                 <div className="flex-1 truncate text-[14px]">{p.tipo}</div>
                 <ImporteCampo valor={p.importe} onCambio={(n) => setEst((e) => e && { ...e, percepciones: e.percepciones.map((x, ix) => (ix === i ? { ...x, importe: n } : x)) })} className="h-10 w-32 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 text-right text-[15px] tabular-nums"/>
                 <span className="w-5"/>
               </div>))}
-            <div className="flex items-center gap-2 px-3 py-2">
-              <select className="h-10 flex-1 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 text-[14px]" value={nuevoConc} onChange={(e) => setNuevoConc(e.target.value)}>
-                <option value="">+ Agregar concepto…</option>
-                {conceptos.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre} ({c.rubro})</option>)}
-              </select>
-              <button type="button" disabled={!nuevoConc} onClick={() => {
-                const c = conceptos.find((x) => x.codigo === nuevoConc);
-                if (!c)
-                    return;
-                setEst((e) => ({ ...(e ?? { registros: [], percepciones: [], impIntGeneral: 0 }),
-                    registros: [...(e?.registros ?? []), { tipo: "concepto", conceptoCodigo: c.codigo, insumoCodigo: null, nombre: c.nombre, medida: null, cantidad: null, neto: 0, alicuota: 21, impInt: 0, puntoDeVentaId: pdvId, reparto: null }] }));
-                setNuevoConc("");
-            }} className="h-10 rounded-lg bg-zinc-900 px-3 text-[14px] text-white disabled:opacity-30 dark:bg-white dark:text-zinc-900">Agregar</button>
-            </div>
+            <BuscadorItem insumos={insumos} conceptos={conceptos} onElegir={agregarItem}/>
           </div>
           <div className="mt-2 flex items-center justify-between text-[15px]">
-            <span className="text-zinc-500">Total</span>
-            <b className="tabular-nums">{$(total)}</b>
+            <span className="text-zinc-500">Suman los renglones</span>
+            <b className={`tabular-nums ${!hayObjetivo ? "" : coincide ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{$(total)}{hayObjetivo && !coincide ? ` de ${$(objetivo)}` : ""}</b>
           </div>
-          {qr && Math.abs(difQr) > 1 && (<div className="mt-1 flex items-center justify-between gap-2 rounded-xl bg-red-50 dark:bg-red-950/40 px-3 py-2 text-[13px] text-red-700">
-              <span>No da con el QR: {difQr > 0 ? "sobran" : "faltan"} {$(Math.abs(difQr))}</span>
-              {est && est.registros.length > 0 && <button type="button" onClick={() => setEst(escalarA(est, qr.importe))} className="shrink-0 underline font-semibold">Ajustar al total</button>}
-            </div>)}
 
           <label className="mt-4 flex items-center gap-2.5 text-[15px] font-semibold">
             <input type="checkbox" checked={pagar} onChange={(e) => setPagar(e.target.checked)} className="size-5"/>
