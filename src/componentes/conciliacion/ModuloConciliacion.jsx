@@ -678,7 +678,6 @@ export default function ModuloConciliacion({
       if (siguiente) setDayCenter(siguiente);
     }
   }, [sugerencias]);
-
   // aplicar una sugerencia = conciliar ese par como manual
   function aplicarSugerencia(s) {
     if (!result) return;
@@ -841,6 +840,7 @@ export default function ModuloConciliacion({
   }
   // tocar un MOVIMIENTO de banco conciliado → resaltar todo el cluster y scrollear al ingreso
   function verParDeBanco(b) {
+    if (b.status === "ok" && b.matchTipo === "noneg") { setParV(new Set()); setParB(new Set([b.id])); return; } // «No es del negocio»: se puede desarmar
     if (b.status !== "ok" || !b.matchedWith) return;
     const { ingIds, banIds } = clusterOf(b, "ban");
     setParV(new Set(ingIds)); setParB(new Set(banIds));
@@ -916,7 +916,6 @@ export default function ModuloConciliacion({
     return result.B.filter((b) => parB.has(b.id)).reduce((a, b) => a + b.imp, 0);
   }, [result, parB]);
   const hayHighlight = filterV !== "pend" && (parV.size > 0 || parB.size > 0);
-
   // toggles de selección (multi, ambos lados)
   function toggleIng(id) { setSelIng((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
   function toggleBan(id) { setSelBan((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
@@ -943,6 +942,13 @@ export default function ModuloConciliacion({
   const mandarA = onTrasladar && destinos.length ? (hacia) => {
     const items = itemsParaTrasladar();
     if (items.length) onTrasladar(items, hacia);
+  } : null;
+  // «No es del negocio» (Diego 17/12/2026, al lado de mandar a otro PDV): con solo movimientos del banco tildados,
+  // salen de la conciliación (no se concilian ni suman en los totales). Queda guardado como lo que se hace a mano y
+  // se deshace tocándolo en Conciliadas › Desarmar.
+  const noNegocio = selBan.size && !selIng.size && !selCC.size && !selEfec.size ? () => {
+    setResult((res) => (res ? { ...res, B: res.B.map((b) => (selBan.has(b.id) && b.status === "pend" ? { ...b, status: "ok", matchedWith: null, matchTipo: "noneg", manual: true, desarmado: false } : b)) } : res));
+    setSelBan(new Set());
   } : null;
   // Anular comprobante (Diego 15/12/2026): con UNA sola venta del POS tildada y nada más.
   const ventaSola = (() => {
@@ -1366,7 +1372,7 @@ export default function ModuloConciliacion({
         {renderBarraSuperior({ corte, setCorte, allDates, allLoaded, autoMargenTipo, autoMargenVal, data, desde, hasta, margenTipo, margenVal, mesActivo, months, selectMonth, setAutoMargenTipo, setAutoMargenVal, setDesde, setHasta, setMargenTipo, setMargenVal, setMesActivo, setModal, setSetupOpen, setTol, setupOpen, tol, xlsxReady })}
 
         {/* RESULTADOS */}
-        {(cel ? (a) => <VistaCelularConciliacion {...a} /> : renderCuerpo)({ totalesDia, cierranTotal, contados, setContadoDia, marcarDif, deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
+        {(cel ? (a) => <VistaCelularConciliacion {...a} /> : renderCuerpo)({ noNegocio, totalesDia, cierranTotal, contados, setContadoDia, marcarDif, deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
       </div>
 
       {/* MODAL DE CUENTA CORRIENTE (al tocar el nombre del cliente) */}
