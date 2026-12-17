@@ -15,14 +15,17 @@ import CampoImporte from "../CampoImporte";
 // cuenta entra por el medio con que pagó. Por eso cada cobro de cta. cte. se suma a la fila de su medio
 // (transferencia, posnet o efectivo), y el banco se reparte solo por su medio, sin mirar a qué se aplicó.
 // Los cobros por otro banco (Galicia…) no van: ese banco no está en esta conciliación.
+// Una fila por cuenta donde entra la plata, no por cómo la clasifica el banco (Diego 17/12/2026: «lo que manda
+// es MaxiRest; ambos están como Mercado Pago en el sistema, por lo que debe ser un solo renglón»). Hoy la única
+// cuenta conectada es Mercado Pago: todo lo que el POS cobró por ahí (transferencia, QR, posnet) contra todo lo
+// que entró. Debajo se ve cómo lo cargó el POS.
 export const MEDIOS_TOTAL = [
-  { k: "tq", l: "Transferencias y QR", s: "POS: ventas y cobros de cta. cte. por transferencia · Banco: transferencias y dinero en cuenta" },
-  { k: "pn", l: "Posnet · tarjetas", s: "POS: ventas y cobros de cta. cte. por posnet · Banco: débito, crédito y prepagas" },
+  { k: "mp", l: "Mercado Pago" },
 ];
-const esTarjeta = (b) => /tarjeta/i.test(b.tipoMedio || "");
 // Lo que se acepta como «cierra»: $ 1.000 o el 0,5 % de lo vendido, lo que sea mayor.
 export const tolTotal = (base) => Math.max(1000, Math.abs(base) * 0.005);
-const vacio = () => ({ tq: { pos: 0, ban: 0 }, pn: { pos: 0, ban: 0 }, efCc: 0, nCc: 0 });
+const vacio = () => ({ mp: { pos: 0, ban: 0 }, efCc: 0, nCc: 0, det: {} });
+const lindo = (c) => String(c || "").toLowerCase().replace(/\bmp\b/g, "MP").replace(/^./, (x) => x.toUpperCase());
 const esPosnet = (c) => /POSNET|TARJETA|D[EÉ]BITO|CR[EÉ]DITO/i.test(c || "");
 const esMercadoPago = (c) => /MERCADO\s*PAGO|\bMP\b|QR[\s-]*POSNET|TRANSFERENCIA/i.test(c || "");
 
@@ -31,15 +34,19 @@ export function totalesPorDia(result, pagos) {
   const m = {};
   if (!result) return m;
   const T = (d) => (m[d] = m[d] || vacio());
-  result.V.forEach((v) => { if (v.fecha) T(v.fecha)[esPosnet(v.cobro) ? "pn" : "tq"].pos += v.imp; });
+  result.V.forEach((v) => {
+    if (!v.fecha) return;
+    const t = T(v.fecha), l = lindo(v.cobro) || "Sin forma de cobro";
+    t.mp.pos += v.imp; t.det[l] = (t.det[l] || 0) + v.imp;
+  });
   (pagos || []).forEach((p) => {
     if (!p.fecha || !(p.imp > 0) || /RETIRO/i.test(p.cobro || "")) return;
     const t = T(p.fecha);
     if (/EFECTIVO/i.test(p.cobro || "")) { t.efCc += p.imp; t.nCc++; return; }
     if (/GALICIA|BANCO/i.test(p.cobro || "") || (!esMercadoPago(p.cobro) && !esPosnet(p.cobro))) return; // otro banco: no está en esta conciliación
-    t[esPosnet(p.cobro) ? "pn" : "tq"].pos += p.imp; t.nCc++;
+    t.mp.pos += p.imp; t.nCc++; t.det["Cobros de cta. cte."] = (t.det["Cobros de cta. cte."] || 0) + p.imp;
   });
-  result.B.forEach((b) => { if (b.fecha && b.imp > 0) T(b.fecha)[esTarjeta(b) ? "pn" : "tq"].ban += b.imp; });
+  result.B.forEach((b) => { if (b.fecha && b.imp > 0) T(b.fecha).mp.ban += b.imp; });
   return m;
 }
 
@@ -80,7 +87,8 @@ export function TotalesDia({ dia, totales, efectivoPorDia, contado, onContado, o
   const efPos = (efectivoPorDia?.[dia]?.total || 0) + (fila.efCc || 0);
   const c = cierreDia(fila, efPos, contado);
   if (c.sinDatos) return null;
-  const filas = MEDIOS_TOTAL.map((m) => ({ ...m, r: fila[m.k], e: est(fila[m.k]) })).filter((x) => !x.e.vacio);
+  const detalle = Object.entries(fila.det || {}).sort((a, b) => b[1] - a[1]).map(([l, v]) => `${l} ${fmt(v)}`).join(" · ");
+  const filas = MEDIOS_TOTAL.map((m) => ({ ...m, s: (detalle ? "Tu POS: " + detalle : "Tu POS: sin cobros") + " · Banco: lo que entró a la cuenta", r: fila[m.k], e: est(fila[m.k]) })).filter((x) => !x.e.vacio);
   if (c.hayEf) filas.push({ k: "ef", l: "Efectivo", s: "POS: ventas y cobros de cta. cte. en efectivo · Caja: lo que se contó al cerrar", r: c.ef, e: c.eEf, manual: true, sinCargar: !c.contadoOk });
   const conDato = filas.filter((x) => !x.sinCargar);
   const nOk = conDato.filter((x) => x.e.ok).length;
@@ -145,7 +153,7 @@ export function TotalesDia({ dia, totales, efectivoPorDia, contado, onContado, o
       {abierto && (
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>
-            <th style={{ ...th, textAlign: "left" }}>Medio de pago</th><th style={th}>Tu POS</th><th style={th}>Banco · posnet · caja</th><th style={th}>Diferencia</th><th style={{ ...th, width: 210 }} />
+            <th style={{ ...th, textAlign: "left" }}>Medio de pago</th><th style={th}>Tu POS</th><th style={th}>Banco · caja</th><th style={th}>Diferencia</th><th style={{ ...th, width: 210 }} />
           </tr></thead>
           <tbody>
             {filas.map((x) => (
