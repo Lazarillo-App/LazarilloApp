@@ -8,7 +8,7 @@
 // lo saca. 17/12/2026: el día que cierra por total («Totales del día») queda verde con «Σ✓».
 // Arriba de la tira, ‹ mes › y «Elegir fechas» cambian el período sin abrir la configuración.
 import React from "react";
-import { C, fmt } from './motorConciliacion';
+import { C } from './motorConciliacion';
 
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const INI = ["D", "L", "M", "M", "J", "V", "S"];
@@ -103,9 +103,9 @@ export function BarraDia({ modo = "pend", dayCenter, diaFiltro, onFiltrarDia, re
             <span>
               {enPend
                 ? (pend
-                  ? <><b style={{ color: C.amber }}>{pend} pendiente{pend === 1 ? "" : "s"}</b> · ventas {fmt(info.ing)} · banco {fmt(info.ban)}{nSugerencias ? <> · <b style={{ color: C.green }}>{nSugerencias} sugerencia{nSugerencias === 1 ? "" : "s"}</b></> : null}</>
+                  ? <><b style={{ color: C.amber }}>{pend} pendiente{pend === 1 ? "" : "s"}</b>{nSugerencias ? <> · <b style={{ color: C.green }}>{nSugerencias} sugerencia{nSugerencias === 1 ? "" : "s"}</b></> : null}</>
                   : <b style={{ color: C.green }}>✓ Día conciliado</b>)
-                : <>{info.nI} venta{info.nI === 1 ? "" : "s"} {fmt(info.ing)} · {info.nB} del banco {fmt(info.ban)}</>}
+                : <>{info.nI} venta{info.nI === 1 ? "" : "s"} · {info.nB} del banco</>}
             </span>
             {!enPend && foco && <button type="button" onClick={() => onFiltrarDia(null)} style={{ ...chip, borderColor: C.celeste, color: C.celesteDeep, background: "#5BC2EA14" }}>Todo el período ✕</button>}
             {/* Deshacer el día (usuaria 03/12/2026): todo lo que se hizo a mano con los registros de este día vuelve a
