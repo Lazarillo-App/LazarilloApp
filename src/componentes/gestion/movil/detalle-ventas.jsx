@@ -328,9 +328,10 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
     </>);
   }
   return (
-    <div onClick={onCerrar} style={{ position: "fixed", inset: 0, zIndex: 1360, background: "rgba(0,0,0,.4)", display: "flex", alignItems: "flex-end" }}>
+    <div onClick={onCerrar} style={{ position: "fixed", inset: 0, zIndex: 1360, background: "rgba(0,0,0,.4)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      {/* En la web (pantalla ancha) la hoja queda centrada, del ancho de un celular. */}
       <div onClick={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}
-        style={{ width: "100%", maxHeight: "85svh", overflowY: "auto", background: "#fff", borderRadius: "22px 22px 0 0", padding: "10px 16px calc(18px + env(safe-area-inset-bottom))" }}>
+        style={{ width: "100%", maxWidth: 560, boxSizing: "border-box", maxHeight: "85svh", overflowY: "auto", background: "#fff", borderRadius: "22px 22px 0 0", padding: "10px 16px calc(18px + env(safe-area-inset-bottom))" }}>
         <div style={{ width: 40, height: 4, borderRadius: 2, background: "#d4d4d8", margin: "0 auto 10px" }} />
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <b style={{ fontSize: 17 }}>{encabezado}</b>

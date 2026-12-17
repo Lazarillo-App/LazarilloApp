@@ -28,6 +28,7 @@ import { GestionAPI, sucursalParam } from '@/servicios/apiGestion';
 import PivotCompras from '@/componentes/gestion/PivotCompras';
 import { SinRubroPanel } from '@/componentes/gestion/SinRubro';
 import PivotVentas from '@/componentes/gestion/PivotVentas';
+import VentasDetalleWeb from '@/componentes/gestion/VentasDetalleWeb';
 import PivotResultados from '@/componentes/gestion/PivotResultados';
 import KpiTarjetas from '@/componentes/gestion/KpiTarjetas';
 import ActualizadoAl from '@/componentes/gestion/ActualizadoAl';
@@ -576,6 +577,9 @@ function GestionPanelContenido() {
           </BloqueSeguro>
         )}
         {estado.tab === 'ventas' && <BloqueSeguro nombre="los ingresos manuales"><BarraIngresosManuales /></BloqueSeguro>}
+        {!(sinDatosPanel && !busquedaActiva) && estado.tab === 'ventas' && (
+          <BloqueSeguro nombre="el detalle de ventas del día o del mes"><VentasDetalleWeb /></BloqueSeguro>
+        )}
         {!(sinDatosPanel && !busquedaActiva) && estado.tab === 'ventas' && (
           <BloqueSeguro nombre="la tabla de ventas">
           <PivotVentas

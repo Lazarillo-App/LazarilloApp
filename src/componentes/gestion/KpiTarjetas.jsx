@@ -27,6 +27,7 @@ import { indicadores } from '@/gestion/indicadores';
 import { CanastaDetalle, CanastaMini } from './CanastaTarjeta';
 import { ProyeccionIngresos } from './tooltipsProyeccion';
 import { useAccess } from '@/context/AccessContext';
+import { useTicketsMes } from '@/gestion/ventasWeb';
 
 const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const VERDE = '#047857';
@@ -68,6 +69,8 @@ export default function KpiTarjetas({ zoom = 1 } = {}) {
     return r ? (proy && r.proyPct != null ? r.proyPct : r.pct) : null;
   };
 
+  // Tickets y $ por ticket del mes cerrado, los del celular (Diego 17/12/2026).
+  const tk = useTicketsMes(mc ? `${year}-${String(mc).padStart(2, '0')}` : null);
   if (modo !== 'economica' || busquedaActiva) return null;
   const anteriorDic = anualAnt?.meses.find((m) => m.mes === 12) ?? null;
   const t = anual && mc ? tarjetasDelMes(anual.meses, mc, eq ? eq.porMes[mc]?.total ?? 0 : null, mc === 1 ? anteriorDic : undefined,
@@ -139,6 +142,7 @@ export default function KpiTarjetas({ zoom = 1 } = {}) {
                   {t.ventasVsAnterior >= 0 ? '▲' : '▼'} {pc(Math.abs(t.ventasVsAnterior))} vs {MES[(t.mes + 10) % 12].slice(0, 3).toLowerCase()}
                 </Chico>
               )}
+              {tk && <Chico color="text.secondary"><Box component="span" sx={{ whiteSpace: 'nowrap' }}>{Math.round(tk.tickets).toLocaleString('es-AR')} tickets · $ {Math.round(tk.porTicket).toLocaleString('es-AR')} por ticket</Box></Chico>}
             </Tarjeta>}
             {ver('equilibrio') && <Tarjeta titulo="Equilibrio" activa={abierta === 'equilibrio'} onClick={() => toggle('equilibrio')} deshabilitada={!e?.equilibrio}>
               <Grande>{e?.equilibrio != null ? fmtMillones(e.equilibrio) : '—'}</Grande>
