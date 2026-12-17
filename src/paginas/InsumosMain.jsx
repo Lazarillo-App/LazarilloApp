@@ -155,6 +155,7 @@ export default function InsumosMain() {
   const [recetaInsumoModal, setRecetaInsumoModal] = useState(null);
   // «A revisar»: detalle de «Según recetas» por receta (Diego 17/12/2026). { insumo, consumo }
   const [consumoRecetasModal, setConsumoRecetasModal] = useState(null);
+  const [recetaConsumo, setRecetaConsumo] = useState(null);  // receta abierta desde el detalle por receta
 
   // Ojito «solo con compras»: arranca ACTIVO la primera vez; después recuerda la última
   // elección (apagado o prendido) en este navegador (Diego 11/11).
@@ -2163,6 +2164,21 @@ export default function InsumosMain() {
           insumo={consumoRecetasModal.insumo}
           consumo={consumoRecetasModal.consumo}
           hasta={consumoData?.hasta || null}
+          onAbrirReceta={(r) => setRecetaConsumo({ id: r.article_id, nombre: r.nombre })}
+        />
+      )}
+
+      {recetaConsumo && (
+        <RecetaModal
+          open
+          onClose={() => setRecetaConsumo(null)}
+          articulo={recetaConsumo}
+          // Igual que en Artículos: la receta es del local activo y los insumos, del negocio raíz.
+          businessId={businessId}
+          activeBizId={businessId}
+          insumosBizId={resolvedBizId}
+          recetasElaborados={recetasElaborados}
+          onSaved={() => {}}
         />
       )}
 
