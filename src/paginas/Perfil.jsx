@@ -55,6 +55,7 @@ import { useNavigate, Link as RouterLink } from 'react-router-dom';
 // El asistente de alta (~340 KB) se baja solo si hace falta (08/12/2026).
 const AsistenteOnboarding = React.lazy(() => import('@/componentes/asistente/AsistenteOnboarding'));
 import SuperUsuariosSection from '@/componentes/SuperUsuariosSection';
+import ConectorIaSeccion from '@/componentes/equipo/ConectorIaSeccion';
 import SpotlightTour from '@/componentes/SpotlightTour';
 import { useRecorrido } from '@/hooks/useRecorrido';
 
@@ -1131,6 +1132,7 @@ export function MiEquipo() {
       <EncabezadoPagina titulo="Mi equipo" bajada="Quién entra a tus negocios y con qué rol." estiloTitulo={estiloTituloPagina} />
       <LineaSoporteLazarillo />
       <TeamSection />
+      <ConectorIaSeccion />
     </Box>
     </Box>
   );

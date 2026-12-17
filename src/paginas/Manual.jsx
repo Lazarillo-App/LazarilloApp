@@ -391,6 +391,54 @@ Arriba tiene dos pestañas:
       },
     ],
   }] : []),
+  {
+    id: 'conectar-tu-ia',
+    grupo: 'Equipo y ajustes',
+    titulo: 'Conectá tu IA (Claude · MCP)',
+    resumen: 'Cómo conectar tu propia IA (Claude primero; luego ChatGPT y Gemini) en modo solo lectura para preguntarle sobre ventas, food cost, márgenes, compras y gastos con los mismos números de Lazarillo.',
+    guia_id: 'conector_ia',
+    orden: 57,
+    secciones: [
+      {
+        id: 'que-es-conector-ia',
+        titulo: 'Qué es y qué le podés preguntar',
+        texto: `El **Conector de IA de Lazarillo** usa el estándar oficial **MCP (Model Context Protocol)** para que puedas conectar tu propia IA (**Claude** primero; luego ChatGPT y Gemini) directo a tu negocio en modo **solo lectura**.
+
+- **Mismos números que en la app:** reutiliza los cálculos del servidor (ventas del POS por período y sucursal, proyección única de cierre del mes, ranking de artículos más vendidos, food cost y receta de cada artículo, margen bruto por rubro, compras por proveedor y gastos por concepto del Panel de Gestión).
+- **Solo lectura garantizada:** la IA puede consultar y ayudarte a analizar o tomar decisiones, pero **nunca crea, modifica ni borra datos** en Lazarillo ni en tu punto de venta.
+- **Ejemplos de preguntas:** *"¿Cuánto vendimos este mes y cuál es la proyección de cierre?"*, *"¿Cuáles son los 10 artículos más vendidos y qué food cost tiene cada uno?"*, *"¿Qué rubro deja más margen bruto?"* o *"¿A qué proveedor le compramos más este mes?"*.`,
+        tip: 'No hace falta instalar nada en tu computadora ni exportar planillas: conectás Lazarillo una sola vez desde tu cuenta de Claude y ya podés consultar en lenguaje natural.',
+      },
+      {
+        id: 'quien-puede-conectar-permisos',
+        titulo: 'Quién puede conectar su IA y qué datos ve',
+        texto: `La seguridad sigue exactamente las mismas reglas que la aplicación web: cada IA ve **solo los negocios y áreas que ese usuario ya puede ver en Lazarillo**, nunca datos de otros clientes.
+
+- **Permiso «Conectar IA»:** en **Mi equipo** (menú del avatar › *Mi equipo*), el **dueño** tiene este permiso activo por defecto y decide con un interruptor a qué integrantes del equipo se lo habilita.
+- **Respeta tu rol y permisos a medida:** un usuario sin permiso de **RRHH** nunca puede consultar sueldos ni gastos en personal (se filtran automáticamente antes de responder); un usuario **Staff** nunca ve montos de ventas, costos, compras ni gastos; los módulos ocultos del negocio también quedan bloqueados.
+- **Avisos al equipo:** cada vez que alguien conecta una IA, se desconecta una sesión o el dueño cambia un permiso, queda registrado en **Notificaciones**.`,
+      },
+      {
+        id: 'como-conectar-claude',
+        titulo: 'Cómo conectarlo en Claude paso a paso',
+        texto: `Si tenés el permiso **Conectar IA** habilitado en tu negocio:
+
+- Entrá a **Mi equipo** y bajá hasta la tarjeta **Conector de IA (Claude · MCP)**.
+- Tocá **Conectar mi IA**, elegí **Claude** (opcionalmente poné un nombre como *Claude de la oficina*) y tocá **Generar clave de conexión**.
+- Copiá la **Dirección del conector MCP (URL)** y tu **Clave personal** (por seguridad se muestra una sola vez; en el servidor se guarda solo su huella encriptada).
+- En **Claude**, abrí **Configuración › Conectores › Agregar conector personalizado**, poné nombre **Lazarillo**, pegá la **URL** y cargá tu clave como autenticación (**Authorization: Bearer TU_CLAVE**).
+- ¡Listo! Abrí un chat nuevo en Claude, activá el conector **Lazarillo** y hacé tu primera pregunta sobre tu negocio.`,
+      },
+      {
+        id: 'desconectar-y-revocar',
+        titulo: 'Ver IAs conectadas y desconectar en el acto',
+        texto: `En la misma tarjeta de **Mi equipo** ves la tabla **IAs conectadas** con quién conectó cada IA, qué cliente usa, desde qué fecha está activa y cuál fue su último uso.
+
+- **Desconectar al instante:** cualquier usuario puede desconectar sus propias IAs y el **dueño** puede desconectar la de cualquier integrante tocando **Desconectar**. Esa clave deja de funcionar en el mismo segundo.
+- **Quitar el permiso:** si el dueño apaga el interruptor **Conectar IA** de una persona, todas sus IAs activas se desconectan automáticamente.`,
+      },
+    ],
+  },
 ];
 
 // Texto del capítulo: párrafos separados por línea en blanco, **negrita** y renglones «- » como lista.
