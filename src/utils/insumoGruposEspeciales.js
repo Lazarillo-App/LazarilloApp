@@ -44,3 +44,15 @@ export const NUEVOS_INS_ID = -97;
 export const NUEVOS_INS_CANTIDAD = 10;
 export const grupoNuevosInsumos = Object.freeze({ id: NUEVOS_INS_ID, nombre: 'Nuevos', items: [], _virtual: true });
 export const esNuevosInsumos = (gOId) => Number(typeof gOId === 'object' && gOId !== null ? gOId.id : gOId) === NUEVOS_INS_ID;
+
+// «A revisar» (Diego 16/12/2026, #236): los insumos cuyo consumo según recetas no cierra con lo comprado,
+// de mayor a menor desfasaje en pesos. Vista virtual: la arma el servidor (GET …/gestion/insumos/consumo),
+// cada insumo en su ciclo de reposición. Igual que «A revisar» de Artículos.
+export const A_REVISAR_INS_ID = -98;
+export const grupoARevisarInsumos = Object.freeze({ id: A_REVISAR_INS_ID, nombre: 'A revisar', items: [], _virtual: true });
+export const esARevisarInsumos = (gOId) => Number(typeof gOId === 'object' && gOId !== null ? gOId.id : gOId) === A_REVISAR_INS_ID;
+// Vistas automáticas de solo lectura (no son filas de `agrupaciones`).
+export const esVistaAutoInsumos = (gOId) => esNuevosInsumos(gOId) || esARevisarInsumos(gOId);
+// Entra a «A revisar» lo que se desvía 15 % o más y al menos $ 50.000 en su ciclo.
+export const REVISAR_MIN_PCT = 15;
+export const REVISAR_MIN_PESOS = 50000;
