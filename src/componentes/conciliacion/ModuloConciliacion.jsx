@@ -567,14 +567,19 @@ export default function ModuloConciliacion({
     };
   }, [result, dayCenter]);
 
+  // Diego 17/12/2026: «Conciliados está bien cuando no hay día seleccionado, pero si selecciono un día los KPI
+  // deberían ser solo de ese día».
+  const diaKpi = dayView ? dayCenter : diaFiltro;
   const kpis = React.useMemo(() => {
     if (!result) return null;
-    const { V, B } = result;
+    const enDia = (x) => !diaKpi || x.fecha === diaKpi;
+    const V = result.V.filter(enDia), B = result.B.filter(enDia);
     const ok = V.filter((v) => v.status === "ok").length;
     const uno = V.filter((v) => v.status === "ok" && (v.matchedWith || []).length === 1).length;
     const varios = V.filter((v) => v.status === "ok" && (v.matchedWith || []).length > 1).length;
-    return { ok, uno, varios, deMas: difSigno.deMas, deMenos: difSigno.deMenos, pendV: V.filter((v) => v.status === "pend").length, pendB: B.filter((b) => b.status === "pend").length };
-  }, [result, difSigno]);
+    const d = diaKpi ? ((difSigno.porDia || {})[diaKpi] || { deMas: 0, deMenos: 0 }) : difSigno;
+    return { ok, uno, varios, deMas: d.deMas, deMenos: d.deMenos, pendV: V.filter((v) => v.status === "pend").length, pendB: B.filter((b) => b.status === "pend").length };
+  }, [result, difSigno, diaKpi]);
 
   // días que tienen algún pendiente (en cualquiera de las dos tablas), ordenados
   const pendingDays = React.useMemo(() => {
@@ -1354,7 +1359,7 @@ export default function ModuloConciliacion({
       )}
       <div style={{ maxWidth: 1760, margin: "0 auto", padding: 22 }}>
         <p style={{ fontSize: 15, color: C.txt2, marginTop: 0, marginBottom: 20 }}>
-          Cruzá las ventas del POS (no efectivo) y las cobranzas de cuenta corriente con los movimientos del banco. Lo que no cierre automático, lo conciliás a mano.
+          Cruzá las ventas y las cuentas corrientes que se pagaron con medios bancarios con lo que entró a tu banco. Lo que no cierre automático, lo conciliás a mano.
         </p>
 
         {/* SETUP: fuentes + período + config (tolerancia y margen). Se minimiza cuando está todo cargado. */}
