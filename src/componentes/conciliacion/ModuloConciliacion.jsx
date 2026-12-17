@@ -136,7 +136,7 @@ export default function ModuloConciliacion({
   const ccPorDia = React.useMemo(() => calcCcPorDia({ ccConc, data, facturasCC, ccSaldadasMano }), [data.pagos, facturasCC, ccConc, ccSaldadasMano]);
   const cobrosCcPorDia = React.useMemo(() => calcCobrosCcPorDia({ ccConc, data }), [data.pagos, ccConc]);
   // «Primero el total» (Diego 17/12/2026): totales por día y medio, y los días que cierran por total.
-  const totalesDia = React.useMemo(() => totalesPorDia(result, cobrosCcPorDia), [result, cobrosCcPorDia]);
+  const totalesDia = React.useMemo(() => totalesPorDia(result, data.pagos), [result, data.pagos]);
   const cierranTotal = React.useMemo(() => diasQueCierran(totalesDia, efectivoPorDia, contados), [totalesDia, efectivoPorDia, contados]);
   const selCCTotal = React.useMemo(() => [...selCC].reduce((a, id) => a + (ccById[id] ? ccById[id].imp : 0), 0), [selCC, ccById]);
   // buscadores

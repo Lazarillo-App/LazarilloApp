@@ -10,27 +10,36 @@ import React from "react";
 import { C, fmt } from "./motorConciliacion";
 import CampoImporte from "../CampoImporte";
 
+// La cuenta corriente NO es un medio de pago (Diego 17/12/2026: «es algo que va a la cuenta corriente,
+// ojo con eso»): lo que se vende a cuenta no entra ese día por ningún lado, y lo que un cliente paga de su
+// cuenta entra por el medio con que pagó. Por eso cada cobro de cta. cte. se suma a la fila de su medio
+// (transferencia, posnet o efectivo), y el banco se reparte solo por su medio, sin mirar a qué se aplicó.
+// Los cobros por otro banco (Galicia…) no van: ese banco no está en esta conciliación.
 export const MEDIOS_TOTAL = [
-  { k: "tq", l: "Transferencias y QR", s: "POS: transferencias · Banco: transferencias y dinero en cuenta" },
-  { k: "pn", l: "Posnet · tarjetas", s: "POS: posnet · Banco: débito, crédito y prepagas" },
-  { k: "cc", l: "Cobros de cuenta corriente", s: "POS: cobranzas no efectivo · Banco: pagos de clientes con cta. cte." },
+  { k: "tq", l: "Transferencias y QR", s: "POS: ventas y cobros de cta. cte. por transferencia · Banco: transferencias y dinero en cuenta" },
+  { k: "pn", l: "Posnet · tarjetas", s: "POS: ventas y cobros de cta. cte. por posnet · Banco: débito, crédito y prepagas" },
 ];
 const esTarjeta = (b) => /tarjeta/i.test(b.tipoMedio || "");
 // Lo que se acepta como «cierra»: $ 1.000 o el 0,5 % de lo vendido, lo que sea mayor.
 export const tolTotal = (base) => Math.max(1000, Math.abs(base) * 0.005);
-const vacio = () => ({ tq: { pos: 0, ban: 0 }, pn: { pos: 0, ban: 0 }, cc: { pos: 0, ban: 0 } });
+const vacio = () => ({ tq: { pos: 0, ban: 0 }, pn: { pos: 0, ban: 0 }, efCc: 0, nCc: 0 });
+const esPosnet = (c) => /POSNET|TARJETA|D[EÉ]BITO|CR[EÉ]DITO/i.test(c || "");
+const esMercadoPago = (c) => /MERCADO\s*PAGO|\bMP\b|QR[\s-]*POSNET|TRANSFERENCIA/i.test(c || "");
 
-// Totales por día y medio. Un solo recorrido de ventas y banco.
-export function totalesPorDia(result, cobrosCcPorDia) {
+// Totales por día y medio. Un solo recorrido de ventas, cobros de cta. cte. (pagos) y banco.
+export function totalesPorDia(result, pagos) {
   const m = {};
   if (!result) return m;
   const T = (d) => (m[d] = m[d] || vacio());
-  result.V.forEach((v) => { if (v.fecha) T(v.fecha)[/POSNET/i.test(v.cobro || "") ? "pn" : "tq"].pos += v.imp; });
-  result.B.forEach((b) => {
-    if (!b.fecha || !(b.imp > 0)) return;
-    T(b.fecha)[b.matchTipo === "ctacte" ? "cc" : esTarjeta(b) ? "pn" : "tq"].ban += b.imp;
+  result.V.forEach((v) => { if (v.fecha) T(v.fecha)[esPosnet(v.cobro) ? "pn" : "tq"].pos += v.imp; });
+  (pagos || []).forEach((p) => {
+    if (!p.fecha || !(p.imp > 0) || /RETIRO/i.test(p.cobro || "")) return;
+    const t = T(p.fecha);
+    if (/EFECTIVO/i.test(p.cobro || "")) { t.efCc += p.imp; t.nCc++; return; }
+    if (/GALICIA|BANCO/i.test(p.cobro || "") || (!esMercadoPago(p.cobro) && !esPosnet(p.cobro))) return; // otro banco: no está en esta conciliación
+    t[esPosnet(p.cobro) ? "pn" : "tq"].pos += p.imp; t.nCc++;
   });
-  Object.entries(cobrosCcPorDia || {}).forEach(([d, l]) => { T(d).cc.pos += l.reduce((a, c) => a + c.imp, 0); });
+  result.B.forEach((b) => { if (b.fecha && b.imp > 0) T(b.fecha)[esTarjeta(b) ? "pn" : "tq"].ban += b.imp; });
   return m;
 }
 
@@ -53,7 +62,7 @@ export function cierreDia(t, efPos, contado) {
 export function diasQueCierran(totales, efectivoPorDia, contados) {
   const s = new Set();
   const dias = new Set([...Object.keys(totales || {}), ...Object.keys(efectivoPorDia || {})]);
-  dias.forEach((d) => { if (cierreDia(totales[d], efectivoPorDia?.[d]?.total || 0, (contados || {})[d]).cierra) s.add(d); });
+  dias.forEach((d) => { if (cierreDia(totales[d], (efectivoPorDia?.[d]?.total || 0) + (totales[d]?.efCc || 0), (contados || {})[d]).cierra) s.add(d); });
   return s;
 }
 
@@ -68,11 +77,11 @@ export function TotalesDia({ dia, totales, efectivoPorDia, contado, onContado, o
   const [abierto, setAbierto] = React.useState(true);
   if (!dia) return null;
   const fila = (totales || {})[dia] || vacio();
-  const efPos = efectivoPorDia?.[dia]?.total || 0;
+  const efPos = (efectivoPorDia?.[dia]?.total || 0) + (fila.efCc || 0);
   const c = cierreDia(fila, efPos, contado);
   if (c.sinDatos) return null;
   const filas = MEDIOS_TOTAL.map((m) => ({ ...m, r: fila[m.k], e: est(fila[m.k]) })).filter((x) => !x.e.vacio);
-  if (c.hayEf) filas.push({ k: "ef", l: "Efectivo", s: "POS: ventas en efectivo · Caja: lo que se contó al cerrar", r: c.ef, e: c.eEf, manual: true, sinCargar: !c.contadoOk });
+  if (c.hayEf) filas.push({ k: "ef", l: "Efectivo", s: "POS: ventas y cobros de cta. cte. en efectivo · Caja: lo que se contó al cerrar", r: c.ef, e: c.eEf, manual: true, sinCargar: !c.contadoOk });
   const conDato = filas.filter((x) => !x.sinCargar);
   const nOk = conDato.filter((x) => x.e.ok).length;
   const faltaConteo = filas.some((x) => x.sinCargar);
