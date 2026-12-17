@@ -218,13 +218,14 @@ export function renderCuerpo({ totalesDia, cierranTotal, contados, setContadoDia
                     const arr = Array.isArray(ids) ? ids : [ids];
                     const agregando = !arr.every((id) => selCC.has(id));
                     setSelCC((s) => { const n = new Set(s); arr.forEach((id) => (agregando ? n.add(id) : n.delete(id))); return n; });
-                    // al tildar, se marcan del lado del banco los pagos de ese cliente del día (por nombre o por la memoria de pagadores)
-                    if (agregando && result) {
+                    // al tildar, se marcan del lado del banco los pagos de ese cliente del día (por nombre o por la memoria de pagadores);
+                    // al destildar, se desmarcan los mismos (Diego 17/12/2026: quedaban tildados y escondían «Anular comprobante»)
+                    if (result) {
                       const asoc = [];
                       arr.map((id) => ccById[id]).filter(Boolean).forEach((p) => result.B.forEach((b) => {
                         if (b.status === "pend" && b.fecha === p.fecha && b.cliente && (pagadorCoincide(p.cliente, b.cliente) || conocePagador(p.cliente, b.cliente))) asoc.push(b.id);
                       }));
-                      if (asoc.length) setSelBan((s) => { const n = new Set(s); asoc.forEach((id) => n.add(id)); return n; });
+                      if (asoc.length) setSelBan((s) => { const n = new Set(s); asoc.forEach((id) => (agregando ? n.add(id) : n.delete(id))); return n; });
                     }
                   }}
                   onToggleEfectivo={(d) => setEfectivoOpen((s) => { const n = new Set(s); n.has(d) ? n.delete(d) : n.add(d); return n; })}
