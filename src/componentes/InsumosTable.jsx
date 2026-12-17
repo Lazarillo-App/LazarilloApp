@@ -18,10 +18,11 @@ import TuneIcon from '@mui/icons-material/Tune';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { useConfig } from '@/context/ConfigContext';
 import UsoInsumoCell from './UsoInsumoCell';
-import { esTodoGroup, esDiscontinuadosGroup, esTop20Group, esNuevosInsumos } from '@/utils/insumoGruposEspeciales';
+import { esTodoGroup, esDiscontinuadosGroup, esTop20Group, esNuevosInsumos, esARevisarInsumos } from '@/utils/insumoGruposEspeciales';
 import { fechaAlta, SIN_AGRUP_PLANA_MAX } from '@/utils/articuloGruposEspeciales';
 import { useAccess } from '@/context/AccessContext';
 import ListaCelular from '@/componentes/base/ListaCelular';
+const fechaCorta = (iso) => { const [y, m, d] = String(iso || '').split('-'); return d ? `${d}/${m}` : ''; };
 const fmtCelular = (v, d) => `$ ${Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 
 const num = (v) => (v == null || v === "" ? null : Number(v));
@@ -229,6 +230,9 @@ const InsumosTable = forwardRef(function InsumosTable({
   puestosTop20 = null,
   // «Nuevos» (07/12/2026): Map id → { alta, sinCompras }, del más nuevo al más viejo.
   altasNuevos = null,
+  // «A revisar» (16/12/2026, #236): Map id → fila de GET …/gestion/insumos/consumo, y los adicionados a $ 0.
+  consumoRevisar = null,
+  sinPrecioRevisar = null,
   onOpenGroupModalForInsumo,
   onCreateGroupFromRubro,
   rubrosMap = new Map(),
@@ -384,6 +388,14 @@ const InsumosTable = forwardRef(function InsumosTable({
     [rubrosMap]
   );
 
+  // «A revisar»: columnas propias, en este orden y sin arrastrar.
+  const REVISAR_COLS = [
+    { id: 'rv_ciclo', label: 'Se compra', width: '.5fr', visible: true },
+    { id: 'rv_comprado', label: 'Comprado', width: '.55fr', visible: true },
+    { id: 'rv_recetas', label: 'Según recetas', width: '.6fr', visible: true },
+    { id: 'rv_dif', label: 'Diferencia', width: '.65fr', visible: true },
+  ];
+
   // ── Drag-and-drop de columnas reordenables ──
   // Columnas fijas (no se mueven): Código, Nombre, Unidad, Precio, [Branches dinámicas], Acciones
   const REORDERABLE_COLS_NO_ELAB = [
@@ -457,10 +469,12 @@ const InsumosTable = forwardRef(function InsumosTable({
   // Vista Staff (Fase 4): código/nombre/unidad/costo ya son fijas (FIXED_INSUMOS);
   // acá solo queda sumar la fecha. "Última compra" no aplica a un elaborado (no
   // se compra, se fabrica) — se usa la fecha de última modificación en su lugar.
+  const enRevisar = esARevisarInsumos(selectedGroupId);
   const visibleCols = useMemo(() => {
+    if (enRevisar) return REVISAR_COLS;
     if (isStaff) return [{ id: 'fecha', label: 'Últ. modificación', width: '.65fr', sortKey: 'fecha', visible: true }];
     return colConfig.filter(c => c.visible);
-  }, [colConfig, isStaff]);
+  }, [colConfig, isStaff, enRevisar]);
 
   const dragColIdx = useRef(null);
   const [dragOverColIdx, setDragOverColIdx] = useState(null);
@@ -493,7 +507,7 @@ const InsumosTable = forwardRef(function InsumosTable({
   const colPrecio = sinPrecio ? '0px' : 'minmax(104px, .7fr)';
   const fixedStartElab = `${checkCol}minmax(72px, .4fr) minmax(120px, 2fr) minmax(64px, .45fr) ${colPrecio}`;
   const fixedStartNoElab = `${checkCol}minmax(72px, .4fr) minmax(120px, 2fr) minmax(64px, .35fr) ${colPrecio}`;
-  const MIN_COL = { desperdicio: 96, compras: 112, total: 88 };
+  const MIN_COL = { desperdicio: 96, compras: 112, total: 88, rv_ciclo: 84, rv_comprado: 84, rv_recetas: 96, rv_dif: 104 };
   const dynCols = visibleCols.map(c => (MIN_COL[c.id] ? `minmax(${MIN_COL[c.id]}px, ${c.width})` : c.width)).join(' ');
   const fixedEnd = branches && branches.length > 1 ? `${branchExtraCols} .4fr` : '.4fr';
 
@@ -799,6 +813,14 @@ const InsumosTable = forwardRef(function InsumosTable({
       });
     }
 
+    // «A revisar»: una sola lista, de mayor a menor diferencia en pesos.
+    if (esARevisarInsumos(selectedGroupId)) {
+      const dif = (r) => Math.abs(consumoRevisar?.get?.(Number(r.id))?.diferencia_pesos || 0);
+      const todos = groupedRows.flatMap((g) => g.rows).sort((a, b) => dif(b) - dif(a));
+      todos.forEach((r) => out.push({ type: "insumo", data: r, key: `insumo-${r.id}` }));
+      return out;
+    }
+
     // Top 20: sin divisiones (pedido de Diego, 02/11) — una sola lista
     // ordenada por puesto (1 = el de más gasto en compras).
     // «Nuevos» (Diego 07/12/2026): una sola lista, del más nuevo al más viejo, con la fecha de alta.
@@ -862,7 +884,7 @@ const InsumosTable = forwardRef(function InsumosTable({
     });
 
     return out;
-  }, [groupedRows, agrupacionInfo, top20GroupId, selectedGroupId, puestosTop20, altasNuevos, todoGroupId]);
+  }, [groupedRows, agrupacionInfo, top20GroupId, selectedGroupId, puestosTop20, altasNuevos, todoGroupId, consumoRevisar]);
 
   const idsVisibles = useMemo(
     () => flatRows.filter((r) => r.type === "insumo").map((r) => Number(r.data?.id)).filter(Number.isFinite),
@@ -966,7 +988,8 @@ const InsumosTable = forwardRef(function InsumosTable({
   // ni por rubro ni por insumo (no hay membresía persistida que editar).
   const isTop20View =
     (!!top20GroupId && !!selectedGroupId && Number(selectedGroupId) === Number(top20GroupId))
-    || esNuevosInsumos(selectedGroupId); // «Nuevos»: también automática y de solo lectura
+    || esNuevosInsumos(selectedGroupId) // «Nuevos»: también automática y de solo lectura
+    || esARevisarInsumos(selectedGroupId); // «A revisar»: ídem
 
   // Resumen para el aviso de Sin Agrupación: cuántos insumos hay en total y
   // cuántos de ellos tienen un destino sin ambigüedad (su rubro vive en una
@@ -1046,7 +1069,9 @@ const InsumosTable = forwardRef(function InsumosTable({
       return {
         key: String(r.id),
         nombre: r.nombre,
-        sub: enNuevos
+        sub: esARevisarInsumos(selectedGroupId) && consumoRevisar?.get?.(Number(r.id))
+          ? (() => { const c = consumoRevisar.get(Number(r.id)); const p = Number(c.diferencia_pct || 0); return `${p > 0 ? '+' : '−'}${Math.abs(Math.round(p))} % · ${c.ciclo} · ${p > 0 ? 'se compró de más' : 'recetas piden más'}`; })()
+          : enNuevos
           ? `Alta ${fechaAlta(altasNuevos?.get?.(Number(r.id))?.alta)}${altasNuevos?.get?.(Number(r.id))?.sinCompras ? ' · ⚠ sin compras' : ''}`
           : [r.unidad_med ? `por ${String(r.unidad_med).toLowerCase()}` : null, g.label].filter(Boolean).join(' · '),
         medio: modoCel === 'compras' ? (compra > 0 ? fmtCelular(compra, 0) : '—') : (precio > 0 ? fmtCelular(precio, 2) : '—'),
@@ -1055,6 +1080,30 @@ const InsumosTable = forwardRef(function InsumosTable({
       };
     });
     const modosCel = [{ id: 'costo', label: 'Costo' }, { id: 'compras', label: 'Compras' }];
+    // «A revisar» en el celular: de mayor a menor diferencia en pesos, con la diferencia en las columnas.
+    if (esARevisarInsumos(selectedGroupId)) {
+      const filasRv = groupedRows.flatMap((g) => g.rows)
+        .map((r) => ({ r, c: consumoRevisar?.get?.(Number(r.id)) }))
+        .filter((x) => x.c)
+        .sort((a, b) => Math.abs(b.c.diferencia_pesos || 0) - Math.abs(a.c.diferencia_pesos || 0))
+        .map(({ r, c }) => {
+          const p = Number(c.diferencia_pct || 0), d = Number(c.diferencia_pesos || 0);
+          return {
+            key: String(r.id),
+            nombre: r.nombre,
+            sub: `${c.ciclo} · ${p > 0 ? 'se compró de más' : 'las recetas piden más'}`,
+            medio: `${d > 0 ? '+' : '−'}${fmtCelular(Math.abs(d), 0)}`,
+            pct: `${p > 0 ? '+' : '−'}${Math.abs(Math.round(p)).toLocaleString('es-AR')} %`,
+            onClick: () => onOpenRecetaElaborado?.(r),
+          };
+        });
+      return (
+        <div style={{ height: '100%', overflowY: 'auto' }}>
+          <ListaCelular arriba={arribaCelular} columnas={{ medio: 'DIFERENCIA', pct: '%' }} filas={filasRv}
+            vacio="Nada para revisar: lo comprado cierra con las recetas." />
+        </div>
+      );
+    }
     return (
       <div style={{ height: '100%', overflowY: 'auto' }}>
         <ListaCelular
@@ -1075,6 +1124,14 @@ const InsumosTable = forwardRef(function InsumosTable({
       <div ref={tablaWrapRef} style={{ height: '100%', width: "100%", position: "relative" }}>
         {/* HEADER sticky */}
         <div ref={tablaHeaderRef} className="table-col-header">
+          {enRevisar && Array.isArray(sinPrecioRevisar) && sinPrecioRevisar.length > 0 && (
+            <Box sx={{ px: 1.75, py: 1, mb: 1, borderRadius: 2, bgcolor: '#f8fafc', border: '1px solid #e2e8f0', color: '#475569', fontSize: '0.8rem', lineHeight: 1.5 }}>
+              <b>Adicionados sin precio (no suman):</b>{' '}
+              {sinPrecioRevisar.slice(0, 6).map((x) => `${x.nombre} ${Math.round(x.unidades).toLocaleString('es-AR')} u`).join(' · ')}
+              {sinPrecioRevisar.length > 6 ? ` · y ${sinPrecioRevisar.length - 6} más` : ''}
+              <span style={{ display: 'block', color: '#94a3b8' }}>El plato ya trae lo suyo en la receta. Lo que tiene una resta en su receta (un reemplazo) sí cuenta.</span>
+            </Box>
+          )}
           {isTodoView && resumenEstable && resumenEstable.total > 0 && (
             <Box sx={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
@@ -1146,6 +1203,20 @@ const InsumosTable = forwardRef(function InsumosTable({
                 onDrop: (e) => { e.stopPropagation(); handleColDrop(colIdx); setDragOverColIdx(null); },
               };
 
+              if (String(col.id).startsWith('rv_')) {
+                const t = { rv_ciclo: 'Se compra', rv_comprado: 'Comprado', rv_recetas: 'Según recetas', rv_dif: 'Diferencia' }[col.id];
+                const ayuda = {
+                  rv_ciclo: 'Cada cuánto se compra. Cada insumo se compara en sus últimos 3 ciclos, hasta donde su proveedor tiene cargado.',
+                  rv_comprado: 'Lo comprado en el período del insumo, en su unidad de compra.',
+                  rv_recetas: 'Lo que tendrían que haber usado las recetas: vendido + salidas de stock × receta, con elaborados, desperdicio y mermas.',
+                  rv_dif: 'Comprado − según recetas. Arriba: se compró de más. Abajo: las recetas piden más de lo que se compró.',
+                }[col.id];
+                return (
+                  <div key={col.id} title={ayuda} style={{ display: 'flex', alignItems: 'center', justifyContent: col.id === 'rv_ciclo' ? 'center' : 'flex-end', paddingRight: 6 }}>
+                    {t}
+                  </div>
+                );
+              }
               if (col.id === 'compras') {
                 return (
                   <div key="compras" {...dragProps} style={dragStyle}>
@@ -1623,6 +1694,36 @@ const InsumosTable = forwardRef(function InsumosTable({
                     <>
                       {/* Celdas reordenables (siguiendo el orden de visibleCols) */}
                       {visibleCols.map(col => {
+                        if (String(col.id).startsWith('rv_')) {
+                          const c = consumoRevisar?.get?.(Number(r.id));
+                          const u0 = String(c?.unidad || r.unidad_med || '').trim().toLowerCase();
+                          const u = { k: 'kg', kg: 'kg', l: 'l', lt: 'l', u: 'u', m: 'm', g: 'g', gr: 'g' }[u0] || u0;
+                          const n = (v, d = 1) => (v == null ? '—' : `${Number(v).toLocaleString('es-AR', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : d })} ${u}`);
+                          const celda = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', paddingRight: 6, whiteSpace: 'nowrap' };
+                          if (!c) return <div key={col.id} style={{ ...celda, color: '#94a3b8' }}>—</div>;
+                          if (col.id === 'rv_ciclo') {
+                            return (
+                              <div key={col.id} style={{ textAlign: 'center', fontSize: '0.8rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                title={`Se compra cada ${c.cada_dias || '?'} días. Comparado del ${fechaCorta(c.desde)} al ${fechaCorta(c.hasta)}.`}>
+                                {c.ciclo}
+                              </div>
+                            );
+                          }
+                          if (col.id === 'rv_comprado') return <div key={col.id} style={celda}>{n(c.comprado)}</div>;
+                          if (col.id === 'rv_recetas') return <div key={col.id} style={celda}>{n(c.segun_recetas)}</div>;
+                          const pct = Number(c.diferencia_pct || 0);
+                          const deMas = pct > 0;
+                          const color = deMas ? '#c2410c' : '#2563eb';
+                          return (
+                            <div key={col.id} style={{ ...celda, lineHeight: 1.2 }}
+                              title={deMas ? 'Se compró más de lo que piden las recetas' : 'Las recetas piden más de lo que se compró'}>
+                              <span style={{ color, fontWeight: 700 }}>{deMas ? '+' : '−'}{Math.abs(pct).toLocaleString('es-AR', { maximumFractionDigits: 0 })} %</span>
+                              <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b' }}>
+                                {deMas ? '+' : '−'}$ {Math.abs(Math.round(c.diferencia_pesos || 0)).toLocaleString('es-AR')}
+                              </span>
+                            </div>
+                          );
+                        }
                         if (col.id === 'desperdicio') {
                           const ov = num(r.desperdicio_pct_override ?? 0);
                           const pct = ov > 0 ? ov : num(desperdicioGlobalPct ?? 0);
