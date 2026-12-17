@@ -577,10 +577,11 @@ function GestionPanelContenido() {
           </BloqueSeguro>
         )}
         {estado.tab === 'ventas' && <BloqueSeguro nombre="los ingresos manuales"><BarraIngresosManuales /></BloqueSeguro>}
+        {/* Ventas: el detalle del día o del mes y la tabla por mes se recorren juntos con la ruedita,
+            a todo el ancho (Diego 17/12/2026: «no ocupa todo el ancho» y «no puedo scroll»). */}
         {!(sinDatosPanel && !busquedaActiva) && estado.tab === 'ventas' && (
+          <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', '& > *': { flexShrink: 0 }, '& > :last-child': { flex: '0 0 auto !important', maxHeight: '100%' } }}>
           <BloqueSeguro nombre="el detalle de ventas del día o del mes"><VentasDetalleWeb /></BloqueSeguro>
-        )}
-        {!(sinDatosPanel && !busquedaActiva) && estado.tab === 'ventas' && (
           <BloqueSeguro nombre="la tabla de ventas">
           <PivotVentas
             data={ventas.data}
@@ -592,6 +593,7 @@ function GestionPanelContenido() {
             onSort={ordenar}
           />
           </BloqueSeguro>
+          </Box>
         )}
         {!(sinDatosPanel && !busquedaActiva) && estado.tab === 'resultados' && (
           <BloqueSeguro nombre="la tabla de resultados">
