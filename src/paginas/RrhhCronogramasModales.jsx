@@ -240,7 +240,7 @@ function dibujarFrancos({ titulo, sub, items, logo, logoNeg }) {
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 /* ───────── modal: exportar imagen ───────── */
-function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal = '', logoNegocio = null, semanaId, rango, diasISO, fechasMap, filas, licencias = [], empleadosMap, totales, onCerrar, avisar }) {
+function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal = '', logoNegocio = null, semanaId, rango, diasISO, fechasMap, filas, borrador = false, licencias = [], empleadosMap, totales, onCerrar, avisar }) {
   const [tildados, setTildados] = useState(() => Object.fromEntries((espacio.turnos || []).map((t) => [t.id, true])));
   const [urlCrono, setUrlCrono] = useState(null);
   const [urlFrancos, setUrlFrancos] = useState(null);
@@ -384,6 +384,11 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
           {botones}
           <span onClick={onCerrar} style={{ cursor: 'pointer', color: T.text3, fontSize: 18, marginLeft: 12 }}>✕</span>
         </div>
+        {borrador && (
+          <div style={{ fontFamily: FB, fontSize: 12.5, color: '#8A5A00', background: '#FFF4D6', border: '1px dashed #E0A526', borderRadius: 10, padding: '7px 10px', marginBottom: 10 }}>
+            <b>Ojo: es un borrador.</b> Lazarillo copió la semana anterior y nadie la revisó todavía. Revisala o confirmala antes de mandarla al equipo.
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
           <span style={{ ...rotulo, marginBottom: 0 }}>Turnos</span>
           {(espacio.turnos || []).map((t) => (
@@ -585,7 +590,7 @@ function ModalVaciar({ semanaId, espacioNombre, onElegir, onCerrar }) {
 }
 
 /* ───────── modal: calendario de semanas ───────── */
-function ModalCalendario({ semanaId, creadas, fechasMap, onElegir, onFecha, zona = null, zonas = [], onZona, onCerrar }) {
+function ModalCalendario({ semanaId, creadas, borradores = new Set(), fechasMap, onElegir, onFecha, zona = null, zonas = [], onZona, onCerrar }) {
   const [mes, setMes] = useState(() => mesDeSemana(startDeId(semanaId)));
   const [vista, setVista] = useState('semanas'); // 'semanas' | 'fechas' (Diego 15/11/2026: todas las fechas del año)
   const [anio, setAnio] = useState(() => mesDeSemana(startDeId(semanaId)).y);
@@ -656,10 +661,11 @@ function ModalCalendario({ semanaId, creadas, fechasMap, onElegir, onFecha, zona
         const ini = startDeId(id);
         const activa = id === semanaId;
         const creada = creadas.has(id);
+        const borr = borradores.has(id); // precargada por Lazarillo y sin revisar (17/12/2026)
         return (
-          <div key={id} onClick={() => onElegir(id)} title={`Semana ${nroSemana(id)}${creada ? ' · con cronograma' : ' · sin cronograma'}`}
+          <div key={id} onClick={() => onElegir(id)} title={`Semana ${nroSemana(id)}${borr ? ' · borrador: la precargó Lazarillo y nadie la revisó' : creada ? ' · con cronograma' : ' · sin cronograma'}`}
             style={{ display: 'flex', textAlign: 'center', padding: '4px 0', marginBottom: 3, borderRadius: 8, cursor: 'pointer',
-              background: activa ? T.accent + '33' : creada ? T.card : 'transparent', border: `1px solid ${activa ? T.accent : 'transparent'}` }}>
+              background: activa ? T.accent + '33' : borr ? '#FFF4D6' : creada ? T.card : 'transparent', border: activa ? `1px solid ${T.accent}` : borr ? '1px dashed #E0A526' : '1px solid transparent' }}>
             {Array.from({ length: 7 }, (_, j) => {
               const iso = sumarDias(ini, j);
               const fuera = !enMes(iso, mes);
@@ -678,7 +684,7 @@ function ModalCalendario({ semanaId, creadas, fechasMap, onElegir, onFecha, zona
         );
       })}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-        <span style={{ fontFamily: FB, fontSize: 11, color: T.text3 }}>Sombreadas: con cronograma</span>
+        <span style={{ fontFamily: FB, fontSize: 11, color: T.text3 }}>Sombreadas: con cronograma{borradores.size ? <> · <span style={{ color: '#8A5A00', background: '#FFF4D6', border: '1px dashed #E0A526', borderRadius: 5, padding: '0 4px' }}>borrador</span></> : null}</span>
         <Boton onClick={() => onElegir(idDeSemana(domingoDeHoy()))}>HOY</Boton>
       </div>
       </>)}
