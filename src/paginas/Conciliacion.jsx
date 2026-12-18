@@ -85,7 +85,8 @@ export default function Conciliacion() {
   useEffect(() => {
     setMaxi(null);
     if (!bid || suc === null) return;
-    ConciliacionAPI.maxiEstado(bid, suc).then(setMaxi).catch(() => setMaxi({ disponible: false }));
+    const de = `${bid}:${suc}`; // de qué negocio y sucursal es (ver claveSuc más abajo)
+    ConciliacionAPI.maxiEstado(bid, suc).then((r) => setMaxi({ ...r, de })).catch(() => setMaxi({ disponible: false, de }));
   }, [bid, suc, ver]);
 
   useEffect(() => {
@@ -102,6 +103,7 @@ export default function Conciliacion() {
           facturas_cc: f.facturas_cc?.filas || [],
         };
         setInicial({
+          de: `${bid}:${suc}`, // de qué negocio y sucursal son estos datos (ver claveSuc más abajo)
           crudas, // tal como están guardadas, sin traslados: lo que se vuelve a leer del POS se mezcla sobre esto
           fuentes: conTraslados({
             ventas: f.ventas?.filas || null,
@@ -258,7 +260,13 @@ export default function Conciliacion() {
   }
 
   if (error) return <div style={{ padding: 32, color: '#991b1b' }}>{error}</div>;
-  if (!inicial) return <div style={{ padding: 32, color: '#64748b' }}>Cargando la conciliación…</div>;
+  // Cambio de negocio o de sucursal sin salir de la pantalla (Lautaro 14/12/2026: pasó del Bar a FC y no trajo
+  // las ventas hasta recargar): en el primer render con el negocio nuevo todavía están las ventas y el estado del
+  // POS del anterior, y TraerSolo daba al FC por «al día» con los datos del Bar. Hasta que llega lo de este
+  // negocio y sucursal no se arma nada (ni se trae ni se guarda con datos de otro).
+  const claveSuc = `${bid}:${suc}`;
+  if (!inicial || inicial.de !== claveSuc) return <div style={{ padding: 32, color: '#64748b' }}>Cargando la conciliación…</div>;
+  const maxiDeEsta = maxi?.de === claveSuc ? maxi : null;
   const faltaParaConciliar = !(inicial.fuentes.ventas?.length && inicial.fuentes.banco?.length);
 
   const business = {
@@ -294,7 +302,7 @@ export default function Conciliacion() {
         );
       })()}
       {guiaConc}
-      <TraerSolo enTarjeta={faltaParaConciliar && !aMano} bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxi}
+      <TraerSolo enTarjeta={faltaParaConciliar && !aMano} bid={bid} suc={suc} sucNombre={reales.length ? sucNombre : ''} mp={mp} maxi={maxiDeEsta}
         guardadas={inicial.crudas} periodo={periodoVisto} onTraido={() => setVer((n) => n + 1)} avisar={avisar} />
       {(inicial.fuentes.banco?.length > 0 || inicial.egresos.length > 0 || inicial.anuladas?.length > 0) && (
         <div data-tour="conc-extras" style={{ maxWidth: ANCHO_CONC, margin: '6px auto 0', padding: '0 22px', display: 'flex', gap: 16, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -332,7 +340,7 @@ export default function Conciliacion() {
           vienen del POS y Mercado Pago de la API»): en vez de las tarjetas para subir archivos, qué falta
           conectar, como en Clientes. Los archivos a mano quedan a un clic (negocios sin integración). */}
       {faltaParaConciliar && !aMano
-        ? <SinFuentes maxi={maxi} mp={mp} sucNombre={reales.length ? sucNombre : ''} fuentes={inicial.fuentes} onAMano={() => setAMano(true)} />
+        ? <SinFuentes maxi={maxiDeEsta} mp={mp} sucNombre={reales.length ? sucNombre : ''} fuentes={inicial.fuentes} onAMano={() => setAMano(true)} />
         : <ModuloConciliacion key={`${bid}:${suc}:${ver}:${rearme}`} business={business} embedded persist={persist}
         pagadorMap={inicial.pagadores} onPagadorMap={onPagadorMap} abrirClientes={abrirClientes} abrirCargas={aMano}
         destinos={destinos} onTrasladar={trasladar} onDeshacerDia={deshacerDia} onAnular={setAnulando} onPeriodoVisto={onPeriodoVisto} />}
