@@ -8,7 +8,8 @@
    - el resumen del día en tres renglones (ventas, banco, diferencia → «¿De dónde sale?»);
    - una pestaña «Ventas» / «Banco» con las tarjetas pendientes del día (tocar = tildar);
    - lo tildado de los dos lados queda en una barra fija abajo con la diferencia y «✓ Conciliar».
-   Lo que es de escritorio (columnas, conciliadas con filtros, pendientes por mes, cuenta corriente) queda
+   Las deudas nuevas y saldadas de cta. cte. del día van debajo de las ventas, agrupadas por cliente (17/12/2026).
+   Lo que es de escritorio (columnas, conciliadas con filtros, pendientes por mes, modal de cuenta corriente) queda
    para la compu, con un aviso. */
 import React from "react";
 import { C, fmt } from "./motorConciliacion";
@@ -19,12 +20,12 @@ import { TotalesDia } from "./totalesConciliacion";
 
 const hhmm = (h) => String(h || "").slice(0, 5);
 
-function Tarjeta({ titulo, sub, imp, tildada, onClick, etiqueta }) {
+function Tarjeta({ titulo, sub, imp, tildada, onClick, etiqueta, caja }) {
   return (
     <button type="button" onClick={onClick}
       style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", minHeight: 58, padding: "10px 12px", marginBottom: 8,
         borderRadius: 12, border: "1.5px solid " + (tildada ? C.celeste : C.line2), background: tildada ? "#5BC2EA14" : C.white, cursor: "pointer", fontFamily: "'Archivo',sans-serif" }}>
-      <span aria-hidden style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: "2px solid " + (tildada ? C.celeste : C.line2), background: tildada ? C.celeste : C.white, color: C.white, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{tildada ? "✓" : ""}</span>
+      {caja === "no" ? null : caja === "ok" ? <span aria-hidden style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, background: C.green, color: C.white, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800 }}>✓</span> : <span aria-hidden style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: "2px solid " + (tildada ? C.celeste : C.line2), background: tildada ? C.celeste : C.white, color: C.white, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{tildada ? "✓" : ""}</span>}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.tinta, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titulo}</span>
         <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11.5, color: C.txt3, fontWeight: 600, marginTop: 2, flexWrap: "wrap" }}>
@@ -33,6 +34,95 @@ function Tarjeta({ titulo, sub, imp, tildada, onClick, etiqueta }) {
       </span>
       <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 15, color: C.tinta, whiteSpace: "nowrap" }}>{fmt(imp)}</span>
     </button>
+  );
+}
+
+// Cuentas corrientes del día en el celular (Diego 17/12/2026, tarea #252): «Deudas nuevas» y «Deudas saldadas»,
+// agrupadas por cliente como en la compu. El cliente con varios comprobantes queda en un renglón con su total
+// y se abre al tocarlo. Los pagos de cta. cte. sin cruzar con el banco se tildan para conciliarlos.
+const porCliente = (items) => { const m = new Map(); items.forEach((r) => { const k = String(r.cliente || "").trim().toUpperCase() || "—"; const gr = m.get(k) || { k, cliente: String(r.cliente || "").trim() || "Sin cliente", items: [], total: 0 }; gr.items.push(r); gr.total += r.imp; m.set(k, gr); }); return [...m.values()]; };
+
+function GrupoCC({ titulo, color, resumen, total, grupos, renderItem, abierto, onToggle, prefijo, unidad = "comprobantes", tildarGrupo }) {
+  const [abiertos, setAbiertos] = React.useState(new Set());
+  const tog = (k) => setAbiertos((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button type="button" onClick={onToggle}
+        style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, minHeight: 44, padding: "0 12px", borderRadius: 10, border: "1px solid " + color + "40", background: color + "0d", cursor: "pointer", fontFamily: "'Archivo',sans-serif", textAlign: "left" }}>
+        <span style={{ color: C.txt3, fontSize: 11 }}>{abierto ? "▾" : "▸"}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".3px", color }}>{titulo}</span>
+          <span style={{ display: "block", fontSize: 11.5, color: C.txt3, fontWeight: 600 }}>{resumen}</span>
+        </span>
+        <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 14, color, whiteSpace: "nowrap" }}>{fmt(total)}</span>
+      </button>
+      {abierto && (
+        <div style={{ marginTop: 8 }}>
+          {grupos.map((gr) => {
+            if (gr.items.length === 1) return renderItem(gr.items[0]);
+            const k = prefijo + gr.k; const ab = abiertos.has(k);
+            return (
+              <div key={k} style={{ marginBottom: 8 }}>
+                <button type="button" onClick={() => tog(k)}
+                  style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", minHeight: 50, padding: "8px 12px", borderRadius: 12, border: "1.5px solid " + C.line2, background: C.white, cursor: "pointer", fontFamily: "'Archivo',sans-serif" }}>
+                  <span style={{ color: C.txt3, fontSize: 11 }}>{ab ? "▾" : "▸"}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: C.tinta, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{gr.cliente}</span>
+                    <span style={{ display: "block", fontSize: 11.5, color: C.txt3, fontWeight: 600 }}>{gr.items.length} {unidad}</span>
+                  </span>
+                  <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 800, fontSize: 15, color: C.tinta, whiteSpace: "nowrap" }}>{fmt(gr.total)}</span>
+                </button>
+                {ab && tildarGrupo && tildarGrupo(gr)}
+                {ab && <div style={{ margin: "6px 0 0 18px" }}>{gr.items.map((r) => renderItem(r))}</div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CuentasCorrientesDia({ dia, ccPorDia, cobrosCcPorDia, selCC, setSelCC }) {
+  const [verNuevas, setVerNuevas] = React.useState(false);
+  const [verSaldadas, setVerSaldadas] = React.useState(true);
+  const cc = ccPorDia && ccPorDia[dia];
+  // pagada el mismo día = no es una deuda nueva: va a «Deudas saldadas» (igual que en la compu)
+  const nuevas = cc ? cc.items.filter((r) => !r.saldado) : [];
+  const cobros = (cobrosCcPorDia && cobrosCcPorDia[dia]) || [];
+  if (!nuevas.length && !cobros.length) return null;
+  const sinCruzar = cobros.filter((r) => !r.conciliado);
+  const tog = (id) => setSelCC && setSelCC((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  return (
+    <div style={{ marginTop: 6 }}>
+      {nuevas.length > 0 && (
+        <GrupoCC titulo={"🧾 Deudas nuevas · cta. cte."} color="#7c5fd3" prefijo={dia + "|n|"}
+          resumen={nuevas.length + " impaga" + (nuevas.length === 1 ? "" : "s") + " · quedan en la cuenta del cliente"}
+          total={nuevas.reduce((a, r) => a + r.imp, 0)} grupos={porCliente(nuevas)} abierto={verNuevas} onToggle={() => setVerNuevas((x) => !x)}
+          renderItem={(r) => (
+            <Tarjeta key={r.key} caja="no" titulo={r.cliente || "Sin cliente"} imp={r.imp} tildada={false}
+              sub={[hhmm(r.hora), (r.comp || "").replace(/^(\S+)\s+\d+-0*/, "$1 ")].filter(Boolean).join(" · ")} etiqueta={<span>· impaga</span>} />
+          )} />
+      )}
+      {cobros.length > 0 && (
+        <GrupoCC titulo={"✓ Deudas saldadas · cta. cte."} color={C.green} prefijo={dia + "|s|"}
+          resumen={cobros.length + " pago" + (cobros.length === 1 ? "" : "s") + (sinCruzar.length ? " · " + sinCruzar.length + " sin cruzar con el banco" : " · todos cruzados")}
+          total={cobros.reduce((a, r) => a + r.imp, 0)} grupos={porCliente(cobros)} abierto={verSaldadas} onToggle={() => setVerSaldadas((x) => !x)} unidad="pagos"
+          tildarGrupo={(gr) => { const ids = gr.items.filter((r) => !r.conciliado).map((r) => r.id); if (!ids.length) return null; const todos = ids.every((id) => selCC && selCC.has(id));
+            return (
+              <button type="button" onClick={() => setSelCC && setSelCC((s) => { const n = new Set(s); ids.forEach((id) => (todos ? n.delete(id) : n.add(id))); return n; })}
+                style={{ display: "block", margin: "6px 0 0 18px", minHeight: 44, padding: "0 14px", borderRadius: 10, border: "1px solid " + C.celeste, background: todos ? "#5BC2EA14" : C.white, color: C.celesteDeep, fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+                {todos ? "✕ Destildar los " + ids.length + " pagos" : "✓ Tildar los " + ids.length + " pagos sin cruzar"}
+              </button>
+            ); }}
+          renderItem={(r) => r.conciliado ? (
+            <Tarjeta key={r.key} caja="ok" titulo={r.cliente || "—"} imp={r.imp} tildada={false} sub={(r.comp || "Cta. cte.").replace(/^(\S+)\s+\d+-0*/, "$1 ")} etiqueta={<span style={{ color: C.green }}>· ya cruzado con el banco</span>} />
+          ) : (
+            <Tarjeta key={r.key} titulo={r.cliente || "—"} imp={r.imp} tildada={selCC && selCC.has(r.id)} onClick={() => tog(r.id)}
+              sub={(r.comp || "Cta. cte.").replace(/^(\S+)\s+\d+-0*/, "$1 ")} etiqueta={<span style={{ color: "#7c5fd3" }}>· pago cta. cte.</span>} />
+          )} />
+      )}
+    </div>
   );
 }
 
@@ -69,7 +159,7 @@ export default function VistaCelularConciliacion(p) {
   const { result, view, kpis, dayView, filterV, dayCenter, goTab, selIng, selBan, selEfec, setSelEfec, toggleIng, toggleBan,
     efectivoPorDia, selIngTotal, selBanTotal, haySeleccion, conciliarManual, limpiarSeleccion, barTotals, marcarDif,
     busqComp, busqPago, setBusqComp, setBusqPago, resComp, resPago, irAResultado, sugerir, sugerencias, sugActiva, moveDay,
-    pendingDays, verSugerencia, aplicarSugerencia, descartarSugerencia } = p;
+    pendingDays, verSugerencia, aplicarSugerencia, descartarSugerencia, selCC, setSelCC } = p;
   const [lado, setLado] = React.useState("ing");
   const [verEfec, setVerEfec] = React.useState(false);
   if (!(result && kpis && view)) return null;
@@ -89,9 +179,10 @@ export default function VistaCelularConciliacion(p) {
   const ventas = view.fV.filter((v) => v.status === "pend" && v.fecha === dayCenter);
   const banco = view.fB.filter((b) => b.status === "pend" && b.fecha === dayCenter);
   const efec = (efectivoPorDia && efectivoPorDia[dayCenter]) || { items: [], total: 0 };
-  const nSel = selIng.size + selEfec.size + selBan.size;
+  const nCC = selCC ? selCC.size : 0;
+  const nSel = selIng.size + selEfec.size + selBan.size + nCC;
   const difSel = selIngTotal - selBanTotal;
-  const puede = (selIng.size + selEfec.size) > 0 && selBan.size > 0;
+  const puede = (selIng.size + selEfec.size + nCC) > 0 && selBan.size > 0;
   const seg = (k, lbl, n) => (
     <button type="button" onClick={() => setLado(k)}
       style={{ flex: 1, minHeight: 40, border: "none", borderRadius: 9, cursor: "pointer", fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 13.5,
@@ -151,6 +242,7 @@ export default function VistaCelularConciliacion(p) {
               )}
             </div>
           )}
+          <CuentasCorrientesDia dia={dayCenter} ccPorDia={p.ccPorDia} cobrosCcPorDia={p.cobrosCcPorDia} selCC={selCC} setSelCC={setSelCC} />
         </div>
       ) : (
         <div>
@@ -162,13 +254,13 @@ export default function VistaCelularConciliacion(p) {
         </div>
       )}
       <div style={{ fontSize: 11.5, color: C.txt3, textAlign: "center", marginTop: 14, lineHeight: 1.4 }}>
-        Las conciliadas, la cuenta corriente y los pendientes por mes se ven en la compu.
+        Las conciliadas, el detalle de cada cuenta corriente y los pendientes por mes se ven en la compu.
       </div>
       {/* lo tildado de los dos lados, fijo abajo */}
       {haySeleccion && (
         <div data-keep-sel style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1200, background: C.white, borderTop: "1px solid " + C.line2, boxShadow: "0 -8px 24px rgba(21,33,62,.16)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: C.txt2, fontWeight: 600, marginBottom: 8 }}>
-            <span>Ventas <b style={{ color: C.tinta, fontFamily: "'Sora',sans-serif" }}>{fmt(selIngTotal)}</b> ({selIng.size + selEfec.size})</span>
+            <span>Ventas <b style={{ color: C.tinta, fontFamily: "'Sora',sans-serif" }}>{fmt(selIngTotal)}</b> ({selIng.size + selEfec.size + nCC})</span>
             <span>Banco <b style={{ color: C.tinta, fontFamily: "'Sora',sans-serif" }}>{fmt(selBanTotal)}</b> ({selBan.size})</span>
             <span style={{ marginLeft: "auto", fontFamily: "'Sora',sans-serif", fontWeight: 800, color: difSel === 0 ? C.green : (difSel < 0 ? C.green : C.red) }}>
               {difSel === 0 ? "cierra" : (difSel > 0 ? "-" : "+") + fmt(Math.abs(difSel))}
