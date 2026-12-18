@@ -142,8 +142,21 @@ export function autoConciliarCC(res, pagos, conoce) {
     cerrar(grupo, x);
     ventas.forEach((v) => { ventasMod[v.id] = { ...v, status: "ok", matchedWith: [x.b.id], matchTipo: "ctacte" }; });
   };
+  // 18/12/2026 (Diego): primero por RECIBO del POS. Un recibo es un solo pago: su total contra un pago
+  // del banco ese día o el siguiente (mismas reglas: pagador conocido o importe único).
+  const cerradosRec = new Set();
+  {
+    const porRecibo = {};
+    pagos.forEach((p) => { if (!p.cliente || !p.recibo) return; const k = p.recibo + "|" + cliKey(p.cliente); (porRecibo[k] = porRecibo[k] || []).push(p); });
+    Object.values(porRecibo).forEach((g) => {
+      if (g.length < 2) return; // un recibo de un solo ticket sigue el camino de siempre
+      const tot = g.reduce((a, p) => a + p.imp, 0); const cli = g[0].cliente, fecha = g[0].fecha;
+      const x = elegir(cli, fecha, tot) || elegir(cli, diaSig(fecha), tot);
+      if (x) { cerrar(g, x); g.forEach((p) => cerradosRec.add(p.id)); }
+    });
+  }
   const porClienteDia = {};
-  pagos.forEach((p) => { if (!p.cliente) return; const k = p.fecha + "|" + cliKey(p.cliente); (porClienteDia[k] = porClienteDia[k] || []).push(p); });
+  pagos.forEach((p) => { if (!p.cliente || cerradosRec.has(p.id)) return; const k = p.fecha + "|" + cliKey(p.cliente); (porClienteDia[k] = porClienteDia[k] || []).push(p); });
   Object.values(porClienteDia).forEach((cobs) => {
     let rest = cobs.slice().sort((a, b) => b.imp - a.imp);
     const cli = rest[0].cliente, fecha = rest[0].fecha;
@@ -185,8 +198,36 @@ export function autoConciliarCC(res, pagos, conoce) {
       }
     }
   });
+  // 18/12/2026 (Diego): la cuenta corriente se suele bajar tarde (Sebas H, Comercio: pagó el 11/12 y el cobro
+  // quedó cargado el 17/12). Lo que sigue sin conciliar se busca HACIA ATRÁS, hasta 30 días antes del cobro y
+  // nunca antes del ticket, solo con un pagador conocido del cliente. Se concilia solo si es EXACTO y hay UN
+  // solo pago posible (el recibo entero, o el recibo + las ventas de ese cliente del día del pago); si no,
+  // queda para las sugerencias.
+  {
+    const hechos = new Set(ccIds);
+    const grupos = {};
+    pagos.forEach((p) => { if (!p.cliente || hechos.has(p.id)) return; const k = (p.recibo ? "r" + p.recibo : "p" + p.id) + "|" + cliKey(p.cliente); (grupos[k] = grupos[k] || []).push(p); });
+    Object.values(grupos).forEach((g) => {
+      const cli = g[0].cliente, fecha = g[0].fecha;
+      const tot = g.reduce((a, p) => a + p.imp, 0);
+      const desde = [diasAntes(fecha, CC_DIAS_ATRAS), ...g.map((p) => p.fechaFact || "")].sort().pop();
+      const opciones = [];
+      B.forEach((b, i) => {
+        if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha < fecha) || !mismo(cli, b.cliente)) return;
+        if (b.imp === tot) { opciones.push({ x: { b, i }, vs: [] }); return; }
+        const vs = ventasDe(cli, b.fecha);
+        if (vs.length && b.imp === tot + vs.reduce((a, v) => a + v.imp, 0)) opciones.push({ x: { b, i }, vs });
+      });
+      if (opciones.length !== 1) return; // ninguno o más de uno posible: no se adivina
+      const o = opciones[0];
+      if (o.vs.length) cerrarConVentas(g, o.vs, o.x); else cerrar(g, o.x);
+    });
+  }
   return { res: { V: [...res.V.map((v) => ventasMod[v.id] || v), ...nuevosV], B }, ccIds, pares };
 }
+// cuántos días hacia atrás se busca el pago de un cobro de cta. cte. cargado tarde (Diego 18/12/2026)
+export const CC_DIAS_ATRAS = 30;
+export const diasAntes = (f, n) => { const d = new Date(f + "T12:00:00"); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 
 // Memoria de pagadores por cuenta: { claveCliente: { cli, pags: { clavePagador: { nombre, veces, ultimo } } } }.
 // Acepta el formato viejo (pagador → cliente) y lo convierte.
@@ -437,6 +478,9 @@ export function parsePagos(rows) {
       fechaFact: excelSerialToISO(r["FECHA"]),
       codCli: String(r["COD_CLI"] || "").trim(),
       tel: String(r["TELCLI"] || "").trim(),
+      // número de recibo del POS: una sola operación de cobro puede pagar varios tickets (Diego 18/12/2026,
+      // Itaes 15/12: recibo 14708 = 18 tickets). Un recibo = un pago.
+      recibo: parseInt(r["RECIBO"], 10) || 0,
     });
   });
   return out;

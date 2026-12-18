@@ -159,23 +159,28 @@ function CuentaMovs({ cuenta, diaFoco }) {
     const out = []; let i = 0;
     while (i < listC.length) {
       let j = i; while (j < listC.length && listC[j].fecha === listC[i].fecha) j++;
-      const grupo = listC.slice(i, j);
-      if (grupo.length > 1) {
-        const f = grupo[0].fecha;
-        const ab = diasAb.has(f) || (selComp && grupo.some((k) => nComp(k.paga) === selComp));
-        out.push({ hdr: true, fecha: f, n: grupo.length, total: grupo.reduce((a, k) => a + k.imp, 0), ab });
-        if (ab) grupo.forEach((k) => out.push({ k, sangria: true }));
-      } else out.push({ k: grupo[0] });
+      // 18/12/2026 (Diego): lo que une los pagos es el RECIBO del POS (una sola operación); dentro del día,
+      // un renglón por recibo. Sin número de recibo, se juntan los del día como antes.
+      const sub = new Map();
+      listC.slice(i, j).forEach((k) => { const g = k.recibo ? "r" + k.recibo : "d"; (sub.get(g) || sub.set(g, []).get(g)).push(k); });
+      sub.forEach((grupo, g) => {
+        if (grupo.length > 1) {
+          const f = grupo[0].fecha; const clave = f + "|" + g;
+          const ab = diasAb.has(clave) || (selComp && grupo.some((k) => nComp(k.paga) === selComp));
+          out.push({ hdr: true, fecha: f, clave, recibo: grupo[0].recibo && g !== "d" ? grupo[0].recibo : 0, n: grupo.length, total: grupo.reduce((a, k) => a + k.imp, 0), ab });
+          if (ab) grupo.forEach((k) => out.push({ k, sangria: true }));
+        } else out.push({ k: grupo[0] });
+      });
       i = j;
     }
     return out;
   })();
   const hdrC = (it) => (
-    <div key={"d" + it.fecha} data-foco={it.fecha === diaFoco ? "1" : undefined} onClick={() => setDiasAb((st) => { const n = new Set(st); n.has(it.fecha) ? n.delete(it.fecha) : n.add(it.fecha); return n; })}
+    <div key={"d" + it.clave} data-foco={it.fecha === diaFoco ? "1" : undefined} onClick={() => setDiasAb((st) => { const n = new Set(st); n.has(it.clave) ? n.delete(it.clave) : n.add(it.clave); return n; })}
       title={it.ab ? "Cerrar" : "Ver cada pago"}
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px", borderBottom: "1px solid " + C.line, fontSize: 12.5, cursor: "pointer", background: "#F7F9FB", ...(it.fecha === diaFoco ? marca : {}) }}>
       <span style={{ width: 58, flexShrink: 0, fontSize: 11, color: it.fecha === diaFoco ? C.celesteDeep : C.txt3, fontWeight: 700 }}>{fmtF(it.fecha)}</span>
-      <span style={{ flex: 1, minWidth: 0, color: C.tinta, fontWeight: 700 }}>{it.ab ? "▾" : "▸"} {it.n} pagos</span>
+      <span title={it.recibo ? "Un solo cobro en el POS (recibo " + it.recibo + ") que paga " + it.n + " comprobantes" : ""} style={{ flex: 1, minWidth: 0, color: C.tinta, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.ab ? "▾" : "▸"} {it.recibo ? "Recibo " + it.recibo + " · " + it.n : it.n + " pagos"}</span>
       <span style={{ width: 90, flexShrink: 0, textAlign: "right", fontFamily: "'Sora',sans-serif", fontWeight: 800, color: C.green }}>{fmt(it.total)}</span>
     </div>
   );

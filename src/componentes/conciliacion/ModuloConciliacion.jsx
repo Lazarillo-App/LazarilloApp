@@ -171,7 +171,7 @@ export default function ModuloConciliacion({
     // quién pagó cada cobranza conciliada (el pagador del movimiento de banco)
     const pagadorDe = (id) => { if (!result) return ""; const v = result.V.find((x) => x.id === "cc-" + id); const bid = v && (v.matchedWith || [])[0]; const b = bid && result.B.find((x) => x.id === bid); return b ? (b.cliente || "") : ""; };
     const cob = (data.pagos || []).filter((v) => cliKey(v.cliente) === k)
-      .map((v) => ({ fecha: v.fecha, imp: v.imp, medio: v.cobro || "MercadoPago", conc: ccConc.has(v.id), pagador: ccConc.has(v.id) ? pagadorDe(v.id) : "", paga: v.comp, pagaFecha: v.fechaFact })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      .map((v) => ({ fecha: v.fecha, imp: v.imp, medio: v.cobro || "MercadoPago", conc: ccConc.has(v.id), pagador: ccConc.has(v.id) ? pagadorDe(v.id) : "", paga: v.comp, pagaFecha: v.fechaFact, recibo: v.recibo || 0 })).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const facturado = fact.reduce((a, f) => a + f.total, 0);
     const contado = fact.filter((f) => f.c !== "cc" || f.saldadaMano).reduce((a, f) => a + f.total, 0); // pagas al momento (efec/MP) o saldadas a mano
     const cob72 = cob.reduce((a, c) => a + c.imp, 0);
