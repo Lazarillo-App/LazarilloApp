@@ -573,13 +573,14 @@ export default function ModuloConciliacion({
   const kpis = React.useMemo(() => {
     if (!result) return null;
     const enDia = (x) => !diaKpi || x.fecha === diaKpi;
+    const abierto = (x) => !cierranTotal.has(x.fecha); // el día que cierra por total ya no tiene pendientes (17/12/2026)
     const V = result.V.filter(enDia), B = result.B.filter(enDia);
     const ok = V.filter((v) => v.status === "ok").length;
     const uno = V.filter((v) => v.status === "ok" && (v.matchedWith || []).length === 1).length;
     const varios = V.filter((v) => v.status === "ok" && (v.matchedWith || []).length > 1).length;
     const d = diaKpi ? ((difSigno.porDia || {})[diaKpi] || { deMas: 0, deMenos: 0 }) : difSigno;
-    return { ok, uno, varios, deMas: d.deMas, deMenos: d.deMenos, pendV: V.filter((v) => v.status === "pend").length, pendB: B.filter((b) => b.status === "pend").length };
-  }, [result, difSigno, diaKpi]);
+    return { ok, uno, varios, deMas: d.deMas, deMenos: d.deMenos, pendV: V.filter((v) => v.status === "pend" && abierto(v)).length, pendB: B.filter((b) => b.status === "pend" && abierto(b)).length };
+  }, [result, difSigno, diaKpi, cierranTotal]);
 
   // días que tienen algún pendiente (en cualquiera de las dos tablas), ordenados
   const pendingDays = React.useMemo(() => {
@@ -587,8 +588,10 @@ export default function ModuloConciliacion({
     const set = new Set();
     result.V.forEach((v) => { if (v.status === "pend") set.add(v.fecha); });
     result.B.forEach((b) => { if (b.status === "pend") set.add(b.fecha); });
-    return [...set].sort();
-  }, [result]);
+    // Diego 17/12/2026 (conciliación por totales, paso 2): el día que cierra por total sale de pendientes y las
+    // flechas lo saltean; si querés, igual lo abrís desde la tira y ves ticket por ticket.
+    return [...set].filter((d) => !cierranTotal.has(d)).sort();
+  }, [result, cierranTotal]);
 
   // cuando la memoria de pagadores aprende algo, revisar en el momento si hay otras
   // cobranzas de CC que ya se pueden cerrar solas (exacto + mismo día + pagador conocido)
