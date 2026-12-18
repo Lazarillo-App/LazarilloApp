@@ -957,7 +957,13 @@ export default function ModuloConciliacion({
   } : null;
   // Anular comprobante (Diego 15/12/2026): con UNA sola venta del POS tildada y nada más.
   const ventaSola = (() => {
-    if (!onAnular || selIng.size !== 1 || selBan.size || selCC.size || selEfec.size) return null;
+    if (!onAnular || selBan.size || selCC.size) return null;
+    // también un ticket en efectivo (Diego 17/12/2026): una cancha cargada dos veces en efectivo se anula igual
+    if (selEfec.size === 1 && !selIng.size) {
+      const f = efecById[[...selEfec][0]];
+      return f && f.comp ? { comp: f.comp, fecha: f.fecha, imp: f.total, hora: f.hora, cobro: "EFECTIVO" } : null;
+    }
+    if (selIng.size !== 1 || selEfec.size) return null;
     const id = [...selIng][0];
     const v = (dataBase.ventas || []).find((x) => x.id === id);
     return v && v.comp && v.origen !== "cc" ? v : null;
