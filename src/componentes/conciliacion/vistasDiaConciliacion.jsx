@@ -125,7 +125,7 @@ export function SugerenciasPanel({ sugerencias, activa, dayCenter, onMoveDay, ca
               </div>
               <span style={{ color: C.txt3 }}>↔</span>
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: ".4px", color: C.txt3, fontWeight: 700 }}>Banco{s.banIds.length > 1 ? " ×" + s.banIds.length : ""}{s.mismoPagador && <span style={{ color: C.green, fontWeight: 800 }}> · 👤 mismo pagador</span>}</span>
+                <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: ".4px", color: C.txt3, fontWeight: 700 }}>Banco{s.banIds.length > 1 ? " ×" + s.banIds.length : ""}{s.mismoPagador && <span style={{ color: C.green, fontWeight: 800 }}> · 👤 mismo pagador</span>}{s.porCupon && <span style={{ color: C.celesteDeep, fontWeight: 800 }} title="El cupón del POS y el número de operación de Mercado Pago son el mismo; el importe no coincide"> · 🎫 mismo cupón</span>}</span>
                 <span style={{ fontFamily: "'Sora',sans-serif", fontWeight: 700, fontSize: 14.5, color: C.tinta }}>{fmt(s.banTotal)}</span>
               </div>
               <div style={{ marginLeft: "auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
