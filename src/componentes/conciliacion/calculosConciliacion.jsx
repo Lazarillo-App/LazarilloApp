@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Cálculos de la conciliación (lo de adentro de los useMemo de ModuloConciliacion). Funciones puras: reciben todo por parámetro. */
-import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco, cliKey, esPagadorGenerico, CC_DIAS_ATRAS, diasAntes } from './motorConciliacion';
+import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco, cliKey, esPagadorAnonimo, CC_DIAS_ATRAS, diasAntes } from './motorConciliacion';
 
 // ccPorDia (useMemo de ModuloConciliacion) — «Deudas nuevas de cuenta corriente» del día.
 // 20/11 (Diego): el grupo vuelve a ser como antes del 19/11: los TICKETS vendidos a cuenta corriente ese
@@ -194,7 +194,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
     {
       const grupos = {};
       (data.pagos || []).forEach((p) => { if (!esMP(p) || ccConc.has(p.id) || !p.cliente) return; const k = (p.recibo ? "r" + p.recibo : "p" + p.id) + "|" + cliKey(p.cliente); (grupos[k] = grupos[k] || []).push(p); });
-      const conocido = (cli, pag) => !!pag && !esPagadorGenerico(pag) && (pagadorCoincide(cli, pag) || conocePagador(cli, pag));
+      const conocido = (cli, pag) => !!pag && !esPagadorAnonimo(pag) && (pagadorCoincide(cli, pag) || conocePagador(cli, pag));
       Object.values(grupos).forEach((g) => {
         const cli = g[0].cliente, fecha = g[0].fecha;
         const ids = g.map((p) => "cc-" + p.id);

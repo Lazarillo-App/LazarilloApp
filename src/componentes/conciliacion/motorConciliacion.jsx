@@ -82,6 +82,11 @@ export const pagadorCoincide = (a, b) => {
 // prioridad sobre el banco) y puede juntar hasta 4 cobranzas del mismo cliente contra
 // un pago. Lo que no cumple las tres condiciones queda como sugerencia.
 export const esPagadorGenerico = (p) => /^(cardholder[_ ]?name|ventapresencial@mercadopago\..*)$/i.test(String(p || "").trim());
+// 18/12/2026: para buscar un pago DÍAS ATRÁS solo vale un pagador que sea una persona. Mercado Pago pone a veces la
+// marca de la tarjeta sin contacto, la billetera o el banco en lugar del nombre (PAYWAVEVISA, AMEXCONTACTLESS,
+// CARDHOLDERVISA, MODO, ICBC, Brubank, «Invitado»): en Comercio PAYWAVEVISA figura como «pagador» de 19 clientes.
+// Con eso, un pago de un desconocido por el mismo importe se podría tomar como del cliente.
+export const esPagadorAnonimo = (p) => esPagadorGenerico(p) || /^(cardholder\w*|paywave\w*|\w*contactless|modo|invitado|icbc|brubank|ual[aá]|naranja ?x?|mercado ?pago)$/i.test(String(p || "").trim());
 export function autoConciliarCC(res, pagos, conoce) {
   // Confía en el ERP: si el 72 dice que el cliente pagó por banco y el pago está en
   // MercadoPago, se concilia. Por cliente y por día (una transferencia suele pagar
@@ -213,7 +218,7 @@ export function autoConciliarCC(res, pagos, conoce) {
       const desde = [diasAntes(fecha, CC_DIAS_ATRAS), ...g.map((p) => p.fechaFact || "")].sort().pop();
       const opciones = [];
       B.forEach((b, i) => {
-        if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha < fecha) || !mismo(cli, b.cliente)) return;
+        if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha < fecha) || esPagadorAnonimo(b.cliente) || !mismo(cli, b.cliente)) return;
         if (b.imp === tot) { opciones.push({ x: { b, i }, vs: [] }); return; }
         const vs = ventasDe(cli, b.fecha);
         if (vs.length && b.imp === tot + vs.reduce((a, v) => a + v.imp, 0)) opciones.push({ x: { b, i }, vs });
