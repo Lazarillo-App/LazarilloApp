@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Piezas de pantalla chicas de la conciliación: celdas, encabezados, filtros, modales (cuenta, importar, instructivo). */
 import React from "react";
-import { C, fmt, fmtFecha } from './motorConciliacion';
+import { C, esPagadorAnonimo, fmt, fmtFecha } from './motorConciliacion';
 
 // Cabecera de grupo "Cuenta corriente" en las listas de Todas / Conciliadas
 export function GrupoCCHead({ label, n, total, open, onToggle }) {
@@ -336,7 +336,7 @@ function FichaCliente({ c, onQuitarPagador }) {
   const tot = c.facturado || 0;
   const pct = (x) => (tot ? Math.round((x / tot) * 100) : 0);
   // «cardholder_name» es el texto de relleno de Mercado Pago cuando no manda el nombre: no es un pagador.
-  const pagadores = (c.pagadores || []).filter((pg) => !/^cardholder[_ ]?name$/i.test(String(pg.nombre || "").trim()));
+  const pagadores = (c.pagadores || []).filter((pg) => !esPagadorAnonimo(pg.nombre || pg.key)); // sin PAYWAVEVISA y otras etiquetas: en su lugar va la tarjeta (18/12/2026)
   const ultCob = (c.cob || []).map((k) => k.fecha).filter(Boolean).sort().pop();
   const caja = { background: C.white, border: "1px solid " + C.line2, borderRadius: 10, padding: "12px 16px" };
   const tit = { fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".4px", color: C.txt3, fontWeight: 800, marginBottom: 8 };
