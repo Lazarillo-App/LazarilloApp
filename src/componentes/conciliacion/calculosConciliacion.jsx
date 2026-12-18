@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Cálculos de la conciliación (lo de adentro de los useMemo de ModuloConciliacion). Funciones puras: reciben todo por parámetro. */
-import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco } from './motorConciliacion';
+import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco, cliKey, esPagadorGenerico, CC_DIAS_ATRAS, diasAntes } from './motorConciliacion';
 
 // ccPorDia (useMemo de ModuloConciliacion) — «Deudas nuevas de cuenta corriente» del día.
 // 20/11 (Diego): el grupo vuelve a ser como antes del 19/11: los TICKETS vendidos a cuenta corriente ese
@@ -187,6 +187,41 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
       });
     }
 
+    // Cobro de cta. cte. cargado tarde con un pago de un pagador conocido del cliente (Diego 18/12/2026): lo que no
+    // se concilió solo (no exacto, o más de un pago posible) se sugiere. Se busca hasta 30 días antes del cobro
+    // y nunca antes del ticket; el recibo entero, o el recibo + las ventas de ese cliente del día del pago.
+    const extraCC = [];
+    {
+      const grupos = {};
+      (data.pagos || []).forEach((p) => { if (!esMP(p) || ccConc.has(p.id) || !p.cliente) return; const k = (p.recibo ? "r" + p.recibo : "p" + p.id) + "|" + cliKey(p.cliente); (grupos[k] = grupos[k] || []).push(p); });
+      const conocido = (cli, pag) => !!pag && !esPagadorGenerico(pag) && (pagadorCoincide(cli, pag) || conocePagador(cli, pag));
+      Object.values(grupos).forEach((g) => {
+        const cli = g[0].cliente, fecha = g[0].fecha;
+        const ids = g.map((p) => "cc-" + p.id);
+        if (ids.some((id) => usadosIng.has(id))) return;
+        const tot = g.reduce((a, p) => a + p.imp, 0);
+        const desde = [diasAntes(fecha, CC_DIAS_ATRAS), ...g.map((p) => p.fechaFact || "")].sort().pop();
+        let mejor = null;
+        result.B.forEach((b) => {
+          if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha <= fecha) || !conocido(cli, b.cliente)) return;
+          const vs = result.V.filter((v) => v.status === "pend" && v.origen !== "cc" && v.fecha === b.fecha && v.cliente && cliKey(v.cliente) === cliKey(cli) && !usadosIng.has(v.id));
+          const imp = b.imp - tipDe(b);
+          [[tot, []], ...(vs.length ? [[tot + vs.reduce((a, v) => a + v.imp, 0), vs]] : [])].forEach(([t, vv]) => {
+            const dif = t - imp;
+            if (Math.abs(dif) > Math.max(margenDe(t), Math.round(t * 0.15))) return;
+            if (!mejor || Math.abs(dif) < Math.abs(mejor.dif)) mejor = { b, imp, vv, t, dif };
+          });
+        });
+        if (!mejor || (fecha !== dayCenter && mejor.b.fecha !== dayCenter)) return;
+        const ingIds = [...ids, ...mejor.vv.map((v) => v.id)];
+        const key = "s:pag:" + ingIds.join(",") + ":" + mejor.b.id;
+        if (sugDescartadas.has(key)) return;
+        out.push({ key, ingIds, banIds: [mejor.b.id], ingTotal: mejor.t, banTotal: mejor.imp, dif: mejor.dif, tipo: "pagador conocido", porPagador: true });
+        ingIds.forEach((id) => usadosIng.add(id)); usadosBan.add(mejor.b.id);
+        g.forEach((p) => extraCC.push({ id: "cc-" + p.id, fecha: p.fecha, cliente: p.cliente }));
+      });
+    }
+
     // helper: agrupa banco por importe (para detectar N iguales rápido)
     const banPorImp = {};
     banP.forEach((b) => { (banPorImp[b.imp] = banPorImp[b.imp] || []).push(b); });
@@ -296,6 +331,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
     result.V.forEach((v) => (cliOf[v.id] = v.cliente));
     result.B.forEach((b) => (cliOf[b.id] = b.cliente));
     ccP.forEach((v) => (cliOf[v.id] = v.cliente));
+    extraCC.forEach((v) => { fechaOf[v.id] = v.fecha; cliOf[v.id] = v.cliente; });
     const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 86400000);
     out.forEach((s) => {
       let m = 0;
@@ -316,6 +352,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
       let p = (limpio ? 0.92 : 0.72) * (0.55 + 0.45 * cercania) * factorDia;
       if (s.mismoPagador) p = Math.min(0.99, p + 0.12); // mismo pagador: señal fuerte
       if (s.porCupon) p = Math.max(p, 0.9); // mismo cupón: casi seguro, aunque el importe no sea igual
+      if (s.porPagador) p = Math.max(p, s.dif === 0 ? 0.88 : 0.75); // pagador conocido del cliente, aunque sea de otro día
       if (s.dif === 0 && limpio && s.distDias === 0) p = Math.max(p, 0.98); // regla limpia + exacto + mismo día ≈ seguro
       else if (s.dif === 0 && s.distDias === 0) p = Math.max(p, 0.9); // combinación exacta del mismo día: muy probable
       s.limpio = limpio;
