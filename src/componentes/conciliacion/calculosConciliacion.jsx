@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Cálculos de la conciliación (lo de adentro de los useMemo de ModuloConciliacion). Funciones puras: reciben todo por parámetro. */
-import { esMP, fmtFecha, pagadorCoincide } from './motorConciliacion';
+import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco } from './motorConciliacion';
 
 // ccPorDia (useMemo de ModuloConciliacion) — «Deudas nuevas de cuenta corriente» del día.
 // 20/11 (Diego): el grupo vuelve a ser como antes del 19/11: los TICKETS vendidos a cuenta corriente ese
@@ -170,6 +170,23 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
     const out = [];
     const usadosBan = new Set(), usadosIng = new Set();
 
+    // Mismo cupón con importe distinto (Diego 17/12/2026): no se concilia solo, pero es la pista más fuerte que hay.
+    // Se busca en todo el período (no solo en la ventana del día) y sale el día de la venta o el del pago.
+    {
+      const porClave = new Map();
+      result.B.forEach((b) => { if (b.status !== "pend") return; const k = claveBanco(b); if (k) (porClave.get(k) || porClave.set(k, []).get(k)).push(b); });
+      if (porClave.size) result.V.forEach((v) => {
+        if (v.status !== "pend") return;
+        const k = claveCupon(v.cupon); if (!k) return;
+        const b = (porClave.get(k) || []).filter((x) => !usadosBan.has(x.id)).sort((x, y) => Math.abs(x.imp - v.imp) - Math.abs(y.imp - v.imp))[0];
+        if (!b || (v.fecha !== dayCenter && b.fecha !== dayCenter)) return;
+        const key = "s:cup:" + v.id + ":" + b.id;
+        if (sugDescartadas.has(key)) return;
+        out.push({ key, ingIds: [v.id], banIds: [b.id], ingTotal: v.imp, banTotal: b.imp, dif: v.imp - b.imp, tipo: "mismo cupón", porCupon: true });
+        usadosIng.add(v.id); usadosBan.add(b.id);
+      });
+    }
+
     // helper: agrupa banco por importe (para detectar N iguales rápido)
     const banPorImp = {};
     banP.forEach((b) => { (banPorImp[b.imp] = banPorImp[b.imp] || []).push(b); });
@@ -298,6 +315,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
       const factorDia = s.distDias === 0 ? 1 : s.distDias === 1 ? 0.9 : 0.78;
       let p = (limpio ? 0.92 : 0.72) * (0.55 + 0.45 * cercania) * factorDia;
       if (s.mismoPagador) p = Math.min(0.99, p + 0.12); // mismo pagador: señal fuerte
+      if (s.porCupon) p = Math.max(p, 0.9); // mismo cupón: casi seguro, aunque el importe no sea igual
       if (s.dif === 0 && limpio && s.distDias === 0) p = Math.max(p, 0.98); // regla limpia + exacto + mismo día ≈ seguro
       else if (s.dif === 0 && s.distDias === 0) p = Math.max(p, 0.9); // combinación exacta del mismo día: muy probable
       s.limpio = limpio;
