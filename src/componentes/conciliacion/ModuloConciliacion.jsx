@@ -1,7 +1,7 @@
 
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- módulo de Diego: se integró sin tocar su lógica (14/11/2026) */
 import React from "react";
-import { CORTE_DEFAULT, aplicarCorte, esInterno, C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, autoConciliarCC, cliKey, conciliar, esMP, fmt, fmtFecha, memDesdeProp, memOlvidar, memRegistrar, pagadorCoincide, parseFacturasCC, refBan, refCob, useBrandFonts, useSheetJS } from './motorConciliacion';
+import { CORTE_DEFAULT, aplicarCorte, esInterno, C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, autoConciliarCC, cliKey, conciliar, esMP, fmt, fmtFecha, memConIdentidad, memDesdeProp, memOlvidar, memRegistrar, pagadorCoincide, pagadorDe, parseFacturasCC, refBan, refCob, useBrandFonts, useSheetJS } from './motorConciliacion';
 import { BuscadorBox, ColErrorModal, CuentaModal, DynThead, Empty, Field, GrupoCCHead, ImportModal, InfoTip, InstructivoModal, NotaChip, NotaEditor, Panel, PanelColapsable, PanelHead, Rows, SubFilter, UploaderCard, fldLbl, ghostBtn, inputStyle } from './piezasConciliacion';
 import VistaCelularConciliacion from './celularConciliacion';
 import useCelular from '@/componentes/base/useCelular';
@@ -176,7 +176,7 @@ export default function ModuloConciliacion({
     const contado = fact.filter((f) => f.c !== "cc" || f.saldadaMano).reduce((a, f) => a + f.total, 0); // pagas al momento (efec/MP) o saldadas a mano
     const cob72 = cob.reduce((a, c) => a + c.imp, 0);
     const cobrado = contado + cob72;
-    const mp = memPag[k];
+    const mp = memPagRef.current[k] || memPag[k];
     const pagadores = mp ? Object.keys(mp.pags).map((pk) => ({ key: pk, ...mp.pags[pk] })).sort((a, b) => b.veces - a.veces || (b.ultimo || "").localeCompare(a.ultimo || "")) : [];
     // Ficha (19/11): lo que el POS trae del cliente en sus ventas (22) y cobranzas (72).
     const pagosCli = (data.pagos || []).filter((v) => cliKey(v.cliente) === k);
@@ -232,16 +232,18 @@ export default function ModuloConciliacion({
   // concilia (a mano, por sugerencia o automática) se graba quién la pagó, con cuántas
   // veces y la última fecha. La usan la conciliación automática y las sugerencias.
   const [memPag, setMemPag] = React.useState(() => memDesdeProp(pagadorMap));
-  const memPagRef = React.useRef(memPag); memPagRef.current = memPag;
+  // la memoria, con la tarjeta / CUIL / mail de los pagos que quedaron como «paywavevisa» (18/12/2026)
+  const memPagEff = React.useMemo(() => memConIdentidad(memPag, data && data.banco), [memPag, data && data.banco]);
+  const memPagRef = React.useRef(memPagEff); memPagRef.current = memPagEff;
   const [ccNoAuto, setCcNoAuto] = React.useState(new Set()); // cobranzas que desarmaste: no se re-concilian solas
   const ccNoAutoRef = React.useRef(ccNoAuto); ccNoAutoRef.current = ccNoAuto;
   const conocePagador = (cli, pag) => { const c = memPagRef.current[cliKey(cli)]; return !!(c && pag && c.pags[cliKey(pag)]); };
   const grabarPagadores = (pares) => { if (pares && pares.length) setMemPag((m) => { const nm = memRegistrar(m, pares); if (onPagadorMap) onPagadorMap(nm); return nm; }); };
   const aprenderPagadores = (ingObjs, banObjs) => {
     const clis = (ingObjs || []).filter((v) => v.origen === "cc" && v.cliente);
-    const pags = (banObjs || []).filter((b) => b && b.cliente && !/^cardholder[_ ]?name$/i.test(String(b.cliente).trim()));
+    const pags = (banObjs || []).filter((b) => b && pagadorDe(b)); // nombre, o tarjeta/CUIL/mail si MP no lo manda (18/12/2026)
     const pares = [];
-    clis.forEach((v) => pags.forEach((b) => pares.push({ cli: v.cliente, pag: b.cliente, fecha: b.fecha, ref: refCob(v) + "@" + refBan(b) })));
+    clis.forEach((v) => pags.forEach((b) => pares.push({ cli: v.cliente, pag: pagadorDe(b), fecha: b.fecha, ref: refCob(v) + "@" + refBan(b) })));
     grabarPagadores(pares);
   };
   const olvidarCobranzas = (ccIdsSinPrefijo) => {
@@ -977,7 +979,7 @@ export default function ModuloConciliacion({
       setCcConc(new Set(editSnap.current.V.filter((v) => v.status === "ok" && String(v.id).startsWith("cc-")).map((v) => v.id.slice(3))));
       setEfecReclas(new Set(editSnap.current.V.filter((v) => v.status === "ok" && String(v.id).startsWith("ef-")).map((v) => v.id.slice(3))));
       { const snap = editSnap.current; const pares = [];
-        snap.V.filter((v) => v.status === "ok" && String(v.id).startsWith("cc-")).forEach((v) => (v.matchedWith || []).forEach((bid) => { const b = snap.B.find((x) => x.id === bid); if (b && b.cliente) pares.push({ cli: v.cliente, pag: b.cliente, fecha: b.fecha, ref: refCob(v) + "@" + refBan(b) }); }));
+        snap.V.filter((v) => v.status === "ok" && String(v.id).startsWith("cc-")).forEach((v) => (v.matchedWith || []).forEach((bid) => { const b = snap.B.find((x) => x.id === bid); if (b && pagadorDe(b)) pares.push({ cli: v.cliente, pag: pagadorDe(b), fecha: b.fecha, ref: refCob(v) + "@" + refBan(b) }); }));
         grabarPagadores(pares); }
       editSnap.current = null;
       setFilterV("ok"); setFilterB("ok"); setSubFilterV("all"); setDayView(false);

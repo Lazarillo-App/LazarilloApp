@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Pantalla de la conciliación: barra superior y cuerpo (lo que devuelve ModuloConciliacion). Reciben todo por parámetro, no tienen estado propio. */
-import { C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, faltantesCupon, fmt, fmtFecha, pagadorCoincide } from './motorConciliacion';
+import { C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, faltantesCupon, fmt, fmtFecha, pagadorCoincide, pagadorDe } from './motorConciliacion';
 import { BuscadorBox, DynThead, Empty, Field, GrupoCCHead, InfoTip, NotaChip, NotaEditor, Panel, PanelColapsable, PanelHead, Rows, SubFilter, UploaderCard, fldLbl, ghostBtn, inputStyle } from './piezasConciliacion';
 import { TotalesDia } from './totalesConciliacion';
 import { DayCompareBar, DayGroupedRows, DayNav, DiaCompartido, DynRow, PendItem, SugerenciasPanel } from './vistasDiaConciliacion';
@@ -229,7 +229,7 @@ export function renderCuerpo({ noNegocio, totalesDia, cierranTotal, contados, se
                     if (result) {
                       const asoc = [];
                       arr.map((id) => ccById[id]).filter(Boolean).forEach((p) => result.B.forEach((b) => {
-                        if (b.status === "pend" && b.fecha === p.fecha && b.cliente && (pagadorCoincide(p.cliente, b.cliente) || conocePagador(p.cliente, b.cliente))) asoc.push(b.id);
+                        if (b.status === "pend" && b.fecha === p.fecha && pagadorDe(b) && (pagadorCoincide(p.cliente, pagadorDe(b)) || conocePagador(p.cliente, pagadorDe(b)))) asoc.push(b.id);
                       }));
                       if (asoc.length) setSelBan((s) => { const n = new Set(s); asoc.forEach((id) => (agregando ? n.add(id) : n.delete(id))); return n; });
                     }

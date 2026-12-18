@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- partes de ModuloConciliacion.jsx (separadas sin cambiar lógica, 15/11/2026) */
 /* Cálculos de la conciliación (lo de adentro de los useMemo de ModuloConciliacion). Funciones puras: reciben todo por parámetro. */
-import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco, cliKey, esPagadorAnonimo, CC_DIAS_ATRAS, diasAntes } from './motorConciliacion';
+import { esMP, fmtFecha, pagadorCoincide, claveCupon, claveBanco, cliKey, esPagadorAnonimo, pagadorDe, CC_DIAS_ATRAS, diasAntes } from './motorConciliacion';
 
 // ccPorDia (useMemo de ModuloConciliacion) — «Deudas nuevas de cuenta corriente» del día.
 // 20/11 (Diego): el grupo vuelve a ser como antes del 19/11: los TICKETS vendidos a cuenta corriente ese
@@ -203,7 +203,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
         const desde = [diasAntes(fecha, CC_DIAS_ATRAS), ...g.map((p) => p.fechaFact || "")].sort().pop();
         let mejor = null;
         result.B.forEach((b) => {
-          if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha <= fecha) || !conocido(cli, b.cliente)) return;
+          if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha <= fecha) || !conocido(cli, pagadorDe(b))) return;
           const vs = result.V.filter((v) => v.status === "pend" && v.origen !== "cc" && v.fecha === b.fecha && v.cliente && cliKey(v.cliente) === cliKey(cli) && !usadosIng.has(v.id));
           const imp = b.imp - tipDe(b);
           [[tot, []], ...(vs.length ? [[tot + vs.reduce((a, v) => a + v.imp, 0), vs]] : [])].forEach(([t, vv]) => {
@@ -329,7 +329,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
     ccP.forEach((v) => (fechaOf[v.id] = v.fecha));
     const cliOf = {};
     result.V.forEach((v) => (cliOf[v.id] = v.cliente));
-    result.B.forEach((b) => (cliOf[b.id] = b.cliente));
+    result.B.forEach((b) => (cliOf[b.id] = pagadorDe(b) || b.cliente)); // quién pagó: nombre, o tarjeta/CUIL/mail (18/12/2026)
     ccP.forEach((v) => (cliOf[v.id] = v.cliente));
     extraCC.forEach((v) => { fechaOf[v.id] = v.fecha; cliOf[v.id] = v.cliente; });
     const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 86400000);
