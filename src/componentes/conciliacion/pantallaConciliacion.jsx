@@ -172,7 +172,7 @@ export function renderCuerpo({ noNegocio, totalesDia, cierranTotal, contados, se
               onConciliar={conciliarManual} onLimpiar={hayHighlight ? (() => { setParV(new Set()); setParB(new Set()); }) : limpiarSeleccion} onDesarmar={desarmarCluster} onEditar={editarCluster} detalle={barTotals.detalle} onMarcarDif={marcarDif} />
             {/* Mandar lo tildado a otro PDV (Diego 20/11/2026: transferencias que entraron a la otra sucursal,
                 facturas hechas desde Ramos para San Justo). Solo con selección y si el negocio tiene otro PDV. */}
-            {(mandarA || anularSel || noNegocio) && haySeleccion && !hayHighlight && (selIng.size + selBan.size + selCC.size) > 0 && (
+            {(mandarA || anularSel || noNegocio) && haySeleccion && !hayHighlight && (selIng.size + selBan.size + selCC.size + selEfec.size) > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "-6px 0 14px", padding: "8px 14px", background: C.white, border: "1px solid " + C.line2, borderRadius: 10 }}>
                 {mandarA && <span style={{ fontSize: 12.5, color: C.txt2, fontWeight: 600 }}>Mandar lo tildado a otro PDV:</span>}
                 {mandarA && destinos.map((d) => (
