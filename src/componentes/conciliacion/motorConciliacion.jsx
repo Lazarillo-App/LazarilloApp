@@ -87,6 +87,43 @@ export const esPagadorGenerico = (p) => /^(cardholder[_ ]?name|ventapresencial@m
 // CARDHOLDERVISA, MODO, ICBC, Brubank, «Invitado»): en Comercio PAYWAVEVISA figura como «pagador» de 19 clientes.
 // Con eso, un pago de un desconocido por el mismo importe se podría tomar como del cliente.
 export const esPagadorAnonimo = (p) => esPagadorGenerico(p) || /^(cardholder\w*|paywave\w*|\w*contactless|modo|invitado|icbc|brubank|ual[aá]|naranja ?x?|mercado ?pago)$/i.test(String(p || "").trim());
+// Quién pagó, para reconocer al pagador de un cliente (Diego 18/12/2026: «antes de descartar la regla, mejorarla con
+// más campos»): el nombre si es de una persona; si Mercado Pago puso una etiqueta (PAYWAVEVISA, cardholder_name…) o
+// nada, la tarjeta (marca + últimos 4: en Comercio kevin pagó 80 veces con «visa 1787»), el CUIL/DNI o el mail del que
+// paga. El documento de los pagos con tarjeta es el de la procesadora (igual en todos), por eso ahí no se usa.
+export const pagadorDe = (b) => {
+  if (!b) return "";
+  const n = String(b.cliente || "").trim();
+  if (n && !esPagadorAnonimo(n)) return n;
+  const t = String(b.tarjeta || "").trim();
+  if (/^\d{4}$/.test(t)) return String(b.medio || "tarjeta").toLowerCase() + " ···" + t;
+  const d = String(b.doc || "").replace(/\D/g, "");
+  if (d.length >= 7 && /^(CUIL|DNI)$/i.test(String(b.docTipo || ""))) return String(b.docTipo).toUpperCase() + " " + d;
+  const em = String(b.email || "").trim().toLowerCase();
+  if (em && em.includes("@") && !/mercadopago/.test(em)) return "mail " + em;
+  return "";
+};
+// La memoria de pagadores guardó etiquetas como «paywavevisa» (no son una persona). Con las referencias que guarda
+// (fecha|importe|hora del pago del banco) se busca ese pago y se suma su tarjeta / CUIL / mail como pagador del
+// cliente. No cambia lo guardado: se arma al usar la memoria.
+export function memConIdentidad(mem, banco) {
+  if (!mem || !banco || !banco.length) return mem;
+  const porRef = new Map(); banco.forEach((b) => { if (b && b.fecha) porRef.set(refBan(b), b); });
+  let n = null;
+  Object.keys(mem).forEach((ck) => {
+    const c = mem[ck]; if (!c || !c.pags) return;
+    Object.keys(c.pags).forEach((pk) => {
+      const pg = c.pags[pk]; if (!esPagadorAnonimo(pg.nombre || pk)) return;
+      (pg.refs || []).forEach((r) => {
+        const b = porRef.get(r.split("@")[1] || ""); const quien = b ? pagadorDe(b) : ""; const k = quien ? cliKey(quien) : "";
+        if (!k || c.pags[k] || (n && n[ck] && n[ck].pags[k])) return;
+        n = n || { ...mem }; n[ck] = { ...(n[ck] || c), pags: { ...((n[ck] || c).pags) } };
+        n[ck].pags[k] = { nombre: quien, veces: 1, ultimo: b.fecha, refs: [r] };
+      });
+    });
+  });
+  return n || mem;
+}
 export function autoConciliarCC(res, pagos, conoce) {
   // Confía en el ERP: si el 72 dice que el cliente pagó por banco y el pago está en
   // MercadoPago, se concilia. Por cliente y por día (una transferencia suele pagar
@@ -106,14 +143,14 @@ export function autoConciliarCC(res, pagos, conoce) {
   const diaSig = (f) => { const d = new Date(f + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
   const elegir = (cli, fecha, imp) => {
     const c = libres(fecha, imp); if (!c.length) return null;
-    const conNombre = c.find((x) => mismo(cli, x.b.cliente)); if (conNombre) return conNombre;
+    const conNombre = c.find((x) => mismo(cli, pagadorDe(x.b))); if (conNombre) return conNombre;
     if (c.length === 1 && !ventasPend[fecha + "|" + imp]) return c[0];
     return null;
   };
   const cerrar = (grupo, x) => {
     const b = x.b; usadosBan.add(b.id);
     grupo.forEach((p) => {
-      ccIds.push(p.id); pares.push({ cli: p.cliente, pag: b.cliente, fecha: b.fecha, ref: refCob(p) + "@" + refBan(b) });
+      ccIds.push(p.id); pares.push({ cli: p.cliente, pag: pagadorDe(b), fecha: b.fecha, ref: refCob(p) + "@" + refBan(b) });
       nuevosV.push({ id: "cc-" + p.id, origen: "cc", status: "ok", cliente: p.cliente, comp: p.comp, imp: p.imp, fecha: p.fecha, hora: p.hora, cobro: p.cobro, fechaFact: p.fechaFact, matchedWith: [b.id], matchTipo: "ctacte", ccCobranza: p.id });
     });
     B[x.i] = { ...b, status: "ok", matchedWith: "cc-" + grupo[0].id, matchTipo: "ctacte" };
@@ -124,13 +161,13 @@ export function autoConciliarCC(res, pagos, conoce) {
     const banIds = xs.map((x) => x.b.id);
     grupo.forEach((p) => {
       ccIds.push(p.id);
-      xs.forEach((x) => pares.push({ cli: p.cliente, pag: x.b.cliente, fecha: x.b.fecha, ref: refCob(p) + "@" + refBan(x.b) }));
+      xs.forEach((x) => pares.push({ cli: p.cliente, pag: pagadorDe(x.b), fecha: x.b.fecha, ref: refCob(p) + "@" + refBan(x.b) }));
       nuevosV.push({ id: "cc-" + p.id, origen: "cc", status: "ok", cliente: p.cliente, comp: p.comp, imp: p.imp, fecha: p.fecha, hora: p.hora, cobro: p.cobro, fechaFact: p.fechaFact, matchedWith: banIds, matchTipo: "ctacte", ccCobranza: p.id });
     });
     xs.forEach((x) => { B[x.i] = { ...x.b, status: "ok", matchedWith: "cc-" + grupo[0].id, matchTipo: "ctacte" }; });
   };
   const variosDelPagador = (cli, fecha, total) => {
-    const c = B.map((b, i) => ({ b, i })).filter((x) => x.b.status === "pend" && !usadosBan.has(x.b.id) && x.b.fecha === fecha && x.b.imp < total && mismo(cli, x.b.cliente));
+    const c = B.map((b, i) => ({ b, i })).filter((x) => x.b.status === "pend" && !usadosBan.has(x.b.id) && x.b.fecha === fecha && x.b.imp < total && mismo(cli, pagadorDe(x.b)));
     for (let a = 0; a < c.length; a++) for (let d = a + 1; d < c.length; d++) {
       const s2 = c[a].b.imp + c[d].b.imp; if (s2 === total) return [c[a], c[d]];
       for (let e = d + 1; e < c.length; e++) if (s2 + c[e].b.imp === total) return [c[a], c[d], c[e]];
@@ -218,7 +255,7 @@ export function autoConciliarCC(res, pagos, conoce) {
       const desde = [diasAntes(fecha, CC_DIAS_ATRAS), ...g.map((p) => p.fechaFact || "")].sort().pop();
       const opciones = [];
       B.forEach((b, i) => {
-        if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha < fecha) || esPagadorAnonimo(b.cliente) || !mismo(cli, b.cliente)) return;
+        if (b.status !== "pend" || usadosBan.has(b.id) || !(b.fecha >= desde && b.fecha < fecha) || !mismo(cli, pagadorDe(b))) return;
         if (b.imp === tot) { opciones.push({ x: { b, i }, vs: [] }); return; }
         const vs = ventasDe(cli, b.fecha);
         if (vs.length && b.imp === tot + vs.reduce((a, v) => a + v.imp, 0)) opciones.push({ x: { b, i }, vs });
