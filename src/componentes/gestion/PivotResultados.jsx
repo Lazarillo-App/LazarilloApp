@@ -34,6 +34,7 @@ import { useDiferenciaCaja, useFlujoCaja } from '@/gestion/hooksPanel';
 import { usePanelGestion } from '@/gestion/panelContext';
 import { PivotLoading, PivotError, Expansor, CabeceraOrden, SectionDivider, KpiBlock, FilaSinMovimiento } from './piezasPivot';
 import { useAccess } from '@/context/AccessContext';
+import RegistrosDuplicados from './RegistrosDuplicados';
 
 const Espacio = ({ colSpan }) => <TableRow aria-hidden><TableCell colSpan={colSpan} sx={{ p: 0, height: 12, border: 0 }} /></TableRow>;
 
@@ -177,6 +178,7 @@ export default function PivotResultados({ operacion, resultados, ventas, months,
             colSpan={colSpan}
           />
           <Espacio colSpan={colSpan} />
+          <RegistrosDuplicados months={months} colSpan={colSpan} />
           <SectionDivider label="Detalle" icon={AccountTreeIcon} colSpan={colSpan} />
           {filas.length === 0 ? (
             <TableRow>

@@ -89,6 +89,8 @@ export const GestionAPI = {
   recurrentes: ({ sucursal }) => api(`${base()}/dashboard/recurrentes${qs({ sucursal })}`),
   clientesRecurrentesPos: ({ sucursal }) => api(`${base()}/dashboard/recurrentes/clientes${qs({ sucursal })}`),
   guardarRecurrentes: ({ sucursal, clientes }) => api(`${base()}/dashboard/recurrentes${qs({ sucursal })}`, { method: 'PUT', body: { clientes } }),
+  // Registros duplicados del estado de resultados (18/12/2026): facturas cargadas dos veces que no suman.
+  duplicados: ({ year, sucursal }) => api(`${base()}/dashboard/duplicados${qs({ year, sucursal })}`),
   equilibrio: ({ year, sucursal }) => api(`${base()}/dashboard/equilibrio${qs({ year, sucursal })}`),
   equilibrioVariables: ({ anio, mes, sucursal }) => api(`${base()}/dashboard/equilibrio/variables${qs({ anio, mes, sucursal })}`),
   guardarEquilibrioVariables: (cambios) => api(`${base()}/dashboard/equilibrio/variables`, { method: 'PUT', body: { cambios } }),
