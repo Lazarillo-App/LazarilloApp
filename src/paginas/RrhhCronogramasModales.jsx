@@ -161,7 +161,7 @@ function dibujarCronograma({ titulo, sub, dias, grupos, logo, logoNeg }) {
       for (let j = 0; j < 7; j++) {
         const x = P + NOM + GAP + j * (colW + GAP); const c = f.celdas[j];
         // día cerrado (27/11/2026): no es franco, el local no abre
-        if (dias[j].cerrado) { ctx.fillStyle = '#EEF1F5'; rrect(ctx, x, y, colW, FILA, 6); ctx.fill(); ctx.textAlign = 'center'; ctx.fillStyle = '#A9B6C6'; ctx.font = "600 10px Archivo, sans-serif"; ctx.fillText('cerrado', x + colW / 2, y + FILA / 2 + 3.5); continue; }
+        if (dias[j].cerrado || g.cerradoDias?.has(j)) { ctx.fillStyle = '#EEF1F5'; rrect(ctx, x, y, colW, FILA, 6); ctx.fill(); ctx.textAlign = 'center'; ctx.fillStyle = '#A9B6C6'; ctx.font = "600 10px Archivo, sans-serif"; ctx.fillText('cerrado', x + colW / 2, y + FILA / 2 + 3.5); continue; }
         // vacaciones: se muestra «Vacaciones» en lugar del horario habitual para no confundir en la imagen
         if (c?.vacaciones) {
           ctx.fillStyle = '#E6F6F6'; rrect(ctx, x, y, colW, FILA, 6); ctx.fill();
@@ -240,7 +240,7 @@ function dibujarFrancos({ titulo, sub, items, logo, logoNeg }) {
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 /* ───────── modal: exportar imagen ───────── */
-function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal = '', logoNegocio = null, semanaId, rango, diasISO, fechasMap, filas, borrador = false, licencias = [], empleadosMap, totales, onCerrar, avisar }) {
+function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal = '', logoNegocio = null, semanaId, rango, diasISO, fechasMap, filas, borrador = false, cerradoTurno = null, licencias = [], empleadosMap, totales, onCerrar, avisar }) {
   const [tildados, setTildados] = useState(() => Object.fromEntries((espacio.turnos || []).map((t) => [t.id, true])));
   const [urlCrono, setUrlCrono] = useState(null);
   const [urlFrancos, setUrlFrancos] = useState(null);
@@ -251,7 +251,7 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
     const dias = diasISO.map((iso, j) => {
       const f = fechasMap.get(iso);
       return { nro: new Date(iso + 'T12:00:00').getDate(), dc: DC[j], ev: f ? (f.nombre || etiquetaTipo(f.tipo)) : '',
-        cerrado: !!f && !f.abrimos && tipoNorm(f.tipo) === 'cerrado' };
+        cerrado: !!f && !f.abrimos && tipoNorm(f.tipo) === 'cerrado' && !(Array.isArray(f.turnos) && f.turnos.length) };
     });
     const tieneVacaciones = (empId, iso) => Boolean(empId && iso && licencias.some((l) => l.empleadoId === empId && l.desde <= iso && l.hasta >= iso));
     // mismos colores que la grilla: se calculan sobre toda la semana, no solo los turnos tildados
@@ -260,6 +260,8 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
     const nomPuesto = new Map((puestos || []).map((p) => [p.codigo, p.nombre || p.codigo]));
     const grupos = incluidos.map((t) => ({
       turno: t,
+      // turno cerrado ese día (19/12/2026): misma regla que la grilla
+      cerradoDias: new Set(diasISO.map((iso, j) => (cerradoTurno && cerradoTurno(iso, t.id) ? j : -1)).filter((j) => j >= 0)),
       // una fila por empleado (regla: una fila = un empleado); las filas vacías no salen
       filas: filas.filter((f) => f.turnoId === t.id).map((f) => {
         const celdas = {}; let emp = null;
@@ -421,16 +423,18 @@ function ModalExportar({ cel = false, espacio, puestos = [], negocio, sucursal =
 }
 
 /* ───────── modal: fecha especial (clic en la cabecera del día) ───────── */
-function ModalFecha({ iso, actual, sucursalNombre, onGuardar, onQuitar, onAbrimos, onCerrar }) {
-  // «Este día cerramos» sobre un feriado heredado (Diego 16/12/2026): queda como Cerrado de la sucursal.
-  const cerramos = () => onGuardar({ fecha: iso, tipo: 'cerrado', nombre: actual?.nombre || 'Cerrado', sumaPromedio: false, fijo: false });
+function ModalFecha({ iso, actual, sucursalNombre, turnos = [], onGuardar, onQuitar, onAbrimos, onCerrar }) {
   // Feriado heredado del calendario de Lazarillo: no se edita acá (lo mantiene Lazarillo por zona);
   // se puede marcar «ese día abrimos igual» o cargar un evento propio encima (20/11/2026).
-  const [editarPropio, setEditarPropio] = useState(false);
+  // «Este día cerramos» (16/12/2026) abre la carga propia ya en Cerrado, para elegir el día entero o
+  // solo algunos turnos (19/12/2026).
+  const [editarPropio, setEditarPropio] = useState(null);
   if (actual?.heredado && !editarPropio) return (
-    <ModalFeriadoHeredado iso={iso} actual={actual} onAbrimos={onAbrimos} onCerramos={cerramos} onPropio={() => setEditarPropio(true)} onCerrar={onCerrar} />
+    <ModalFeriadoHeredado iso={iso} actual={actual} onAbrimos={onAbrimos}
+      onCerramos={() => setEditarPropio({ tipo: 'cerrado', nombre: actual?.nombre || '' })} onPropio={() => setEditarPropio({})} onCerrar={onCerrar} />
   );
-  return <ModalFechaPropia iso={iso} actual={actual?.heredado ? null : actual} sucursalNombre={sucursalNombre} onGuardar={onGuardar} onQuitar={onQuitar} onCerrar={onCerrar} />;
+  return <ModalFechaPropia iso={iso} actual={actual?.heredado ? (editarPropio?.tipo ? editarPropio : null) : actual} nuevo={!!actual?.heredado}
+    sucursalNombre={sucursalNombre} turnos={turnos} onGuardar={onGuardar} onQuitar={onQuitar} onCerrar={onCerrar} />;
 }
 
 function ModalFeriadoHeredado({ iso, actual, onAbrimos, onCerramos, onPropio, onCerrar }) {
@@ -462,8 +466,8 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onCerramos, onPropio, on
           <div style={{ display: 'flex', gap: 8 }}>
             <Boton onClick={onCerrar} title="Cerrar sin cambiar nada">Cerrar</Boton>
             {!actual.abrimos && (
-              <Boton peligro deshabilitado={guardando} onClick={() => correr(onCerramos)}
-                title="El local no abre ese día: el día queda bloqueado en el cronograma">Este día cerramos</Boton>
+              <Boton peligro deshabilitado={guardando} onClick={onCerramos}
+                title="El local no abre ese día (o algún turno): queda bloqueado en el cronograma y la proyección de ventas lo descuenta">Este día cerramos</Boton>
             )}
             {!vispera && (
               <Boton activo deshabilitado={guardando} onClick={() => correr(() => onAbrimos(!actual.abrimos))}
@@ -478,9 +482,16 @@ function ModalFeriadoHeredado({ iso, actual, onAbrimos, onCerramos, onPropio, on
   );
 }
 
-function ModalFechaPropia({ iso, actual, sucursalNombre, onGuardar, onQuitar, onCerrar }) {
+function ModalFechaPropia({ iso, actual, nuevo = false, sucursalNombre, turnos = [], onGuardar, onQuitar, onCerrar }) {
   const [tipo, setTipo] = useState(tipoNorm(actual?.tipo) || 'feriado');
   const [nombre, setNombre] = useState(actual?.nombre || '');
+  // Cerrado: el día entero (vacío) o solo los turnos tildados (19/12/2026)
+  const [cierra, setCierra] = useState(() => (Array.isArray(actual?.turnos) ? actual.turnos.map(String) : []));
+  const conTurnos = turnos.filter((t) => t?.id).map((t) => ({ ...t, id: String(t.id) }));
+  const alternarTurno = (id) => setCierra((v) => {
+    const n = v.includes(id) ? v.filter((x) => x !== id) : [...v, id];
+    return n.length >= conTurnos.length ? [] : n; // todos los turnos = el día entero
+  });
   const [suma, setSuma] = useState(!!actual?.sumaPromedio);
   const [fijo, setFijo] = useState(!!actual?.fijo);
   const [guardando, setGuardando] = useState(false);
@@ -507,13 +518,37 @@ function ModalFechaPropia({ iso, actual, sucursalNombre, onGuardar, onQuitar, on
         <div style={rotulo}>Nombre (opcional)</div>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Día de la Madre, Gin y Tarot"
           style={{ width: '100%', boxSizing: 'border-box', fontFamily: FB, fontSize: 13, padding: '8px 10px', borderRadius: 10, border: `1px solid ${T.border2}`, outline: 'none', color: T.text, background: T.head }} />
+        {tipo === 'cerrado' && conTurnos.length > 1 && (
+          <>
+            <div style={rotulo}>¿Qué cierra?</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <Boton activo={!cierra.length} onClick={() => setCierra([])} title="No abre en todo el día">Todo el día</Boton>
+              {conTurnos.map((t) => (
+                <Boton key={t.id} activo={cierra.includes(t.id)} onClick={() => alternarTurno(t.id)}
+                  title={`Cierra solo el turno ${t.nombre}${t.entrada ? ` (desde las ${t.entrada})` : ''}; el resto abre normal`}>Solo {t.nombre}</Boton>
+              ))}
+            </div>
+            <div style={{ fontFamily: FB, fontSize: 11.5, color: T.text3, marginTop: 6 }}>
+              {cierra.length
+                ? 'La proyección de ventas descuenta lo que suele vender ese turno ese día de la semana (según la hora de las ventas del POS).'
+                : 'La proyección de ventas cuenta ese día en cero.'}
+            </div>
+          </>
+        )}
+        {tipo === 'cerrado' && conTurnos.length <= 1 && (
+          <div style={{ fontFamily: FB, fontSize: 11.5, color: T.text3, marginTop: 8 }}>La proyección de ventas cuenta ese día en cero.</div>
+        )}
         <label style={chk}><input type="checkbox" checked={suma} onChange={(e) => setSuma(e.target.checked)} style={{ accentColor: T.accent }} />Suma al promedio de demanda</label>
         <label style={chk}><input type="checkbox" checked={fijo} onChange={(e) => setFijo(e.target.checked)} style={{ accentColor: T.accent }} />📌 Inamovible: se repite todos los años</label>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-          {actual ? <Boton peligro deshabilitado={guardando} onClick={() => correr(onQuitar)}>Quitar</Boton> : <span />}
+          {actual && !nuevo ? <Boton peligro deshabilitado={guardando} onClick={() => correr(onQuitar)}>Quitar</Boton> : <span />}
           <div style={{ display: 'flex', gap: 8 }}>
             <Boton onClick={onCerrar}>Cancelar</Boton>
-            <Boton activo deshabilitado={guardando} onClick={() => correr(() => onGuardar({ fecha: iso, tipo, nombre: nombre.trim() || null, sumaPromedio: suma, fijo }))}>
+            <Boton activo deshabilitado={guardando} onClick={() => correr(() => onGuardar({
+              fecha: iso, tipo, sumaPromedio: suma, fijo,
+              nombre: nombre.trim() || (tipo === 'cerrado' && cierra.length ? `Cierra ${conTurnos.filter((t) => cierra.includes(t.id)).map((t) => t.nombre).join(' y ')}` : null),
+              turnos: tipo === 'cerrado' && cierra.length ? cierra.map(Number) : null,
+            }))}>
               {guardando ? 'Guardando…' : 'Guardar'}
             </Boton>
           </div>
