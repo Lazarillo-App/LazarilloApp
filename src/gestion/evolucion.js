@@ -54,7 +54,12 @@ export function serieIndicador(p) {
     const ant = out.length ? out[out.length - 1].valor : null;
     // Mes con personal a medio cargar completado con el último mes completo (tarjetas.js): se marca.
     const est = !(k === 0 && p.actual?.proyectado) && !!p.meses.find((x) => x.anio === anio && x.mes === mes)?.personalEstimado && CON_PERSONAL.has(p.clave);
-    out.push({ anio, mes, valor, dif: difContra(p.clave, valor, ant), proyectado: k === 0 && !!p.actual?.proyectado, estimado: est });
+    // Importe detrás de un % (Diego 19/12/2026: «mostrar también el importe»): % × ventas del mes
+    // (rentabilidad → resultado, food cost → mercadería, personal → sueldos). El mes en curso usa las
+    // ventas que vienen con su valor (proyectadas o reales).
+    const ventas = k === 0 && p.actual ? p.actual.ventas : p.meses.find((x) => x.anio === anio && x.mes === mes)?.ventas;
+    const importe = INFO_INDICADOR[p.clave].tipo === "pct" && valor != null && ventas > 0 ? valor * ventas : null;
+    out.push({ anio, mes, valor, importe, dif: difContra(p.clave, valor, ant), proyectado: k === 0 && !!p.actual?.proyectado, estimado: est });
   }
   return out.slice(1);
 }
