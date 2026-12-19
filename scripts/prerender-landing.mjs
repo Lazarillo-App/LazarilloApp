@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, SEO, RECURSOS, MARCA, INTEGRACIONES_PAG } from '../src/componentes/landing-demos/textos.js';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, SEO, RECURSOS, MARCA, INTEGRACIONES_PAG, PRIVACIDAD } from '../src/componentes/landing-demos/textos.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(raiz, 'dist');
@@ -30,7 +30,7 @@ for (const [k, v] of Object.entries(SEO)) {
   }
 }
 
-const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/integraciones">Integraciones</a> · <a href="/recursos">Recursos</a> · <a href="/asesoria">Asesoría</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
+const nav = `<nav><a href="/">El sistema</a> · <a href="/funcionalidades">Funcionalidades</a> · <a href="/integraciones">Integraciones</a> · <a href="/recursos">Recursos</a> · <a href="/asesoria">Asesoría</a> · <a href="/privacidad">Privacidad</a> · <a href="/llms.txt">Resumen para IA</a></nav>`;
 const contacto = `<p>Contacto: <a href="https://wa.me/5491163989934">WhatsApp</a> · <a href="https://www.instagram.com/lazarillo.erp/">Instagram</a> · <a href="https://www.linkedin.com/company/lazarillo-erp/">LinkedIn</a></p><p>${esc(MARCA.texto)}</p>`;
 
 const cuerpo = {
@@ -109,14 +109,21 @@ LD.integraciones = [ORG];
 for (const x of IP.paginas) {
   const k = `integraciones/${x.slug}`;
   SEO[k] = { title: x.title, desc: x.desc, h1: x.h1, p: [x.bajada] };
-  cuerpo[k] = () => `<h1>${esc(x.h1)}</h1><p>${esc(x.bajada)}</p><h2>Qué trae Lazarillo de ${esc(x.nombre)}</h2>${li(x.trae)}`
-    + `<h2>Cómo se conecta</h2><p>${esc(x.conecta)}</p><p>Solo lee: nada sale de Lazarillo hacia ${esc(x.nombre)}.</p><p>${esc(IP.impl)}</p>${x.nota ? `<p>${esc(x.nota)}</p>` : ''}`
+  cuerpo[k] = () => `<h1>${esc(x.h1)}</h1><p>${esc(x.bajada)}</p><h2>${esc(x.esConectorIa ? 'Qué puede consultar tu IA' : `Qué trae Lazarillo de ${x.nombre}`)}</h2>${li(x.trae)}`
+    + `<h2>Cómo se conecta</h2><p>${esc(x.conecta)}</p><p>${esc(x.esConectorIa ? 'Solo lectura: tu IA consulta únicamente los datos autorizados y nunca modifica ni borra nada en Lazarillo ni en tu POS.' : `Solo lee: nada sale de Lazarillo hacia ${x.nombre}.`)}</p><p>${esc(IP.impl)}</p>${x.nota ? `<p>${esc(x.nota)}</p>` : ''}`
+    + (Array.isArray(x.ejemplos) && x.ejemplos.length ? `<h2>Ejemplos de uso</h2>${x.ejemplos.map(([a, pr, ds]) => `<h3>${esc(a)}</h3><p>${esc(pr)}</p><p>${esc(ds)}</p>`).join('')}` : '')
     + `<h2>Qué hacés con eso en Lazarillo</h2>${x.haces.map(([t, d]) => `<h3>${esc(t)}</h3><p>${esc(d)}</p>`).join('')}`
     + `<h2>Preguntas frecuentes</h2>${x.faq.map(([q, r]) => `<h3>${esc(q)}</h3><p>${esc(r)}</p>`).join('')}<p>${esc(IP.cierre)}</p>`;
   LD[k] = [ORG, { '@type': 'FAQPage', mainEntity: x.faq.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) }];
 }
 
-const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html'],
+// Política de Privacidad (/privacidad, requerida para el directorio de conectores MCP #245).
+SEO.privacidad = { title: PRIVACIDAD.title, desc: PRIVACIDAD.desc, h1: PRIVACIDAD.h1, p: [PRIVACIDAD.bajada] };
+cuerpo.privacidad = () => `<h1>${esc(PRIVACIDAD.h1)}</h1><p>${esc(PRIVACIDAD.bajada)}</p><p>${esc(PRIVACIDAD.actualizada)}</p>`
+  + PRIVACIDAD.secciones.map(([t, items]) => `<h2>${esc(t)}</h2>${li(items)}`).join('');
+LD.privacidad = [ORG];
+
+const RUTAS = [['sistema', '/', 'index.html'], ['funcionalidades', '/funcionalidades', 'funcionalidades.html'], ['asesoria', '/asesoria', 'asesoria.html'], ['privacidad', '/privacidad', 'privacidad.html'],
   ['integraciones', '/integraciones', 'integraciones.html'], ...IP.paginas.map((x) => [`integraciones/${x.slug}`, `/integraciones/${x.slug}`, `integraciones/${x.slug}.html`]),
   ['recursos', '/recursos', 'recursos.html'], ...[...RECURSOS.herramientas, ...RECURSOS.guias.filter((g) => g.slug)].map((h) => [`recursos/${h.slug}`, `/recursos/${h.slug}`, `recursos/${h.slug}.html`])];
 for (const [k, url, archivo] of RUTAS) {

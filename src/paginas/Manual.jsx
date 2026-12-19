@@ -443,6 +443,14 @@ Arriba tiene dos pestañas:
 - **Desconectar al instante:** cualquier usuario puede desconectar sus propias IAs y el **dueño** puede desconectar la de cualquier integrante tocando **Desconectar**. Esa clave deja de funcionar en el mismo segundo.
 - **Quitar el permiso:** si el dueño apaga el interruptor **Conectar IA** de una persona, todas sus IAs activas se desconectan automáticamente.`,
       },
+      {
+        id: 'directorio-y-privacidad',
+        titulo: 'Directorio de conectores, ejemplos y privacidad',
+        texto: `Una vez publicado en el **Directorio oficial de conectores de Claude** (y luego en ChatGPT y Gemini), cualquier usuario autorizado podrá buscar **Lazarillo** directo en el directorio y conectar su negocio en dos clics por **OAuth 2.0**, sin pegar URLs ni claves.
+
+- **Documentación pública y ejemplos:** podés compartir la guía pública con ejemplos de preguntas cruzando áreas en **www.lazarillo.com.ar/integraciones/conector-ia**.
+- **Privacidad y seguridad:** todos los detalles sobre modo solo lectura, aislamiento por negocio y revocación están publicados en **www.lazarillo.com.ar/privacidad**.`,
+      },
     ],
   },
 ];

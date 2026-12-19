@@ -6,7 +6,7 @@
 import './index.css';
 import { APP_BASENAME } from './servicios/apiBase';
 
-const PUBLICAS = ['/', '/funcionalidades', '/asesoria'];
+const PUBLICAS = ['/', '/funcionalidades', '/asesoria', '/privacidad'];
 const base = APP_BASENAME === '/' ? '' : APP_BASENAME;
 const ruta = (location.pathname.startsWith(base) ? location.pathname.slice(base.length) : location.pathname).replace(/\/+$/, '') || '/';
 let conSesion = false;

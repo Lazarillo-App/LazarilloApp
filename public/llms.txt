@@ -21,7 +21,7 @@ La gastronomía es uno de los rubros más difíciles de gestionar. Lazarillo par
 
 ## Con qué se conecta
 
-Sistemas de venta (POS): MaxiRest, Fudo y Cucina Go. Sistemas deportivos: Wona Sports. Pagos y ARCA: Mercado Pago, Mercado Libre y ARCA. Próximamente: Waitry, ATC y bancos.
+Sistemas de venta (POS): MaxiRest, Fudo y Cucina Go. Sistemas deportivos: Wona Sports. Pagos y ARCA: Mercado Pago, Mercado Libre y ARCA. Asistentes de IA (MCP solo lectura con OAuth 2.0): Claude (disponible); próximamente ChatGPT y Gemini. Próximamente: Waitry, ATC y bancos.
 
 ## En qué se diferencia de un sistema de comandas
 
@@ -49,6 +49,8 @@ Dueños de negocios gastronómicos que quieren saber dónde están parados: cuá
 - Fudo: https://www.lazarillo.com.ar/integraciones/fudo
 - Cucina Go: https://www.lazarillo.com.ar/integraciones/cucina-go
 - Mercado Pago: https://www.lazarillo.com.ar/integraciones/mercado-pago
+- Conector de IA (Claude · MCP solo lectura): https://www.lazarillo.com.ar/integraciones/conector-ia
+- Política de Privacidad y Seguridad: https://www.lazarillo.com.ar/privacidad
 
 ## Recursos gratis
 

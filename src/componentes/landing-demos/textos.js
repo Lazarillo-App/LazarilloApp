@@ -19,7 +19,8 @@ export const funcionalidades = [
     ['📝', 'Notas de pedido', 1, 'Pedidos a proveedores armados con lo que consumís.'],
     ['🚚', 'Recepción de mercadería', 1, 'Controlá que llegue lo que pediste, al precio acordado.'],
     ['🏦', 'Conciliación bancaria', 0, 'Las ventas del POS cruzadas con lo que entró al banco y a Mercado Pago, con comisiones y retenciones.'],
-    ['🤖', 'Escáner IA de facturas', 1, 'Le sacás una foto a la factura y se carga sola.'],
+    ['🤖', 'Conector de IA (Claude · MCP)', 0, 'Conectá tu propia IA en modo solo lectura para cruzar ventas, food cost, compras, gastos y RRHH con los mismos números de tu negocio.'],
+    ['🧾', 'Escáner IA de facturas', 1, 'Le sacás una foto a la factura y se carga sola.'],
   ] },
   { g: 'Operación y calidad', it: [
     ['📺', 'Tableros de cocina', 0, 'Cómo se arma cada plato, con ingredientes y cantidades, en la TV de la cocina y de la barra.'],
@@ -54,6 +55,11 @@ export const integraciones = [
     { mk: 'ML', t: 'Mercado Libre', d: 'Compras de insumos', st: 'on' },
     { mk: 'AR', t: 'ARCA', d: 'Comprobantes recibidos', st: 'on' },
     { mk: '$', t: 'Bancos', d: 'Extractos para conciliar', st: 'soon' },
+  ] },
+  { g: 'Asistentes de IA (MCP)', it: [
+    { mk: 'IA', t: 'Conector de IA (Claude)', d: 'MCP solo lectura · OAuth 2.0', st: 'on' },
+    { mk: 'GP', t: 'ChatGPT', d: 'Conector MCP oficial', st: 'soon' },
+    { mk: 'GM', t: 'Gemini', d: 'Conector MCP oficial', st: 'soon' },
   ] },
 ];
 
@@ -98,6 +104,7 @@ export const SEO = {
       ['Ninguna eficiencia compensa un precio mal puesto.', 'Para saber si un plato es rentable, primero tenés que conocer su costo y tenerlo actualizado todos los días. Sin esa información, el precio lo ponés a ojo y, por más eficiente que seas, podés perder mucho.'],
       ['', 'Muchos no saben cuánto les cuesta cada plato, y el precio queda puesto por lo que cobra el mercado. Lazarillo te muestra el costo real de cada uno y a cuánto te conviene venderlo según tu realidad, no la del vecino.'],
       ['Se apoya en el sistema que ya tenés.', 'No cambiás tu POS ni cargás dos veces: Lazarillo lee lo que ya registrás y lo convierte en decisiones.'],
+      ['Conectá tu IA a los números reales de tu negocio.', 'Conectá Claude (y próximamente ChatGPT y Gemini) en modo solo lectura por OAuth 2.0: tu IA cruza ventas, food cost, compras, gastos y RRHH con los mismos números de Lazarillo.'],
     ],
   },
   funcionalidades: {
@@ -346,5 +353,123 @@ export const INTEGRACIONES_PAG = {
         ['¿Quién lo configura?', 'Nuestro equipo hace la implementación, sin costo, y te acompaña hasta que todo funciona.'],
       ],
     },
+    {
+      slug: 'conector-ia', nombre: 'Conector de IA (Claude)', mk: 'IA', esConectorIa: true,
+      title: 'Conectá tu IA a Lazarillo (Claude · MCP solo lectura) · Lazarillo',
+      desc: 'Conectá Claude (y próximamente ChatGPT y Gemini) a tu negocio en Lazarillo por MCP y OAuth 2.0: solo lectura, mismos números de la app, cruzando ventas, food cost, compras, gastos y RRHH.',
+      h1: 'Conectá tu IA a los números reales de tu negocio.',
+      bajada: 'Con el Conector de IA de Lazarillo (estándar MCP · OAuth 2.0), le preguntás a Claude en lenguaje natural y cruza tus ventas, food cost, compras, gastos y RRHH — siempre en modo solo lectura.',
+      conecta: 'Con login seguro OAuth 2.0 desde Claude (Directorio de conectores o Conector personalizado). El dueño tiene el permiso «Conectar IA» por defecto y decide a quién del equipo habilitárselo desde Mi equipo.',
+      trae: [
+        'Ventas por período y sucursal, con la proyección única de cierre del mes en curso',
+        'Ranking de artículos más vendidos con unidades, facturación, participación y food cost',
+        'Food cost, precio de venta, margen bruto e ingredientes de cada plato',
+        'Margen bruto y cobertura de recetas por rubro',
+        'Compras a proveedores con impuestos incluidos e insumos principales',
+        'Gastos por rubro y concepto del Panel de Gestión (respeta el permiso de RRHH)',
+        'Consultas libres en SQL de solo lectura sobre vistas seguras filtradas por tu negocio (nunca tablas crudas)',
+      ],
+      nota: 'Seguridad garantizada: 100 % solo lectura, aislamiento estricto por negocio, cada IA ve exactamente lo que su usuario ve en la app (sin RRHH no ve sueldos; Staff no ve plata) y se desconecta en un clic desde Mi equipo.',
+      haces: [
+        ['Cruza todas las áreas en una sola respuesta', 'La gran ventaja de Lazarillo es que tus ventas, recetas, compras, gastos y personal ya viven conectados: cuando le preguntás a tu IA, cruza todo con los mismos números exactos de la app.'],
+        ['Detectás desvíos antes de cerrar el mes', 'Pedile qué rubros se salieron de tu food cost objetivo y cuánto impactan en la proyección de cierre.'],
+        ['Negociás mejor con proveedores', 'Cruzá a qué proveedores les comprás más con qué platos de tu carta usan esos insumos.'],
+        ['Control total del dueño', 'Vos decidís quién puede conectar su IA en Mi equipo, ves cuándo se usó cada sesión y cortás cualquier acceso al instante.'],
+      ],
+      ejemplos: [
+        [
+          'Ventas + Rentabilidad',
+          '«¿Cuánto vendimos en lo que va del mes, cuál es la proyección de cierre y qué rubros tienen el food cost más alto?»',
+          'Cruza ventas por sucursal, la proyección única del servidor y el margen bruto por rubro.',
+        ],
+        [
+          'Compras + Recetas',
+          '«¿A qué 5 proveedores les compramos más en los últimos 30 días y cuál es el food cost de nuestros 10 artículos más vendidos?»',
+          'Conecta tus facturas de compra con el costo actualizado de las recetas y el ranking de ventas.',
+        ],
+        [
+          'Gastos + Sucursales',
+          '«Mostrame los gastos por rubro de este mes y comparalos con las ventas del mismo período en cada sucursal.»',
+          'Usa el Panel de Gestión (filtrando sueldos si el usuario no tiene permiso de RRHH) junto a las ventas diarias.',
+        ],
+      ],
+      faq: [
+        ['¿La IA puede modificar, crear o borrar algo en Lazarillo o en mi POS?', 'No. El Conector de IA es 100 % de solo lectura en todas sus herramientas y corre con sesiones de base de datos de solo lectura.'],
+        ['¿Otra persona o cliente puede ver los datos de mi negocio?', 'Nunca. Cada consulta se autentica por OAuth 2.0, valida el permiso «Conectar IA» en vivo y filtra estrictamente por los negocios y áreas que ese usuario ya ve en Lazarillo.'],
+        ['¿Un empleado sin permiso de RRHH puede preguntarle sueldos a la IA?', 'No. Si el usuario no tiene permiso de RRHH, el rubro de gastos en personal se excluye automáticamente tanto en las funciones listas como en las vistas SQL seguras.'],
+        ['¿Con qué IAs funciona?', 'Hoy está listo para Claude (Anthropic) vía el estándar oficial MCP + OAuth 2.0. El mismo servidor queda preparado para ChatGPT (OpenAI) y Gemini (Google) a medida que habilitan sus directorios en la región.'],
+        ['¿Dónde veo la política de privacidad y el soporte?', 'Podés consultar nuestra Política de Privacidad en /privacidad y escribirnos por WhatsApp al +54 9 11 6398-9934.'],
+      ],
+    },
+  ],
+};
+
+// Sección destacada en la home de lazarillo.com.ar (Etapa 3 #245):
+// destaca que la IA cruza todas las áreas (ventas, food cost, compras, gastos y RRHH).
+export const CONECTOR_IA_HOME = {
+  kick: 'Nuevo · Conector de IA (MCP)',
+  titulo: 'Conectá tu IA a los números reales de tu negocio.',
+  bajada: 'Conectá Claude (y próximamente ChatGPT y Gemini) en modo solo lectura por OAuth 2.0: tu IA cruza ventas, food cost, compras, gastos y RRHH con los mismos números de Lazarillo.',
+  badges: ['Claude (MCP) · Disponible', 'ChatGPT · Próximamente', 'Gemini · Próximamente', '100 % Solo lectura'],
+  areas: [
+    ['Ventas y proyección', 'Cuánto vendiste hoy, por sucursal y cómo cerrás el mes.'],
+    ['Food cost y recetas', 'El costo real y margen de cada plato con tus compras actuales.'],
+    ['Compras y proveedores', 'A quién le comprás más y qué insumos empujan tus costos.'],
+    ['Gastos y RRHH', 'Resultados del mes respetando los permisos de cada usuario.'],
+  ],
+  ejemplos: [
+    '«¿Cuánto vendimos este mes, cómo cerramos y qué rubros tienen el food cost más alto?»',
+    '«¿A qué 5 proveedores les compramos más y qué platos de la carta usan esos insumos?»',
+    '«Compará los gastos por rubro del mes contra las ventas proyectadas por sucursal.»',
+  ],
+};
+
+// Política de privacidad y seguridad (requerida por el directorio de conectores de Claude/ChatGPT/Gemini).
+export const PRIVACIDAD = {
+  title: 'Política de Privacidad y Seguridad · Lazarillo',
+  desc: 'Cómo protegemos los datos de tu negocio en Lazarillo y en el Conector de IA (MCP solo lectura con OAuth 2.0).',
+  h1: 'Política de Privacidad y Seguridad de Datos',
+  actualizada: 'Última actualización: diciembre de 2026',
+  bajada: 'En Lazarillo tratamos los datos de tu negocio gastronómico con estricta confidencialidad, aislamiento por cliente y control total de permisos por parte del dueño.',
+  secciones: [
+    [
+      '1. Qué datos procesa Lazarillo',
+      [
+        'Datos de cuenta y equipo: nombre, correo electrónico, rol asignado y permisos configurados por el dueño del negocio.',
+        'Datos operativos y de gestión cargados o sincronizados por tu negocio: ventas de tu POS, catálogo de artículos, recetas, insumos, compras a proveedores, gastos, conciliaciones y cronogramas de personal.',
+        'Registros técnicos de seguridad: historial de accesos, notificaciones del equipo y fecha de último uso de conexiones autorizadas.',
+      ],
+    ],
+    [
+      '2. Conector de IA (MCP · Claude, ChatGPT y Gemini)',
+      [
+        'Acceso 100 % de solo lectura: todas las herramientas del servidor MCP están marcadas como solo lectura y se ejecutan sin capacidad de crear, modificar ni eliminar registros en Lazarillo ni en ningún POS.',
+        'Autenticación OAuth 2.0 con PKCE y control del dueño: solo los usuarios con el permiso «Conectar IA» habilitado por el dueño en Mi equipo pueden conectar una IA. El dueño puede revocar el permiso o desconectar cualquier sesión en un clic y el acceso se corta en el acto.',
+        'Aislamiento por negocio y por rol: la IA ve únicamente los negocios y áreas que ese usuario ya puede ver en la app (por ejemplo, sin permiso de RRHH nunca accede a sueldos; Staff nunca ve montos ni costos). Las consultas libres corren únicamente sobre vistas filtradas por negocio, con usuario de base de datos de solo lectura, timeout y tope de filas — nunca sobre tablas crudas.',
+      ],
+    ],
+    [
+      '3. Qué NO hacemos con tus datos',
+      [
+        'No vendemos, alquilamos ni compartimos los datos de tu negocio con terceros con fines comerciales o publicitarios.',
+        'No entrenamos modelos de inteligencia artificial propios ni de terceros con la información privada de tu negocio.',
+        'Cuando usás el Conector de IA desde tu cuenta de Claude, ChatGPT o Gemini, solo se envía la respuesta puntual a la consulta que vos hacés, regida además por los términos de privacidad de tu propia cuenta en esa plataforma.',
+      ],
+    ],
+    [
+      '4. Seguridad, retención y derechos',
+      [
+        'Las comunicaciones viajan cifradas por HTTPS/TLS. Las credenciales de integraciones se guardan cifradas en el servidor y las claves del Conector de IA se almacenan únicamente como huella irreversible (SHA-256).',
+        'Conservamos los datos mientras tu cuenta permanezca activa o según lo requerido para prestar el servicio. Podés solicitar acceso, rectificación o eliminación de tus datos en cualquier momento.',
+      ],
+    ],
+    [
+      '5. Contacto y soporte oficial',
+      [
+        'Titular del servicio: Diego Sebastián Albo — Lazarillo® (marca registrada INPI N.º 3.667.919, Argentina).',
+        'Soporte directo por WhatsApp: +54 9 11 6398-9934 (https://wa.me/5491163989934).',
+        'Web y asesoría: https://www.lazarillo.com.ar — https://www.lazarillo.com.ar/asesoria.',
+      ],
+    ],
   ],
 };

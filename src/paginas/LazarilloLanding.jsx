@@ -11,9 +11,10 @@ import DOG from '@/assets/brand/anthony.png';
 import { LOGO_CB, LOGO_FC, LOGO_CO, LOGO_MG, LOGO_LL, COLOR_CB, COLOR_CO, COLOR_FC, COLOR_MG, TABLERO_EJEMPLO } from '@/componentes/landing-logos';
 import { LOGO_RE } from '@/componentes/landing-demos/logo-renato';
 import { IDS_LOGOS_FIJOS } from '@/componentes/landing-demos/logos-fijos';
-import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA, SEO, INTEGRACIONES_PAG } from '@/componentes/landing-demos/textos';
+import { funcionalidades, integraciones, servicios, preguntas, COMANDAS, MARCA, SEO, INTEGRACIONES_PAG, CONECTOR_IA_HOME } from '@/componentes/landing-demos/textos';
 import Recursos from '@/paginas/landing/Recursos';
 import Integraciones from '@/paginas/landing/Integraciones';
+import Privacidad from '@/paginas/landing/Privacidad';
 
 // Capturas de «Mirá cómo funciona»: pesan ~420 KB en base64, así que se piden
 // recién cuando la sección se acerca a la pantalla y solo la pestaña que se ve.
@@ -360,6 +361,23 @@ footer .c{font-size:14px;line-height:1.8;text-align:right;}
 .faq details[open] summary::after{content:'–';}
 .faq details p{margin-top:10px;font-size:16px;max-width:720px;}
 .puente{background:var(--navy2);color:#fff;padding:56px 0;}
+.cia-sec{background:linear-gradient(180deg,#101a32 0%,#15213e 100%);color:#fff;padding:84px 0;}
+.cia-sec h2{font-size:38px;font-weight:800;letter-spacing:-.8px;line-height:1.15;margin:10px 0 14px;max-width:860px;color:#fff;}
+.cia-sec h2 span{color:var(--sky);}
+.cia-sec .sub{font-size:18px;color:rgba(255,255,255,.78);max-width:760px;margin:0 0 22px;}
+.cia-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px;}
+.cia-badges span{font-family:'Sora',system-ui,sans-serif;font-size:12.5px;font-weight:700;padding:6px 14px;border-radius:50px;background:rgba(91,194,234,.14);color:var(--sky);border:1px solid rgba(91,194,234,.35);}
+.cia-badges span.ok{background:rgba(61,190,139,.16);color:#6ee7b7;border-color:rgba(61,190,139,.4);}
+.cia-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;align-items:stretch;}
+.cia-areas{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.cia-area{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:18px;}
+.cia-area b{display:block;font-family:'Sora',system-ui,sans-serif;font-size:15.5px;color:#fff;margin-bottom:6px;}
+.cia-area p{margin:0;font-size:14.5px;line-height:1.45;color:rgba(255,255,255,.72);}
+.cia-box{background:rgba(255,255,255,.06);border:1px solid rgba(91,194,234,.3);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;}
+.cia-box .ck{font-family:'Sora',system-ui,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--sky);}
+.cia-q{background:rgba(16,26,50,.75);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.45;color:rgba(255,255,255,.92);}
+.cia-acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px;}
+@media(max-width:900px){.cia-grid,.cia-areas{grid-template-columns:1fr;}.cia-sec h2{font-size:30px;}}
 .puente .wrap{display:flex;align-items:center;justify-content:space-between;gap:30px;}
 .puente h3{font-family:'Sora',system-ui,sans-serif;font-size:30px;margin:8px 0 6px;}
 .puente p{color:rgba(255,255,255,.7);font-size:17px;max-width:620px;}
@@ -869,7 +887,7 @@ function ContactModal({ onClose }) {
 
 // Índice lateral (Diego 07/12/2026): en pantallas anchas, a la izquierda, con la sección donde estás.
 const RAIL = {
-  sistema: [['que-hace', 'Qué cambia'], ['como-funciona', 'Cómo funciona'], ['clientes', 'Clientes'], ['integraciones', 'Integraciones'], ['contacto', 'Empezá']],
+  sistema: [['que-hace', 'Qué cambia'], ['como-funciona', 'Cómo funciona'], ['clientes', 'Clientes'], ['integraciones', 'Integraciones'], ['conector-ia', 'Conectá tu IA'], ['contacto', 'Empezá']],
   asesoria: [['asesores', 'Cómo trabajamos'], ['servicios', 'Qué hacemos'], ['principios', 'Principios'], ['equipo', 'Equipo'], ['faq', 'Preguntas'], ['contacto', 'Empezá']],
 };
 function IndiceLateral({ items }) {
@@ -903,9 +921,10 @@ export default function LazarilloLanding() {
   const enRecursos = pathname.startsWith('/recursos');
   // Integraciones (Diego 15/12/2026, SEO): una página por POS y Mercado Pago; en el menú cuelga de Funcionalidades.
   const enIntegraciones = pathname.startsWith('/integraciones');
-  const enSistema = !enAsesoria && !enFuncs && !enRecursos && !enIntegraciones;
+  const enPrivacidad = pathname.startsWith('/privacidad');
+  const enSistema = !enAsesoria && !enFuncs && !enRecursos && !enIntegraciones && !enPrivacidad;
   // Título de la pestaña (Diego 15/12/2026, SEO): el mismo que trae el HTML prerenderizado de cada página.
-  useEffect(() => { if (!enRecursos && !enIntegraciones) document.title = (enFuncs ? SEO.funcionalidades : enAsesoria ? SEO.asesoria : SEO.sistema).title; }, [enFuncs, enAsesoria, enRecursos, enIntegraciones]);
+  useEffect(() => { if (!enRecursos && !enIntegraciones && !enPrivacidad) document.title = (enFuncs ? SEO.funcionalidades : enAsesoria ? SEO.asesoria : SEO.sistema).title; }, [enFuncs, enAsesoria, enRecursos, enIntegraciones, enPrivacidad]);
   const sectores = [['/', 'El sistema', enSistema], ['/funcionalidades', 'Funcionalidades', enFuncs || enIntegraciones], ['/recursos', 'Recursos', enRecursos], ['/asesoria', 'Asesoría', enAsesoria]];
   const [showModal, setShowModal] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -916,7 +935,7 @@ export default function LazarilloLanding() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: css }} />
-      {!enFuncs && !enRecursos && !enIntegraciones && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
+      {!enFuncs && !enRecursos && !enIntegraciones && !enPrivacidad && <IndiceLateral key={pathname} items={enAsesoria ? RAIL.asesoria : RAIL.sistema} />}
 
       {showModal && <ContactModal onClose={() => setShowModal(false)} />}
 
@@ -1157,6 +1176,37 @@ export default function LazarilloLanding() {
         </div>
       </section>
 
+      {/* CONECTÁ TU IA (Etapa 3 #245): la IA cruza todas las áreas en modo solo lectura */}
+      <section className="cia-sec" id="conector-ia">
+        <div className="wrap">
+          <div className="kick" style={{ color: 'var(--sky)' }}>{CONECTOR_IA_HOME.kick}</div>
+          <h2>Conectá tu IA a los números reales de tu negocio.</h2>
+          <p className="sub">Conectá Claude (y próximamente ChatGPT y Gemini) en modo solo lectura por OAuth 2.0: tu IA cruza ventas, food cost, compras, gastos y RRHH con los mismos números de Lazarillo.</p>
+          <div className="cia-badges">
+            {CONECTOR_IA_HOME.badges.map((b, i) => (
+              <span key={b} className={i === 0 || i === 3 ? 'ok' : ''}>{b}</span>
+            ))}
+          </div>
+          <div className="cia-grid">
+            <div className="cia-areas">
+              {CONECTOR_IA_HOME.areas.map(([t, d]) => (
+                <div className="cia-area" key={t}><b>{t}</b><p>{d}</p></div>
+              ))}
+            </div>
+            <div className="cia-box">
+              <div className="ck">Ejemplos que podés preguntarle hoy</div>
+              {CONECTOR_IA_HOME.ejemplos.map((q) => (
+                <div className="cia-q" key={q}>{q}</div>
+              ))}
+            </div>
+          </div>
+          <div className="cia-acts">
+            <Link className="btn btn-sky" to="/integraciones/conector-ia">Cómo funciona el Conector de IA →</Link>
+            <Link className="btn btn-ghost" to="/privacidad">Seguridad y privacidad</Link>
+          </div>
+        </div>
+      </section>
+
       {/* DIFF */}
       <section className="diff">
         <div className="wrap">
@@ -1195,6 +1245,8 @@ export default function LazarilloLanding() {
       {enRecursos && <Recursos pathname={pathname} onDemo={openModal} />}
 
       {enIntegraciones && <Integraciones pathname={pathname} onDemo={openModal} />}
+
+      {enPrivacidad && <Privacidad onDemo={openModal} />}
 
       {enAsesoria && (
         <>
@@ -1304,7 +1356,7 @@ export default function LazarilloLanding() {
         <div className="wrap">
           <img src={LOGO} alt="Lazarillo" />
           <div className="flinks">
-            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/integraciones">Integraciones</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
+            <Link to="/">El sistema</Link><Link to="/funcionalidades">Funcionalidades</Link><Link to="/integraciones">Integraciones</Link><Link to="/recursos">Recursos</Link><Link to="/asesoria">Asesoría</Link><Link to="/privacidad">Privacidad</Link><a href={WA} target="_blank" rel="noopener">WhatsApp</a>
           </div>
           <div className="c"><span>web</span> <a href="https://www.lazarillo.com.ar/" style={{ color: 'inherit', textDecoration: 'none' }}>www.lazarillo.com.ar</a> · <span>ig</span> <a href="https://www.instagram.com/lazarillo.erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>@lazarillo.erp</a> · <span style={{ whiteSpace: 'nowrap' }}><span>in</span>&nbsp;<a href="https://www.linkedin.com/company/lazarillo-erp/" target="_blank" rel="noopener" style={{ color: 'var(--sky)', fontWeight: 600, textDecoration: 'none' }}>lazarillo-erp</a></span><br />Conectamos con lo que no ves<br /><span className="reg">{MARCA.texto}</span></div>
         </div>
