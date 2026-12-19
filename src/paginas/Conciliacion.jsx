@@ -209,10 +209,17 @@ export default function Conciliacion() {
 
   // La memoria de pagadores cambia seguido (cada conciliación de cuenta corriente): se manda
   // con una pausa corta.
-  const onPagadorMap = useCallback((mapa) => {
+  // Lo que cambió una persona (quitar / reemplazar / agregar un pagador, 18/12/2026) viaja con el guardado para
+  // que el servidor deje el aviso en Notificaciones; se acumula si hay varios dentro de la pausa.
+  const pagAcc = useRef([]);
+  const onPagadorMap = useCallback((mapa, accion) => {
     if (!bid || suc === null) return;
+    if (accion) pagAcc.current.push(accion);
     clearTimeout(pagT.current);
-    pagT.current = setTimeout(() => { ConciliacionAPI.guardarPagadores(bid, suc, mapa).catch(() => {}); }, 1500);
+    pagT.current = setTimeout(() => {
+      const acciones = pagAcc.current; pagAcc.current = [];
+      ConciliacionAPI.guardarPagadores(bid, suc, mapa, acciones).catch(() => {});
+    }, 1500);
   }, [bid, suc]);
 
   // Sacar los movimientos del banco cargados (ej. se trajo una cuenta equivocada de Mercado Pago).
