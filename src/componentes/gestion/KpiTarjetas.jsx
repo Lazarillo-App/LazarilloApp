@@ -370,7 +370,7 @@ function Evolucion({ clave, anio, mesHasta, meses, mesesAnt, variablePorMes, onC
     const conFc = fc == null ? {} : { foodCost: fc, mix: fc + (i.personal ?? 0) };
     return { ...i, gastos: conProy.gastos, resultado: res, rentabilidad: res / conProy.ventas, ...conFc }[k];
   };
-  const actualDe = (k) => (conProy ? { valor: valorProy(k), proyectado: true } : undefined);
+  const actualDe = (k) => (conProy ? { valor: valorProy(k), ventas: conProy.ventas, proyectado: true } : undefined);
   let serie;
   let titulo;
   let plata;
@@ -435,6 +435,11 @@ function Evolucion({ clave, anio, mesHasta, meses, mesesAnt, variablePorMes, onC
               <Box component="span" sx={{ mt: 0.5, height: 16, fontSize: 11, color: 'text.secondary' }}>
                 {MES[x.mes - 1].slice(0, 3).toLowerCase()}{x.anio !== anio ? ` ${String(x.anio).slice(2)}` : ''}{x.proyectado ? ' proy.' : ''}
               </Box>
+              {!plata && (
+                <Box component="span" sx={{ height: 16, fontSize: 10.5, color: 'text.secondary', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                  {x.importe == null ? '' : `${x.importe < 0 ? '−' : ''}${fmtMillones(Math.abs(x.importe))}`}
+                </Box>
+              )}
               <Box component="span" sx={{ height: 16, fontSize: 10.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: s === 'bueno' ? VERDE : s === 'malo' ? ROJO : 'text.secondary' }}>
                 {x.dif != null && Math.abs(x.dif) >= 0.05 ? `${x.dif > 0 ? '▲' : '▼'}${Math.abs(x.dif).toLocaleString('es-AR', { maximumFractionDigits: 1 })}${plata ? '%' : ''}` : ''}
               </Box>
