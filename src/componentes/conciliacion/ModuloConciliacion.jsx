@@ -1,7 +1,7 @@
 
 /* eslint-disable no-unused-vars, react-hooks/exhaustive-deps, react-refresh/only-export-components -- módulo de Diego: se integró sin tocar su lógica (14/11/2026) */
 import React from "react";
-import { CORTE_DEFAULT, aplicarCorte, esInterno, C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, autoConciliarCC, cliKey, conciliar, esMP, fmt, fmtFecha, memConIdentidad, memDesdeProp, memOlvidar, memRegistrar, pagadorCoincide, pagadorDe, parseFacturasCC, refBan, refCob, useBrandFonts, useSheetJS } from './motorConciliacion';
+import { CORTE_DEFAULT, aplicarCorte, esInterno, C, COLS_BANCO, COLS_INGRESOS, FUENTES, HIDE_BAN_COMPARTIDO, HIDE_ING_COMPARTIDO, MESES_ES, autoConciliarCC, cliKey, conciliar, esMP, fmt, fmtFecha, memBloqueado, memConIdentidad, memDesdeProp, memOlvidar, memQuitar, memReemplazar, memRegistrar, pagadorCoincide, pagadorDe, pagadoresDelBanco, datosBancoDe, parseFacturasCC, refBan, refCob, useBrandFonts, useSheetJS } from './motorConciliacion';
 import { BuscadorBox, ColErrorModal, CuentaModal, DynThead, Empty, Field, GrupoCCHead, ImportModal, InfoTip, InstructivoModal, NotaChip, NotaEditor, Panel, PanelColapsable, PanelHead, Rows, SubFilter, UploaderCard, fldLbl, ghostBtn, inputStyle } from './piezasConciliacion';
 import VistaCelularConciliacion from './celularConciliacion';
 import useCelular from '@/componentes/base/useCelular';
@@ -177,6 +177,7 @@ export default function ModuloConciliacion({
     const cob72 = cob.reduce((a, c) => a + c.imp, 0);
     const cobrado = contado + cob72;
     const mp = memPagRef.current[k] || memPag[k];
+    const banco = datosBancoDe(mp, data.banco); // lo que sabe el banco de este cliente (18/12/2026)
     const pagadores = mp ? Object.keys(mp.pags).map((pk) => ({ key: pk, ...mp.pags[pk] })).sort((a, b) => b.veces - a.veces || (b.ultimo || "").localeCompare(a.ultimo || "")) : [];
     // Ficha (19/11): lo que el POS trae del cliente en sus ventas (22) y cobranzas (72).
     const pagosCli = (data.pagos || []).filter((v) => cliKey(v.cliente) === k);
@@ -186,7 +187,7 @@ export default function ModuloConciliacion({
     const tel = primero(pagosCli, (v) => v.tel);
     const cuit = primero(ventasCli, (v) => v.cuit && !/^0*$/.test(v.cuit) ? v.cuit : "");
     const sucursales = [...new Set(ventasCli.map((v) => v.sucursal).filter(Boolean))];
-    return { cliente: cliente, fact, cob, facturado, contado, cob72, cobrado, saldo: facturado - cobrado, pagadores, codCli, tel, cuit, sucursales };
+    return { cliente: cliente, fact, cob, facturado, contado, cob72, cobrado, saldo: facturado - cobrado, pagadores, codCli, tel, cuit, sucursales, banco };
   };
   // el nombre es clickeable si el cliente tiene ventas en el 22 (todas tienen cliente)
   const clientesConCuenta = React.useMemo(() => { const s = new Set(); facturasCC.forEach((f) => { if (f.cli) s.add(cliKey(f.cli)); }); return s; }, [facturasCC]);
@@ -237,7 +238,9 @@ export default function ModuloConciliacion({
   const memPagRef = React.useRef(memPagEff); memPagRef.current = memPagEff;
   const [ccNoAuto, setCcNoAuto] = React.useState(new Set()); // cobranzas que desarmaste: no se re-concilian solas
   const ccNoAutoRef = React.useRef(ccNoAuto); ccNoAutoRef.current = ccNoAuto;
-  const conocePagador = (cli, pag) => { const c = memPagRef.current[cliKey(cli)]; return !!(c && pag && c.pags[cliKey(pag)]); };
+  const conocePagador = (cli, pag) => { const c = memPagRef.current[cliKey(cli)]; return !!(c && pag && c.pags[cliKey(pag)] && !(c.bloq && c.bloq[cliKey(pag)])); };
+  // quitado a mano de esa cuenta: no se usa para conciliarla, ni por nombre (Diego 18/12/2026)
+  const bloqueaPagador = (cli, pag) => memBloqueado(memPagRef.current, cli, pag);
   const grabarPagadores = (pares) => { if (pares && pares.length) setMemPag((m) => { const nm = memRegistrar(m, pares); if (onPagadorMap) onPagadorMap(nm); return nm; }); };
   const aprenderPagadores = (ingObjs, banObjs) => {
     const clis = (ingObjs || []).filter((v) => v.origen === "cc" && v.cliente);
@@ -250,11 +253,19 @@ export default function ModuloConciliacion({
     const refs = ccIdsSinPrefijo.map((id) => ccById[id]).filter(Boolean).map(refCob);
     if (refs.length) setMemPag((m) => { const nm = memOlvidar(m, refs); if (nm !== m && onPagadorMap) onPagadorMap(nm); return nm; });
   };
-  const quitarPagador = (cli, pagK) => setMemPag((m) => {
-    const ck = cliKey(cli); if (!m[ck]) return m;
-    const pags = { ...m[ck].pags }; delete pags[pagK];
-    const nm = { ...m, [ck]: { ...m[ck], pags } }; if (onPagadorMap) onPagadorMap(nm); return nm;
-  });
+  // Quitar: el pagador queda bloqueado para esa cuenta (no vuelve a aparecer ni se usa). Reemplazar: se quita y se
+  // suma otro elegido del buscador (Diego 18/12/2026). Las dos quedan en Notificaciones (las graba el servidor).
+  const nombrePag = (cli, pagK) => { const c = memPagRef.current[cliKey(cli)]; return (c && c.pags[pagK] && c.pags[pagK].nombre) || pagK; };
+  const quitarPagador = (cli, pagK) => {
+    const accion = { tipo: "quitar", cliente: cli, pagador: nombrePag(cli, pagK) };
+    setMemPag((m) => { const nm = memQuitar(m, cli, pagK); if (onPagadorMap) onPagadorMap(nm, accion); return nm; });
+  };
+  // pagadores del banco para el buscador de «Reemplazar / Agregar» (solo con el modal abierto)
+  const pagBanco = React.useMemo(() => (cuentaModal != null ? pagadoresDelBanco(data.banco) : []), [cuentaModal != null, data.banco]);
+  const reemplazarPagador = (cli, pagK, nuevo) => {
+    const accion = { tipo: pagK ? "reemplazar" : "agregar", cliente: cli, pagador: pagK ? nombrePag(cli, pagK) : "", nuevo };
+    setMemPag((m) => { const nm = memReemplazar(m, cli, pagK, nuevo); if (onPagadorMap) onPagadorMap(nm, accion); return nm; });
+  };
   const [tipEdit, setTipEdit] = React.useState(null); // id del movimiento con el editor de propina abierto
   // propina efectiva de un movimiento: lo marcado por el usuario, o el total si la
   // descripción es "tips", o 0. Nunca mayor al importe.
@@ -451,7 +462,7 @@ export default function ModuloConciliacion({
     // Orden: lo EXACTO primero (ventas y cuenta corriente), después lo aproximado.
     // Así un pago que es exacto para una cobranza no se lo lleva una venta "parecida".
     const exacto = conciliar(ingresos, banco, tol, 0, "pct");
-    const autoCC = autoConciliarCC(exacto, (data.pagos || []).filter((x) => esMP(x) && inRange(x.fecha) && !ccNoAutoRef.current.has(x.id)), conocePagador);
+    const autoCC = autoConciliarCC(exacto, (data.pagos || []).filter((x) => esMP(x) && inRange(x.fecha) && !ccNoAutoRef.current.has(x.id)), conocePagador, bloqueaPagador);
     let res = autoCC.res;
     if (autoMargenVal > 0) {
       const pV = res.V.filter((v) => v.status === "pend" && !String(v.id).startsWith("cc-")), pB = res.B.filter((b) => b.status === "pend");
@@ -601,7 +612,7 @@ export default function ModuloConciliacion({
     if (!result || editSnap.current) return;
     const pend = (data.pagos || []).filter((x) => esMP(x) && inRange(x.fecha) && !ccConc.has(x.id) && !ccNoAutoRef.current.has(x.id));
     if (!pend.length) return;
-    const r = autoConciliarCC(result, pend, conocePagador);
+    const r = autoConciliarCC(result, pend, conocePagador, bloqueaPagador);
     if (!r.ccIds.length) return;
     setResult(r.res);
     setCcConc((s) => { const n = new Set(s); r.ccIds.forEach((id) => n.add(id)); return n; });
@@ -671,7 +682,7 @@ export default function ModuloConciliacion({
   // Para el día centro, busca pares probables: 1 ingreso ↔ 1+ movimientos de banco
   // (o al revés) cuya diferencia esté dentro del margen configurado.
   const autoAvanzar = React.useRef(false); // al aceptar la última sugerencia del día, pasar al siguiente
-  const sugerencias = React.useMemo(() => calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWindow, margenTipo, margenVal, result, sugDescartadas, sugerir, tipDe }), [sugerir, result, dayCenter, tol, margenTipo, margenVal, sugDescartadas, tips, memPag, data.pagos, ccConc]);
+  const sugerencias = React.useMemo(() => calcSugerencias({ ccConc, conocePagador, bloqueaPagador, data, dayCenter, dayWindow, margenTipo, margenVal, result, sugDescartadas, sugerir, tipDe }), [sugerir, result, dayCenter, tol, margenTipo, margenVal, sugDescartadas, tips, memPag, data.pagos, ccConc]);
 
   // auto-avance: si acabás de aceptar una sugerencia y el día se quedó sin más
   // sugerencias, pasar automáticamente al día pendiente siguiente.
@@ -1385,11 +1396,11 @@ export default function ModuloConciliacion({
         {renderBarraSuperior({ corte, setCorte, allDates, allLoaded, autoMargenTipo, autoMargenVal, data, desde, hasta, margenTipo, margenVal, mesActivo, months, selectMonth, setAutoMargenTipo, setAutoMargenVal, setDesde, setHasta, setMargenTipo, setMargenVal, setMesActivo, setModal, setSetupOpen, setTol, setupOpen, tol, xlsxReady })}
 
         {/* RESULTADOS */}
-        {(cel ? (a) => <VistaCelularConciliacion {...a} /> : renderCuerpo)({ noNegocio, totalesDia, cierranTotal, contados, setContadoDia, marcarDif, deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
+        {(cel ? (a) => <VistaCelularConciliacion {...a} /> : renderCuerpo)({ bloqueaPagador, noNegocio, totalesDia, cierranTotal, contados, setContadoDia, marcarDif, deshacerDia: persist && persist.guardarEstado ? deshacerDia : null, deshaciendo, saldarMano, destinos, mandarA, anularSel, cobrosCcPorDia, diaFiltro, setDiaFiltro, months, cambiarMes, cambiarPeriodo, activeTab, aplicarSugerencia, aprobExp, aprobOpen, aprobadas, barTotals, busqComp, busqPago, ccById, ccConc, ccListaOpen, ccOpen, ccPorDia, ccSplit, colFilterB, colFilterOpen, colFilterV, colMenu, colsB, colsBeff, colsV, colsVeff, conciliarManual, conocePagador, controlCC, ctrlOpen, dayCenter, dayView, dayWindow, desarmarCluster, descartarSugerencia, desde, deshacerAprobada, diaCounts, diasPend, difFiltro, difPend, editarCluster, efectivoOpen, efectivoPorDia, efectivoSospechoso, elegirDia, expandedGroups, exportarControl, faltantes, filterB, filterV, filtrarPorDif, formaProps, goTab, hasta, hayHighlight, haySeleccion, hlBanTotal, hlIngTotal, irAResultado, kpis, limiteFilas, limpiarSeleccion, mesesPend, moveDay, notaProps, onSubFiltro, parB, parV, pendOpen, pendPorDia, pendPorMes, pendUnif, pendingDays, resComp, resPago, result, rowsBref, rowsVref, selBan, selBanTotal, selCC, selEfec, selIng, selIngTotal, setAprobExp, setAprobOpen, setBusqComp, setBusqPago, setCcListaOpen, setCcOpen, setColFilterB, setColFilterOpen, setColFilterV, setColMenu, setColsB, setColsV, setCtrlOpen, setCuentaModal, setDayCenter, setDayView, setDiasPend, setEfectivoOpen, setExpandedGroups, setFilterB, setFilterV, setLimiteFilas, setMesesPend, setParB, setParV, setPendOpen, setSelBan, setSelCC, setSelEfec, setSelIng, setSortB, setSortV, setSubFilterV, sortB, sortV, subFilterV, sugActiva, sugResaltados, sugerencias, sugerir, tieneCuenta, tipDe, tipProps, tipsInfo, toggleBan, toggleBanGroup, toggleIng, tol, verParDeBanco, verParDeIngreso, verSugerencia, view, xlsxReady })}
       </div>
 
       {/* MODAL DE CUENTA CORRIENTE (al tocar el nombre del cliente) */}
-      {cuentaModal != null && <CuentaModal cuenta={cuentaModal ? cuentaDe(cuentaModal) : null} clientes={listaClientes} onElegir={setCuentaModal} diaFoco={dayCenter} onClose={() => setCuentaModal(null)} onQuitarPagador={(pk) => quitarPagador(cuentaModal, pk)} />}
+      {cuentaModal != null && <CuentaModal cuenta={cuentaModal ? cuentaDe(cuentaModal) : null} clientes={listaClientes} onElegir={setCuentaModal} diaFoco={dayCenter} onClose={() => setCuentaModal(null)} onQuitarPagador={(pk) => quitarPagador(cuentaModal, pk)} onReemplazarPagador={(pk, nuevo) => reemplazarPagador(cuentaModal, pk, nuevo)} pagadoresBanco={() => pagBanco} />}
       {/* MODAL DE IMPORTACIÓN */}
       {modal && (
         <ImportModal fuente={modal} business={business} onClose={() => setModal(null)}
