@@ -24,7 +24,7 @@ export const ConciliacionAPI = {
   trasladar: (bid, suc, haciaBid, hacia, items) => http(`${base(bid)}/traslados${q(suc)}`, { method: 'POST', timeoutMs: 60000, body: { haciaBid, hacia, items } }),
   // PDV de toda la organización a los que se puede mandar (20/11): [{ bid, suc, negocio, nombre }].
   destinos: (bid, suc) => http(`${base(bid)}/destinos${q(suc)}`, { cache: false }),
-  guardarPagadores: (bid, suc, mapa) => http(`${base(bid)}/pagadores${q(suc)}`, { method: 'PUT', body: { mapa } }),
+  guardarPagadores: (bid, suc, mapa, acciones = []) => http(`${base(bid)}/pagadores${q(suc)}`, { method: 'PUT', body: acciones.length ? { mapa, acciones } : { mapa } }),
   // Ventas y cobranzas de cuenta corriente desde MaxiRest (lo que sube el kit a Render).
   maxiEstado: (bid, suc) => http(`${base(bid)}/maxi${q(suc)}`, { cache: false }),
   maxiTraer: (bid, suc, desde, hasta) =>
