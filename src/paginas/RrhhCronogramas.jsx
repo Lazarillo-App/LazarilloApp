@@ -971,24 +971,44 @@ export default function RrhhCronogramas() {
   // Día «Cerrado» (fecha especial, usuaria 27/11/2026): el local no abre, nadie viene. La columna queda
   // deshabilitada, no suma días ni horas y NO cuenta como franco. Lo cargado ese día queda guardado
   // (vuelve si se saca el cierre), pero no se muestra ni se cuenta.
-  const esCerradoIso = useCallback((iso) => {
+  // Cerrado por turno (Diego 19/12/2026): `turnos` = ids de los turnos que cierran (vacío = el día entero).
+  // Vale para todos los espacios de la sucursal: en otro espacio cierra el turno que se llama igual.
+  // Sin turno (iso solo) = ¿está cerrado el día ENTERO? (francos y totales del día).
+  const nombreTurno = useMemo(() => {
+    const m = new Map();
+    (config?.espacios || []).forEach((e) => (e.turnos || []).forEach((t) => m.set(String(t.id), String(t.nombre || '').trim().toLowerCase())));
+    return m;
+  }, [config]);
+  const esCerradoIso = useCallback((iso, turnoId = null) => {
     const e = fechasMap.get(iso);
-    return !!e && !e.abrimos && tipoNorm(e.tipo) === 'cerrado';
-  }, [fechasMap]);
+    if (!e || e.abrimos || tipoNorm(e.tipo) !== 'cerrado') return false;
+    // ids como texto: el back los manda a veces como número y a veces como texto
+    const ts = Array.isArray(e.turnos) && e.turnos.length ? e.turnos.map(String) : null;
+    if (!ts) return true;
+    if (turnoId == null) return false;
+    const tid = String(turnoId);
+    const nom = nombreTurno.get(tid);
+    return ts.includes(tid) || (!!nom && ts.some((id) => nombreTurno.get(id) === nom));
+  }, [fechasMap, nombreTurno]);
 
   /* ── totales por empleado (semana del espacio) ── */
   const totales = useMemo(() => {
     const m = new Map(); // empleadoId → {semCnt, hs, dias:Set}
     filas.forEach((f) => Object.entries(f.celdas).forEach(([dia, c]) => {
-      if (!c?.empleadoId || esCerradoIso(diasISO[Number(dia)])) return;
-      if (!m.has(c.empleadoId)) m.set(c.empleadoId, { semCnt: 0, hs: 0, dias: new Set() });
+      if (!c?.empleadoId) return;
+      if (!m.has(c.empleadoId)) m.set(c.empleadoId, { semCnt: 0, hs: 0, dias: new Set(), turnos: new Set() });
+      m.get(c.empleadoId).turnos.add(f.turnoId);
+      if (esCerradoIso(diasISO[Number(dia)], f.turnoId)) return;
       const t = m.get(c.empleadoId);
       t.semCnt += 1; t.hs += Number(c.horas) || JORNADA_HS; t.dias.add(Number(dia));
     }));
     const out = new Map();
     m.forEach((t, id) => {
-      const francos = t.semCnt === 0 ? [] : DIAS.filter((_, j) => !t.dias.has(j) && !esCerradoIso(diasISO[j]));
-      out.set(id, { ...t, francos });
+      // Un día con SUS turnos cerrados (19/12/2026: cerrado por turno) no es franco: el local no le abre.
+      const cerradoParaEl = (j) => esCerradoIso(diasISO[j]) || (t.turnos.size > 0 && [...t.turnos].every((tid) => esCerradoIso(diasISO[j], tid)));
+      const francos = t.semCnt === 0 ? [] : DIAS.filter((_, j) => !t.dias.has(j) && !cerradoParaEl(j));
+      const { turnos: _t, ...resto } = t;
+      out.set(id, { ...resto, francos });
     });
     return out;
   }, [filas, diasISO, esCerradoIso]);
@@ -1007,7 +1027,7 @@ export default function RrhhCronogramas() {
           if (!r?.found) return;
           const ini = startDeId(id);
           (r.semana.turnos || []).forEach((t) => (t.filas || []).forEach((f) => (f.celdas || []).forEach((c) => {
-            out.push({ iso: sumarDias(ini, Number(c.dia)), empleadoId: c.empleadoId, horas: Number(c.horas) || JORNADA_HS });
+            out.push({ iso: sumarDias(ini, Number(c.dia)), empleadoId: c.empleadoId, horas: Number(c.horas) || JORNADA_HS, turnoId: t.turnoId });
           })));
         });
         setOtrasDelMes(out);
@@ -1018,9 +1038,9 @@ export default function RrhhCronogramas() {
   const totalesMes = useMemo(() => {
     const m = new Map();
     const sumar = (id, hs) => { const t = m.get(id) || { dias: 0, hs: 0 }; t.dias += 1; t.hs += hs; m.set(id, t); };
-    otrasDelMes.forEach((c) => { if (enMes(c.iso, mesRef) && !esCerradoIso(c.iso)) sumar(c.empleadoId, c.horas); });
+    otrasDelMes.forEach((c) => { if (enMes(c.iso, mesRef) && !esCerradoIso(c.iso, c.turnoId)) sumar(c.empleadoId, c.horas); });
     filas.forEach((f) => Object.entries(f.celdas).forEach(([dia, c]) => {
-      if (c?.empleadoId && enMes(diasISO[Number(dia)], mesRef) && !esCerradoIso(diasISO[Number(dia)])) sumar(c.empleadoId, Number(c.horas) || JORNADA_HS);
+      if (c?.empleadoId && enMes(diasISO[Number(dia)], mesRef) && !esCerradoIso(diasISO[Number(dia)], f.turnoId)) sumar(c.empleadoId, Number(c.horas) || JORNADA_HS);
     }));
     return m;
   }, [otrasDelMes, filas, diasISO, mesRef, esCerradoIso]);
@@ -1085,7 +1105,7 @@ export default function RrhhCronogramas() {
   ] : null;
   const pasosTour = pasosVacio ? pasosVacio.map((p) => ({ ...p, s: 'cronograma' })).concat(cel ? [] : pasosHeaderCrono).filter((p) => !sectorCrono || p.s === sectorCrono) : [
     { k: 'semana', t: <>Elegí la <b>semana</b> que querés armar o mirar.</> },
-    { k: 'dias', t: <>Los <b>feriados</b> (🔒) ya vienen del calendario de Lazarillo, nacionales y de tu provincia. Tocá un día para cargar un <b>cierre</b>, un <b>evento</b> o marcar que un feriado <b>abren igual</b>: con eso Lazarillo <b>proyecta mejor las ventas del mes</b>.</> },
+    { k: 'dias', t: <>Los <b>feriados</b> (🔒) ya vienen del calendario de Lazarillo, nacionales y de tu provincia. Tocá un día para cargar un <b>cierre</b> (todo el día o <b>solo un turno</b>), un <b>evento</b> o marcar que un feriado <b>abren igual</b>: con eso Lazarillo <b>proyecta mejor las ventas del mes</b>.</> },
     { k: 'fila', t: <>Cada fila es una persona. <b>Clic</b> en un día le carga el turno, <b>clic derecho</b> lo saca y con <b style={{ whiteSpace: 'nowrap' }}>⋮⋮</b> la arrastrás a otro lugar o turno. Tocando el nombre cambiás toda la fila. En la ventana del día también le cargás las <b>vacaciones</b> (desde y hasta): se marcan con 🏖 sin tocar su horario.</> },
     { k: 'agregar', t: <>¿Falta alguien? Sumalo acá. Si no está en la nómina, lo <b>das de alta</b> en el momento.</>, abajo: true },
     { k: 'puestos', t: <>Tus <b>puestos</b>: tocá uno para editarlo o borrarlo, y con <b>+ Puesto</b> agregás otro.</>, abajo: true },
@@ -1427,9 +1447,10 @@ export default function RrhhCronogramas() {
                               </div>
                             </td>
                             {diasISO.map((iso, dia) => {
-                              if (esCerradoIso(iso)) {
+                              if (esCerradoIso(iso, f.turnoId)) {
+                                const todoElDia = esCerradoIso(iso);
                                 return (
-                                  <td key={iso} title="El local está cerrado este día: no se carga a nadie y no cuenta como franco (se cambia tocando la fecha arriba)"
+                                  <td key={iso} title={todoElDia ? 'El local está cerrado este día: no se carga a nadie y no cuenta como franco (se cambia tocando la fecha arriba)' : 'Este turno está cerrado este día: no se carga a nadie (se cambia tocando la fecha arriba)'}
                                     style={{ padding: '4px 2px', borderBottom: `1px solid ${T.border}`, borderLeft: `1px solid ${T.border}`, minWidth: cel ? 0 : 78, cursor: 'not-allowed',
                                       background: `repeating-linear-gradient(135deg, ${T.head}, ${T.head} 6px, ${T.border} 6px, ${T.border} 7px)` }}>
                                     <div style={{ minHeight: cel ? 34 : 40, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FB, fontSize: cel ? 9 : 10.5, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: 0.4 }}>
@@ -1569,6 +1590,7 @@ export default function RrhhCronogramas() {
           fechasMap={fechasMap}
           filas={filas}
           borrador={borrador}
+          cerradoTurno={esCerradoIso}
           licencias={licencias}
           empleadosMap={empleadosMap}
           totales={totales}
@@ -1626,6 +1648,7 @@ export default function RrhhCronogramas() {
           iso={fechaSel}
           actual={fechasMap.get(fechaSel) || null}
           sucursalNombre={sucursalNombre}
+          turnos={espacio?.turnos || []}
           onGuardar={guardarFecha}
           onQuitar={quitarFecha}
           onAbrimos={abrimosFecha}
