@@ -116,7 +116,7 @@ export function memConIdentidad(mem, banco) {
       const pg = c.pags[pk]; if (!esPagadorAnonimo(pg.nombre || pk)) return;
       (pg.refs || []).forEach((r) => {
         const b = porRef.get(r.split("@")[1] || ""); const quien = b ? pagadorDe(b) : ""; const k = quien ? cliKey(quien) : "";
-        if (!k || c.pags[k] || (n && n[ck] && n[ck].pags[k])) return;
+        if (!k || c.pags[k] || (c.bloq && c.bloq[k]) || (n && n[ck] && n[ck].pags[k])) return;
         n = n || { ...mem }; n[ck] = { ...(n[ck] || c), pags: { ...((n[ck] || c).pags) } };
         n[ck].pags[k] = { nombre: quien, veces: 1, ultimo: b.fecha, refs: [r] };
       });
@@ -124,7 +124,7 @@ export function memConIdentidad(mem, banco) {
   });
   return n || mem;
 }
-export function autoConciliarCC(res, pagos, conoce) {
+export function autoConciliarCC(res, pagos, conoce, bloq = null) {
   // Confía en el ERP: si el 72 dice que el cliente pagó por banco y el pago está en
   // MercadoPago, se concilia. Por cliente y por día (una transferencia suele pagar
   // varios tickets): primero el TOTAL de sus cobros del día, después combinaciones.
@@ -135,7 +135,7 @@ export function autoConciliarCC(res, pagos, conoce) {
   // 20/11: «cardholder_name» (relleno de Mercado Pago cuando no manda el nombre) y el pagador genérico de
   // Point no identifican a nadie; aunque estén en la memoria vieja de un cliente, no cuentan como su pagador.
   // (Montaldo 18/11: su cobro de $11.600 se cerraba con dos pagos «cardholder_name» del 19.)
-  const mismo = (cli, pag) => !!pag && !esPagadorGenerico(pag) && (pagadorCoincide(cli, pag) || (!!conoce && conoce(cli, pag)));
+  const mismo = (cli, pag) => !!pag && !esPagadorGenerico(pag) && !(bloq && bloq(cli, pag)) && (pagadorCoincide(cli, pag) || (!!conoce && conoce(cli, pag)));
   const B = res.B.slice(); const nuevosV = []; const usadosBan = new Set();
   const ventasPend = {}; res.V.forEach((v) => { if (v.status === "pend") { const k = v.fecha + "|" + v.imp; ventasPend[k] = (ventasPend[k] || 0) + 1; } });
   const libres = (fecha, imp) => B.map((b, i) => ({ b, i })).filter((x) => x.b.status === "pend" && !usadosBan.has(x.b.id) && x.b.fecha === fecha && x.b.imp === imp);
@@ -292,6 +292,7 @@ export function memRegistrar(mem, pares) {
   pares.forEach(({ cli, pag, fecha, ref }) => {
     const ck = cliKey(cli), pk = cliKey(pag);
     if (!ck || !pk) return;
+    if (n[ck] && n[ck].bloq && n[ck].bloq[pk]) return; // lo quitaron a mano: no se vuelve a aprender (Diego 18/12/2026)
     const c = n[ck] ? { ...n[ck], pags: { ...n[ck].pags } } : { cli, pags: {} };
     const prev = c.pags[pk] || { nombre: pag, veces: 0, ultimo: "", refs: [] };
     const refs = prev.refs || [];
@@ -319,6 +320,54 @@ export function memOlvidar(mem, refs) {
     n[ck] = { ...n[ck], pags };
   });
   return cambio ? n : mem;
+}
+
+// Quitar / reemplazar un pagador de una cuenta (Diego 18/12/2026): el que se quita queda BLOQUEADO para ese cliente
+// (no se vuelve a aprender ni a usar, ni por nombre ni por tarjeta); la conciliación sigue intentando con el resto.
+export const memBloqueado = (mem, cli, pag) => { const c = mem && mem[cliKey(cli)]; const k = cliKey(pag); return !!(c && c.bloq && k && c.bloq[k]); };
+export function memQuitar(mem, cli, pagK) {
+  const ck = cliKey(cli); if (!ck || !pagK) return mem;
+  const c = mem[ck] || { cli, pags: {} };
+  const pags = { ...c.pags }; delete pags[pagK];
+  return { ...mem, [ck]: { ...c, pags, bloq: { ...(c.bloq || {}), [pagK]: true } } };
+}
+export function memReemplazar(mem, cli, viejoK, nuevo) {
+  const n = viejoK ? memQuitar(mem, cli, viejoK) : { ...mem };
+  const ck = cliKey(cli), nk = cliKey(nuevo); if (!ck || !nk) return n;
+  const c = n[ck] || { cli, pags: {} };
+  const bloq = { ...(c.bloq || {}) }; delete bloq[nk];
+  return { ...n, [ck]: { ...c, bloq, pags: { ...c.pags, [nk]: c.pags[nk] || { nombre: nuevo, veces: 0, ultimo: "", refs: [], manual: true } } } };
+}
+// Pagadores que aparecen en el banco (para el buscador de «Reemplazar»): nombre, tarjeta, CUIL o mail, con cuántas
+// veces pagó y la última fecha.
+export function pagadoresDelBanco(banco) {
+  const m = new Map();
+  (banco || []).forEach((b) => {
+    if (!b || !(b.imp > 0)) return;
+    const q = pagadorDe(b); const k = q ? cliKey(q) : ""; if (!k) return;
+    const x = m.get(k) || { key: k, nombre: q, n: 0, ultimo: "" };
+    x.n++; if ((b.fecha || "") > x.ultimo) x.ultimo = b.fecha || "";
+    m.set(k, x);
+  });
+  return [...m.values()].sort((a, b) => b.n - a.n);
+}
+// Lo que el banco sabe del cliente (Diego 18/12/2026: «actualizar la ficha del cliente con los datos de la integración
+// bancaria»): de los pagos de sus pagadores conocidos, los nombres, CUIL/DNI, mails y tarjetas.
+export function datosBancoDe(entrada, banco) {
+  const out = { nombres: new Map(), docs: new Map(), mails: new Map(), tarjetas: new Map(), pagos: 0 };
+  if (!entrada || !entrada.pags) return out;
+  const claves = new Set(Object.keys(entrada.pags).filter((k) => !(entrada.bloq && entrada.bloq[k])));
+  const suma = (mp, k) => { if (k) mp.set(k, (mp.get(k) || 0) + 1); };
+  (banco || []).forEach((b) => {
+    if (!b || !(b.imp > 0)) return;
+    const q = pagadorDe(b); if (!q || !claves.has(cliKey(q))) return;
+    out.pagos++;
+    const n = String(b.cliente || "").trim(); if (n && !esPagadorAnonimo(n)) suma(out.nombres, n);
+    const d = String(b.doc || "").replace(/\D/g, ""); if (d.length >= 7 && /^(CUIL|DNI|CUIT)$/i.test(String(b.docTipo || "")) && !/^\d{4}$/.test(String(b.tarjeta || ""))) suma(out.docs, String(b.docTipo).toUpperCase() + " " + d);
+    const em = String(b.email || "").trim().toLowerCase(); if (em.includes("@") && !/mercadopago/.test(em)) suma(out.mails, em);
+    const t = String(b.tarjeta || "").trim(); if (/^\d{4}$/.test(t)) suma(out.tarjetas, String(b.medio || "tarjeta").toLowerCase() + " ···" + t);
+  });
+  return out;
 }
 
 // FIFO: reparte lo cobrado sobre las facturas (más viejas primero) → estado por factura

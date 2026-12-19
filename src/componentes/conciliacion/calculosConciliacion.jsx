@@ -148,7 +148,7 @@ export function calcView({ colFilterB, colFilterV, difFiltro, difSigno, filterB,
   }
 
 // sugerencias (useMemo de ModuloConciliacion)
-export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWindow, margenTipo, margenVal, result, sugDescartadas, sugerir, tipDe }) {
+export function calcSugerencias({ ccConc, conocePagador, bloqueaPagador = null, data, dayCenter, dayWindow, margenTipo, margenVal, result, sugDescartadas, sugerir, tipDe }) {
     if (!sugerir || !result || !dayCenter) return [];
     const win = dayWindow();
     // las cobranzas de cuenta corriente del día (todavía no conciliadas) también son
@@ -194,7 +194,7 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
     {
       const grupos = {};
       (data.pagos || []).forEach((p) => { if (!esMP(p) || ccConc.has(p.id) || !p.cliente) return; const k = (p.recibo ? "r" + p.recibo : "p" + p.id) + "|" + cliKey(p.cliente); (grupos[k] = grupos[k] || []).push(p); });
-      const conocido = (cli, pag) => !!pag && !esPagadorAnonimo(pag) && (pagadorCoincide(cli, pag) || conocePagador(cli, pag));
+      const conocido = (cli, pag) => !!pag && !esPagadorAnonimo(pag) && !(bloqueaPagador && bloqueaPagador(cli, pag)) && (pagadorCoincide(cli, pag) || conocePagador(cli, pag));
       Object.values(grupos).forEach((g) => {
         const cli = g[0].cliente, fecha = g[0].fecha;
         const ids = g.map((p) => "cc-" + p.id);
@@ -342,8 +342,8 @@ export function calcSugerencias({ ccConc, conocePagador, data, dayCenter, dayWin
     // importe exacto vale más que con diferencia; mismo día vale más que ±N; y si el
     // PAGADOR del banco coincide con el cliente del ingreso, sube fuerte (señal fuerte).
     out.forEach((s) => {
-      s.mismoPagador = s.ingIds.some((iv) => s.banIds.some((ib) => pagadorCoincide(cliOf[iv], cliOf[ib])
-        || conocePagador(cliOf[iv], cliOf[ib]))); // por nombre o por la memoria de la cuenta
+      s.mismoPagador = s.ingIds.some((iv) => s.banIds.some((ib) => !(bloqueaPagador && bloqueaPagador(cliOf[iv], cliOf[ib])) && (pagadorCoincide(cliOf[iv], cliOf[ib])
+        || conocePagador(cliOf[iv], cliOf[ib])))); // por nombre o por la memoria de la cuenta (sin los quitados a mano)
       const relDif = s.ingTotal ? Math.abs(s.dif) / s.ingTotal : 0;
       const margenRel = margenTipo === "pct" ? margenVal / 100 : (s.ingTotal ? margenVal / s.ingTotal : 0.02);
       const cercania = margenRel > 0 ? Math.max(0, Math.min(1, 1 - relDif / margenRel)) : (relDif === 0 ? 1 : 0);
