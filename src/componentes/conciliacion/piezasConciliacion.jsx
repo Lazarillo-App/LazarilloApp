@@ -327,7 +327,10 @@ function BuscadorCliente({ valor, clientes, onElegir, autoFocus }) {
 
 // Pestaña «Ficha»: lo que Lazarillo sabe del cliente, sacado del POS (ventas y cobranzas) y de la
 // conciliación (pagadores). Solo lectura: nada se escribe en el POS.
-function FichaCliente({ c, onQuitarPagador }) {
+function FichaCliente({ c, onQuitarPagador, onReemplazarPagador, pagadoresBanco }) {
+  const celu = esCelu();
+  const [cambia, setCambia] = React.useState(null); // clave del pagador que se reemplaza («» = agregar uno)
+  const [busca, setBusca] = React.useState("");
   const fact = c.fact || [];
   const fechas = fact.map((f) => f.fecha).filter(Boolean).sort();
   const n = fact.length;
@@ -367,6 +370,22 @@ function FichaCliente({ c, onQuitarPagador }) {
         <Dato l="Saldo" v={<span style={{ color: c.saldo > 0 ? C.amber : C.green }}>{fmt(c.saldo)}</span>} />
         <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 8 }}>Con lo que está cargado en Lazarillo.</div>
       </div>
+      {(() => {
+        // Datos del banco (Diego 18/12/2026: «actualizar la ficha del cliente con los datos de la integración bancaria»):
+        // salen de los pagos que entraron desde sus pagadores conocidos.
+        const b = c.banco || { pagos: 0, nombres: new Map(), docs: new Map(), mails: new Map(), tarjetas: new Map() };
+        const lista = (mp) => [...mp.entries()].sort((x, y) => y[1] - x[1]).map(([v, n]) => v + (n > 1 ? " (×" + n + ")" : "")).join(" · ");
+        return (
+          <div style={{ ...caja, gridColumn: "1 / -1" }}>
+            <div style={tit}>Datos del banco · Mercado Pago</div>
+            <Dato l="Nombre en el banco" v={lista(b.nombres)} gris="sin dato" />
+            <Dato l="CUIL / DNI" v={lista(b.docs)} gris="sin dato" />
+            <Dato l="Mail" v={lista(b.mails)} gris="sin dato" />
+            <Dato l="Tarjetas" v={lista(b.tarjetas)} gris="sin dato" />
+            <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 8, lineHeight: 1.45 }}>{b.pagos ? "Salen de " + b.pagos + " pago" + (b.pagos === 1 ? "" : "s") + " que entraron al banco desde sus pagadores conocidos." : "Se completan solos cuando entre al banco un pago de alguno de sus pagadores conocidos."}</div>
+          </div>
+        );
+      })()}
       <div style={{ ...caja, gridColumn: "1 / -1" }}>
         <div style={tit}>{"🔗"} Pagadores conocidos</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -374,17 +393,47 @@ function FichaCliente({ c, onQuitarPagador }) {
             <span key={pg.key} title={"Pagó " + pg.veces + (pg.veces === 1 ? " vez" : " veces") + ". La conciliación lo usa para reconocer sus pagos."}
               style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#5BC2EA14", border: "1px solid #5BC2EA66", color: C.celesteDeep, borderRadius: 14, padding: "3px 6px 3px 10px", fontSize: 12.5, fontWeight: 600 }}>
               {pg.nombre}
-              <span style={{ fontSize: 10.5, color: C.txt3, fontWeight: 700 }}>×{pg.veces}{pg.ultimo ? " · " + fDMA(pg.ultimo) : ""}</span>
-              {onQuitarPagador && <button onClick={() => onQuitarPagador(pg.key)} title="Quitar: no es pagador de esta cuenta" style={{ border: "none", background: "transparent", color: C.txt3, cursor: "pointer", fontSize: 15, lineHeight: 1, padding: "0 2px" }}>×</button>}
+              <span style={{ fontSize: 10.5, color: C.txt3, fontWeight: 700 }}>{pg.manual && !pg.veces ? "agregado a mano" : "×" + pg.veces}{pg.ultimo ? " · " + fDMA(pg.ultimo) : ""}</span>
+              {onReemplazarPagador && <button onClick={() => { setCambia(cambia === pg.key ? null : pg.key); setBusca(""); }} title="Reemplazarlo por otro pagador del banco" aria-label={"Reemplazar " + pg.nombre} style={{ border: "none", background: "transparent", color: cambia === pg.key ? C.celesteDeep : C.txt3, cursor: "pointer", fontSize: 13, lineHeight: 1, padding: celu ? "8px 6px" : "0 2px" }}>⇄</button>}
+              {onQuitarPagador && <button onClick={() => onQuitarPagador(pg.key)} title="Quitar: deja de usarse para conciliar esta cuenta" aria-label={"Quitar " + pg.nombre} style={{ border: "none", background: "transparent", color: C.txt3, cursor: "pointer", fontSize: 15, lineHeight: 1, padding: celu ? "8px 6px" : "0 2px" }}>×</button>}
             </span>
           )) : <span style={{ fontSize: 12.5, color: C.txt3 }}>Todavía ninguno. Se graban solos cuando una cobranza de este cliente se concilia con su pago.</span>}
+          {onReemplazarPagador && pagadoresBanco && (
+            <button onClick={() => { setCambia(cambia === "" ? null : ""); setBusca(""); }}
+              style={{ height: celu ? 44 : 28, padding: "0 12px", borderRadius: 14, border: "1px dashed " + C.line2, background: "transparent", color: C.celesteDeep, cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: "'Archivo',sans-serif" }}>+ Agregar</button>
+          )}
         </div>
+        {cambia !== null && pagadoresBanco && (() => {
+          const todos = pagadoresBanco();
+          const ya = new Set(pagadores.map((p) => p.key));
+          const q = busca.trim().toLowerCase();
+          const res = todos.filter((p) => !ya.has(p.key) && (!q || p.nombre.toLowerCase().includes(q) || p.key.includes(q))).slice(0, 8);
+          const viejo = cambia ? (pagadores.find((p) => p.key === cambia) || {}).nombre : "";
+          return (
+            <div style={{ marginTop: 10, border: "1px solid " + C.line2, borderRadius: 10, overflow: "hidden" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", background: "#F7F9FB", borderBottom: "1px solid " + C.line, flexWrap: celu ? "wrap" : "nowrap" }}>
+                <span style={{ fontSize: 12, color: C.txt2, fontWeight: 700, whiteSpace: "nowrap", flexBasis: celu ? "100%" : "auto", overflow: "hidden", textOverflow: "ellipsis" }}>{viejo ? "Reemplazar «" + viejo + "» por" : "Agregar pagador"}</span>
+                <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscá en el banco: nombre, tarjeta, CUIL o mail"
+                  style={{ flex: 1, minWidth: 0, height: celu ? 44 : 32, padding: "0 10px", borderRadius: 8, border: "1px solid " + C.line2, fontFamily: "'Archivo',sans-serif", fontSize: 13 }} />
+                <button onClick={() => setCambia(null)} aria-label="Cancelar" style={{ width: celu ? 44 : 32, height: celu ? 44 : 32, border: "none", background: "transparent", color: C.txt3, cursor: "pointer", fontSize: 16 }}>✕</button>
+              </div>
+              {res.length ? res.map((p) => (
+                <div key={p.key} onClick={() => { onReemplazarPagador(cambia || null, p.nombre); setCambia(null); }}
+                  style={{ display: "flex", alignItems: "center", gap: 10, minHeight: celu ? 44 : 34, padding: "0 12px", borderBottom: "1px solid " + C.line, cursor: "pointer", fontSize: 13 }}>
+                  <span style={{ flex: 1, minWidth: 0, color: C.tinta, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.nombre}</span>
+                  <span style={{ fontSize: 11.5, color: C.txt3, whiteSpace: "nowrap" }}>{p.n} pago{p.n === 1 ? "" : "s"}{p.ultimo ? " · último " + fDMA(p.ultimo) : ""}</span>
+                </div>
+              )) : <div style={{ padding: "10px 12px", fontSize: 12.5, color: C.txt3 }}>Ningún pagador del banco coincide.</div>}
+            </div>
+          );
+        })()}
+        <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 8 }}>La conciliación los usa para reconocer los pagos de este cliente. El que quitás deja de usarse para esta cuenta; el resto se sigue usando.</div>
       </div>
     </div>
   );
 }
 
-export function CuentaModal({ cuenta, clientes, onElegir, onClose, onQuitarPagador, diaFoco }) {
+export function CuentaModal({ cuenta, clientes, onElegir, onClose, onQuitarPagador, onReemplazarPagador, pagadoresBanco, diaFoco }) {
   const c = cuenta;
   const celu = esCelu();
   const [tab, setTab] = React.useState("cc");
@@ -414,7 +463,7 @@ export function CuentaModal({ cuenta, clientes, onElegir, onClose, onQuitarPagad
         </div>
         {!c
           ? <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13.5, color: C.txt3, padding: 20, textAlign: "center" }}>Buscá un cliente arriba para ver su cuenta corriente y su ficha.</div>
-          : tab === "ficha" ? <FichaCliente c={c} onQuitarPagador={onQuitarPagador} />
+          : tab === "ficha" ? <FichaCliente key={c.cliente} c={c} onQuitarPagador={onQuitarPagador} onReemplazarPagador={onReemplazarPagador} pagadoresBanco={pagadoresBanco} />
           : <CuentaMovs key={c.cliente} cuenta={c} diaFoco={diaFoco} />}
       </div>
     </div>
