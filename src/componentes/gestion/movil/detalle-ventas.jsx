@@ -52,6 +52,19 @@ function unir(listas, clave) {
 }
 const porImporte = (l) => l.sort((a, b) => b.importe - a.importe);
 
+// Descuentos de los PDV elegidos sumados (también los que vienen filtrados por forma de pago).
+function sumarDto(ok) {
+  const s = (f) => ok.reduce((t, d) => t + (f(d) || 0), 0);
+  return {
+    importe: s((d) => d.descuentos?.importe), tickets: s((d) => d.descuentos?.tickets),
+    porTurno: porImporte(unir(ok.map((d) => d.descuentos?.porTurno), (x) => x.turno)),
+    porMozo: unir(ok.map((d) => d.descuentos?.porMozo), (x) => nombreMozo(x.mozo)).sort((a, b) => b.importe - a.importe),
+    porTipo: unir(ok.map((d) => d.descuentos?.porTipo), (x) => x.tipo).sort((a, b) => b.importe - a.importe),
+    porCobro: unir(ok.map((d) => d.descuentos?.porCobro), (x) => x.cobro).sort((a, b) => b.importe - a.importe),
+    detalle: ok.flatMap((d) => d.descuentos?.detalle || []).sort((a, b) => b.descuento - a.descuento),
+  };
+}
+
 function sumar(datos) {
   const ok = datos.filter((d) => d && !d.vacio);
   if (!ok.length) return null;
@@ -69,13 +82,7 @@ function sumar(datos) {
     servicio: porImporte(unir(ok.map((d) => d.servicio), (x) => x.tipo)),
     cobro: porImporte(unir(ok.map((d) => d.cobro), (x) => x.cobro)),
     mozos: porImporte(unir(ok.map((d) => d.mozos), (x) => nombreMozo(x.mozo))),
-    descuentos: {
-      importe: s((d) => d.descuentos?.importe), tickets: s((d) => d.descuentos?.tickets),
-      porTurno: porImporte(unir(ok.map((d) => d.descuentos?.porTurno), (x) => x.turno)),
-      porMozo: unir(ok.map((d) => d.descuentos?.porMozo), (x) => nombreMozo(x.mozo)).sort((a, b) => b.importe - a.importe),
-      porTipo: unir(ok.map((d) => d.descuentos?.porTipo), (x) => x.tipo).sort((a, b) => b.importe - a.importe),
-      detalle: ok.flatMap((d) => d.descuentos?.detalle || []).sort((a, b) => b.descuento - a.descuento),
-    },
+    descuentos: sumarDto(ok),
     stock: (() => {
       const ss = ok.map((d) => d.stock).filter(Boolean);
       if (!ss.length) return null;
@@ -173,7 +180,28 @@ const LINEA = { display: "flex", alignItems: "baseline", gap: 6, padding: "7px 0
 const Chip = ({ children }) => <span style={{ flexShrink: 0, width: 84, boxSizing: "border-box", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, background: "#f4f4f5", color: "#52525b", borderRadius: 10, padding: "1px 7px" }}>{children}</span>;
 const fechaCorta = (f) => `${f.slice(8)}/${f.slice(5, 7)}`;
 const diaSemana = (f) => ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][new Date(`${f.slice(0, 10)}T12:00:00`).getDay()];
-function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshabilitado }) {
+// Filtro por forma de pago de los descuentos (Diego 19/12/2026, web y celular): un chip por forma,
+// con los tickets con descuento que se cobraron (todo o en parte) con ella.
+function FiltroCobro({ formas, elegida, onElegir }) {
+  if (!formas.length || (formas.length < 2 && !elegida)) return null;
+  const chip = (activo) => ({ display: "inline-flex", alignItems: "center", gap: 5, height: 32, padding: "0 12px", borderRadius: 16, fontSize: 12.5, whiteSpace: "nowrap",
+    border: `1px solid ${activo ? CELESTE : BORDE}`, background: activo ? "#e6f6fc" : "#fff", color: activo ? AZUL : "#3f3f46", fontWeight: activo ? 700 : 500 });
+  // Área de toque de 44px; el chip se ve de 32.
+  const boton = { border: 0, background: "none", padding: "6px 0", font: "inherit", cursor: "pointer", minHeight: 44 };
+  const lista = elegida && !formas.some((f) => f.cobro === elegida) ? [...formas, { cobro: elegida, tickets: 0 }] : formas;
+  return (<>
+    <Seccion>Forma de pago</Seccion>
+    <div style={{ display: "flex", flexWrap: "wrap", columnGap: 6, marginTop: 2 }}>
+      <button type="button" style={boton} onClick={() => onElegir(null)} aria-pressed={!elegida}><span style={chip(!elegida)}>Todas</span></button>
+      {lista.map((f) => (
+        <button key={f.cobro} type="button" style={boton} onClick={() => onElegir(elegida === f.cobro ? null : f.cobro)} aria-pressed={elegida === f.cobro}>
+          <span style={chip(elegida === f.cobro)}>{titulo2(f.cobro)}<small style={{ color: GRIS, fontWeight: 500 }}>{num(f.tickets)}</small></span>
+        </button>
+      ))}
+    </div>
+  </>);
+}
+function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshabilitado, dtoCobro = null, setDtoCobro = () => {}, dtoFiltrado = null }) {
   // Anulaciones: tocar «Re-facturadas» o «Sin re-facturar» filtra la hoja (Diego 10/11/2026).
   const [filtroAnul, setFiltroAnul] = useState(null);
   const ventas = d.total;
@@ -282,12 +310,20 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
         </div>)} />
     </>);
   } else if (tipo === "descuentos") {
-    const ds = d.descuentos;
+    const ds = (dtoCobro && dtoFiltrado) || d.descuentos;
+    const cargando = !!dtoCobro && !dtoFiltrado;
     encabezado = "Descuentos"; total = ds.importe;
-    sub = `${num(ds.tickets)} tickets · ${pct1(ds.importe, d.bruto)} de lo bruto`;
+    sub = dtoCobro
+      ? (cargando ? `cobrados con ${titulo2(dtoCobro)}…` : `${num(ds.tickets)} tickets cobrados con ${titulo2(dtoCobro)} · ${pct1(ds.importe, d.descuentos.importe)} de los descuentos`)
+      : `${num(ds.tickets)} tickets · ${pct1(ds.importe, d.bruto)} de lo bruto`;
     const tipos = (ds.porTipo || []);
     const hayTipos = tipos.some((t) => t.tipo !== "Sin tipo");
     cuerpo = (<>
+      <FiltroCobro formas={d.descuentos.porCobro || []} elegida={dtoCobro} onElegir={setDtoCobro} />
+      {dtoCobro && ds.detalle.some((t) => /,/.test(t.cobro || "")) && (
+        <div style={{ fontSize: 11.5, color: GRIS, marginTop: 2 }}>Los tickets pagados con dos formas cuentan en las dos, con todo su descuento.</div>
+      )}
+      <div style={{ opacity: cargando ? 0.45 : 1, transition: "opacity .15s" }}>
       {hayTipos && (<>
         <Seccion>Por tipo</Seccion>
         {tipos.map((t, i) => <Fila key={t.tipo} nombre={t.tipo} importe={t.importe} total={ds.importe} color={COLORES[(i + 2) % COLORES.length]} sub={`${num(t.tickets)} tickets`} />)}
@@ -306,9 +342,10 @@ function HojaRevisar({ tipo, d, esMes, tituloPeriodo, onCerrar, mover, sigDeshab
           <b style={{ whiteSpace: "nowrap" }}>{$(t.descuento)}</b>
           <small style={{ color: GRIS, width: 44, textAlign: "right" }}>{pct1(t.descuento, t.cobrado + t.descuento)}</small>
           <div style={{ width: "100%", fontSize: 11.5, color: GRIS }}>
-            {[esMes && fechaCorta(t.fecha), t.hora, t.mesa && `mesa ${t.mesa}`, nombreTurno(t.turno), nombreMozo(t.mozo), `cobrado ${$(t.cobrado)}`].filter(Boolean).join(" · ")}
+            {[esMes && fechaCorta(t.fecha), t.hora, t.mesa && `mesa ${t.mesa}`, nombreTurno(t.turno), nombreMozo(t.mozo), `cobrado ${$(t.cobrado)}${t.cobro ? ` en ${t.cobro.split(", ").map(titulo2).join(" + ")}` : ""}`].filter(Boolean).join(" · ")}
           </div>
         </div>)} />
+      </div>
     </>);
   } else {
     const ps = d.pagosCaja;
@@ -358,6 +395,7 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
   const [turno, setTurno] = useState(null);
   const [tab, setTab] = useState("servicio");
   const [hoja, setHoja] = useState(null);
+  const [dtoCobro, setDtoCobro] = useState(null);
   const [vistaRubro, setVistaRubroCrudo] = useState(() => leer("m:vista-rubro", "rubro"));
   const [modoTop, setModoTopCrudo] = useState(() => leer("m:modo-top", "importe"));
   const setVistaRubro = (v) => { setVistaRubroCrudo(v); guardar("m:vista-rubro", v); };
@@ -379,6 +417,19 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
       placeholderData: keepPreviousData,
     })),
   });
+  // Descuentos de una forma de pago: solo ese bloque (?solo=descuentos), no todo el detalle otra vez.
+  const consultasDto = useQueries({
+    queries: sel.map((s) => ({
+      queryKey: ["m-detalle-descuentos", s.pdvId, periodo.modo, periodo.dia, periodo.mes, turno, dtoCobro],
+      queryFn: async () => {
+        const r = await gestionFetch(`${qs(s)}&solo=descuentos&dtoCobro=${encodeURIComponent(dtoCobro)}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json();
+      },
+      enabled: !!dtoCobro && hoja === "descuentos", staleTime: 5 * 60_000, retry: 1,
+    })),
+  });
+  const dtoListo = !!dtoCobro && consultasDto.length > 0 && consultasDto.every((q) => q.data !== undefined);
+  const dtoFiltrado = useMemo(() => (dtoListo ? sumarDto(consultasDto.map((q) => q.data).filter((x) => x && x.descuentos)) : null), [dtoListo, consultasDto]);
   const listo = consultas.length > 0 && consultas.every((q) => q.data !== undefined);
   const error = consultas.some((q) => q.isError);
   const d = useMemo(() => (listo ? sumar(consultas.map((q) => q.data)) : null), [listo, consultas]);
@@ -577,7 +628,8 @@ export function DetalleVentas({ sel, periodo, setPeriodo, proy = null }) {
         <div style={{ fontSize: 11.5, color: GRIS, textAlign: "center", marginTop: 8 }}>tocá una tarjeta para ver el detalle</div>
       </>)}
       {/* Las hojas de Revisar y la del ticket promedio (esa se abre desde el indicador, en cualquier pestaña). */}
-      {hoja && (hoja === "ticket" || tab === "revisar") && <HojaRevisar tipo={hoja} d={d} esMes={esMes} tituloPeriodo={tituloPeriodo} mover={mover} sigDeshabilitado={sigDeshabilitado} onCerrar={() => setHoja(null)} />}
+      {hoja && (hoja === "ticket" || tab === "revisar") && <HojaRevisar tipo={hoja} d={d} esMes={esMes} tituloPeriodo={tituloPeriodo} mover={mover} sigDeshabilitado={sigDeshabilitado}
+        dtoCobro={dtoCobro} setDtoCobro={setDtoCobro} dtoFiltrado={dtoFiltrado} onCerrar={() => { setHoja(null); setDtoCobro(null); }} />}
     </div>
   );
 }
