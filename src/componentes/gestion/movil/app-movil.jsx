@@ -454,7 +454,7 @@ function Inicio({ sel, irImpagas, irSinCarga, reinicio = 0, locales: localesFc }
     // negocio, selector de negocio) y la barra de abajo (Diego 09/11/2026: «no quiero que navegar
     // cambie el header»). Antes era una capa que tapaba todo.
     if (evolucion)
-        return <Evolucion clave={evolucion} sel={sel} fcGen={fcGen} hasta={ym} anualActual={anual?.meses ?? []} actual={vista && vista.modo !== "real" ? { valor: ind?.[evolucion] ?? null, proyectado: vista.modo === "proy" } : null} onClose={() => setEvolucion(null)}/>;
+        return <Evolucion clave={evolucion} sel={sel} fcGen={fcGen} hasta={ym} anualActual={anual?.meses ?? []} actual={vista && vista.modo !== "real" ? { valor: ind?.[evolucion] ?? null, ventas: ind?.ventas ?? null, proyectado: vista.modo === "proy" } : null} onClose={() => setEvolucion(null)}/>;
     return (<div className="touch-pan-y" onTouchStart={(e) => { const t = e.touches[0]; toque.current = { x: t.clientX, y: t.clientY }; }} onTouchEnd={(e) => {
             const s = toque.current;
             toque.current = null;
@@ -706,6 +706,7 @@ function Evolucion({ clave, sel, fcGen = null, hasta, anualActual, actual, onClo
         <div className="mt-4">
           {[...serie].reverse().map((x) => (<div key={`${x.anio}-${x.mes}`} className="flex items-baseline gap-2 border-b border-zinc-100 dark:border-zinc-800 py-2 text-[14px]">
               <span className="flex-1">{MESES[x.mes - 1]} {x.anio !== hasta.anio ? x.anio : ""}{x.proyectado && <span className="ml-1.5 text-[11.5px] text-zinc-500">proyectado</span>}</span>
+              {!plata && !cant && <span className="w-[76px] whitespace-nowrap text-right text-[12.5px] tabular-nums text-zinc-500">{x.importe == null ? "" : x.importe < 0 ? `−${$m(-x.importe)}` : $m(x.importe)}</span>}
               <b className={cn("text-right tabular-nums", plata ? "w-24" : "w-16")}>{cant ? (x.valor == null ? "—" : Math.round(x.valor).toLocaleString("es-AR")) : plata ? (x.valor == null ? "—" : $m(x.valor)) : pc(x.valor)}</b>
               <span className={cn("w-20 text-right text-[12.5px] font-bold tabular-nums", { bueno: "text-emerald-700", malo: "text-red-600", nada: "text-zinc-400" }[sentido(clave, x.dif) ?? "nada"])}>
                 {x.dif == null ? "—" : Math.abs(x.dif) < 0.05 ? "=" : `${x.dif > 0 ? "▲" : "▼"} ${Math.abs(x.dif).toLocaleString("es-AR", { maximumFractionDigits: 1 })}${unidadDif}`}</span>
