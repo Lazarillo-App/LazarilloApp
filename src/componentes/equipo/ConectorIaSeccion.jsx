@@ -373,11 +373,11 @@ export default function ConectorIaSeccion() {
         {/* Cuerpo */}
         <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.55 }}>
-            Conectá tu propia IA (Claude primero; luego ChatGPT y Gemini) para hacer preguntas sobre{' '}
-            <strong>{activeBusiness?.name || 'tu negocio'}</strong>: ventas y proyección del mes, artículos más vendidos,
-            food cost, margen por rubro, compras por proveedor y gastos por concepto.{' '}
-            Cada IA ve <strong>exactamente lo mismo que su usuario ve en la app</strong> (sin permiso de RRHH no ve sueldos;
-            Staff no ve plata) y <strong>nunca modifica ni borra datos</strong>.
+            Conectá tu propia IA (Claude primero; luego ChatGPT y Gemini) con <strong>login OAuth 2.0</strong> o clave
+            personal para consultar <strong>{activeBusiness?.name || 'tu negocio'}</strong>: ventas y proyección del mes,
+            artículos más vendidos, food cost, margen por rubro, compras, gastos y <strong>consultas libres sobre vistas
+            seguras</strong>. Cada IA ve <strong>exactamente lo mismo que su usuario ve en la app</strong> (sin permiso
+            de RRHH no ve sueldos; Staff no ve plata) y <strong>nunca modifica ni borra datos</strong>.
           </Typography>
 
           {loading ? (
@@ -625,11 +625,24 @@ export default function ConectorIaSeccion() {
                               <Typography variant="body2" fontWeight={700} sx={{ minWidth: 0 }} noWrap>
                                 {c.nombre}
                               </Typography>
-                              <Chip
-                                label={ETIQUETA_CLIENTE[c.cliente] || c.cliente}
-                                size="small"
-                                sx={{ height: 22, fontSize: '0.7rem', bgcolor: '#eef2ff', color: '#3730a3', fontWeight: 600 }}
-                              />
+                              <Stack direction="row" spacing={0.5} alignItems="center">
+                                <Chip
+                                  label={c.auth_type === 'oauth' ? 'OAuth' : 'Clave'}
+                                  size="small"
+                                  sx={{
+                                    height: 22,
+                                    fontSize: '0.68rem',
+                                    bgcolor: c.auth_type === 'oauth' ? '#ecfdf5' : '#f1f5f9',
+                                    color: c.auth_type === 'oauth' ? '#047857' : '#475569',
+                                    fontWeight: 600,
+                                  }}
+                                />
+                                <Chip
+                                  label={ETIQUETA_CLIENTE[c.cliente] || c.cliente}
+                                  size="small"
+                                  sx={{ height: 22, fontSize: '0.7rem', bgcolor: '#eef2ff', color: '#3730a3', fontWeight: 600 }}
+                                />
+                              </Stack>
                             </Stack>
                             <Typography variant="caption" color="text.secondary">
                               Usuario: <strong>{c.usuario_nombre}</strong> · Clave: <code>{c.token_prefix}</code>
@@ -676,7 +689,7 @@ export default function ConectorIaSeccion() {
                           return (
                             <TableRow key={c.id} hover>
                               <TableCell>
-                                <Stack direction="row" alignItems="center" spacing={1}>
+                                <Stack direction="row" alignItems="center" spacing={0.75} flexWrap="wrap" useFlexGap>
                                   <Typography variant="body2" fontWeight={600}>
                                     {c.nombre}
                                   </Typography>
@@ -684,6 +697,17 @@ export default function ConectorIaSeccion() {
                                     label={ETIQUETA_CLIENTE[c.cliente] || c.cliente}
                                     size="small"
                                     sx={{ height: 20, fontSize: '0.68rem', bgcolor: '#eef2ff', color: '#3730a3', fontWeight: 600 }}
+                                  />
+                                  <Chip
+                                    label={c.auth_type === 'oauth' ? 'OAuth' : 'Clave'}
+                                    size="small"
+                                    sx={{
+                                      height: 20,
+                                      fontSize: '0.66rem',
+                                      bgcolor: c.auth_type === 'oauth' ? '#ecfdf5' : '#f1f5f9',
+                                      color: c.auth_type === 'oauth' ? '#047857' : '#475569',
+                                      fontWeight: 600,
+                                    }}
                                   />
                                 </Stack>
                                 <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>
@@ -754,10 +778,44 @@ export default function ConectorIaSeccion() {
           <Box component="form" onSubmit={handleCrearConexion}>
             <DialogContent dividers>
               <Stack spacing={2}>
+                {urlMcp && (
+                  <Box sx={{ p: 1.75, borderRadius: 2, bgcolor: '#f0fdfa', border: '1px solid #99f6e4' }}>
+                    <Typography variant="subtitle2" fontWeight={700} color="#0f766e" sx={{ mb: 0.5 }}>
+                      Opción recomendada: conectar con tu cuenta de Lazarillo (OAuth 2.0)
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, lineHeight: 1.5 }}>
+                      En <strong>Claude › Configuración › Conectores › Agregar conector personalizado</strong> pegá solo
+                      esta URL. Claude va a abrir Lazarillo para que inicies sesión, elijas tu negocio y autorices sin
+                      copiar claves:
+                    </Typography>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <TextField
+                        fullWidth
+                        size="small"
+                        value={urlMcp}
+                        InputProps={{ readOnly: true, sx: { fontFamily: 'monospace', fontSize: '0.8rem', bgcolor: '#ffffff' } }}
+                      />
+                      <Button
+                        variant="outlined"
+                        onClick={() => handleCopiar('modal-oauth-url', urlMcp)}
+                        startIcon={copiadoKey === 'modal-oauth-url' ? <CheckRoundedIcon /> : <ContentCopyRoundedIcon />}
+                        sx={{ minHeight: 44, whiteSpace: 'nowrap', textTransform: 'none' }}
+                      >
+                        {copiadoKey === 'modal-oauth-url' ? 'Copiada' : 'Copiar'}
+                      </Button>
+                    </Stack>
+                  </Box>
+                )}
+
+                <Divider>
+                  <Typography variant="caption" color="text.secondary">
+                    O generar clave personal manual
+                  </Typography>
+                </Divider>
+
                 <Typography variant="body2" color="text.secondary">
-                  Vamos a generar una clave personal para conectar tu IA a{' '}
-                  <strong>{activeBusiness?.name || 'tu negocio'}</strong>. Tu IA va a poder consultar los mismos datos
-                  que vos ves en la app y <strong>nunca puede modificar ni borrar nada</strong>.
+                  Si tu cliente MCP no usa OAuth, podés generar una clave personal para{' '}
+                  <strong>{activeBusiness?.name || 'tu negocio'}</strong> (modo <strong>solo lectura</strong>).
                 </Typography>
 
                 <TextField

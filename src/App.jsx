@@ -56,6 +56,7 @@ const Compras = lazy(() => import('./paginas/Compras'));
 const QueRecomendar = lazy(() => import('./paginas/QueRecomendar'));
 const GuiaCompras = lazy(() => import('./paginas/GuiaCompras'));
 const GuiaApp = lazy(() => import('./paginas/GuiaApp'));
+const McpAutorizar = lazy(() => import('./paginas/McpAutorizar'));
 import MercadoPagoVuelta from './paginas/MercadoPagoVuelta';
 import MercadoLibreVuelta from './paginas/MercadoLibreVuelta';
 import GestionConceptos from './paginas/GestionConceptos';
@@ -274,7 +275,7 @@ export default function App() {
   if (!bootReady) return <div style={{ padding: 24 }}>Cargando…</div>;
   const enAppMovil = location.pathname === '/m';
   // La pestaña Asesoría es la página pública: sin el menú ni los asistentes de la app aunque haya sesión.
-  const enPaginaPublica = location.pathname.startsWith('/asesoria') || location.pathname.startsWith('/funcionalidades') || location.pathname.startsWith('/recursos') || location.pathname.startsWith('/integraciones') || location.pathname.startsWith('/guias/');
+  const enPaginaPublica = location.pathname.startsWith('/asesoria') || location.pathname.startsWith('/funcionalidades') || location.pathname.startsWith('/recursos') || location.pathname.startsWith('/integraciones') || location.pathname.startsWith('/guias/') || location.pathname.startsWith('/mcp/');
   return (
     <ThemeProviderNegocio activeBizId={activeBusinessId}>
       <AppAlertModal />
@@ -316,6 +317,9 @@ export default function App() {
 
         {/* ── Pública: alta por QR de sucursal (Vista Operación) ── */}
         <Route path="/r/:code" element={<AltaPorQR />} />
+
+        {/* ── Conector de IA (MCP · OAuth 2.0, #244): pantalla de autorización ── */}
+        <Route path="/mcp/autorizar" element={<Suspense fallback={<div style={{ padding: 32 }}>Cargando…</div>}><McpAutorizar /></Suspense>} />
 
         <Route element={<ProtectedRoute />}>
           {/* ADMIN independiente del negocio */}

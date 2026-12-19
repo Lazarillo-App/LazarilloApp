@@ -420,14 +420,20 @@ Arriba tiene dos pestañas:
       },
       {
         id: 'como-conectar-claude',
-        titulo: 'Cómo conectarlo en Claude paso a paso',
-        texto: `Si tenés el permiso **Conectar IA** habilitado en tu negocio:
+        titulo: 'Cómo conectarlo en Claude paso a paso (OAuth 2.0 o clave)',
+        texto: `Si tenés el permiso **Conectar IA** habilitado en tu negocio, tenés dos formas de conectar Claude:
 
-- Entrá a **Mi equipo** y bajá hasta la tarjeta **Conector de IA (Claude · MCP)**.
-- Tocá **Conectar mi IA**, elegí **Claude** (opcionalmente poné un nombre como *Claude de la oficina*) y tocá **Generar clave de conexión**.
-- Copiá la **Dirección del conector MCP (URL)** y tu **Clave personal** (por seguridad se muestra una sola vez; en el servidor se guarda solo su huella encriptada).
-- En **Claude**, abrí **Configuración › Conectores › Agregar conector personalizado**, poné nombre **Lazarillo**, pegá la **URL** y cargá tu clave como autenticación (**Authorization: Bearer TU_CLAVE**).
+- **Forma recomendada (login OAuth 2.0, sin copiar claves):** entrá a **Mi equipo › Conector de IA › Conectar mi IA** y copiá la **Dirección del conector MCP (URL)**. En **Claude**, abrí **Configuración › Conectores › Agregar conector personalizado**, poné nombre **Lazarillo** y pegá esa URL. Claude abre una pantalla segura de Lazarillo donde iniciás sesión, elegís el negocio y tocás **Autorizar acceso (solo lectura)**. La sesión se renueva sola con *refresh token* sin pedirte login seguido.
+- **Forma alternativa (clave personal manual):** si usás un cliente MCP que no soporta OAuth, dentro de **Conectar mi IA** generá una **clave personal** (se muestra una sola vez) y pegala como **Authorization: Bearer TU_CLAVE**.
 - ¡Listo! Abrí un chat nuevo en Claude, activá el conector **Lazarillo** y hacé tu primera pregunta sobre tu negocio.`,
+      },
+      {
+        id: 'consultas-libres-vistas-seguras',
+        titulo: 'Consultas libres de solo lectura sobre vistas seguras',
+        texto: `Además de las funciones listas (ventas, proyección, ranking de artículos, food cost, margen por rubro, compras y gastos), el conector incluye **consulta libre en SQL** para preguntas a medida (por ejemplo, cruzar ventas por día de la semana contra recetas o comparar proveedores en un período específico):
+
+- **Nunca toca tablas crudas:** la IA solo puede leer **vistas seguras dedicadas** (\`mcp_ro\`) filtradas automáticamente en el servidor por tu negocio y tus permisos.
+- **Protección de la base y privacidad:** cada consulta corre con usuario de base de datos de **solo lectura**, transacción de solo lectura, tiempo máximo de **5 segundos** y tope de filas, para nunca trabar la aplicación. Si tu usuario no tiene permiso de RRHH, los sueldos quedan filtrados automáticamente también en las vistas.`,
       },
       {
         id: 'desconectar-y-revocar',

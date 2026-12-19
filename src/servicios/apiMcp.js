@@ -21,4 +21,13 @@ export const McpAPI = {
       method: 'PATCH',
       body: { habilitado: Boolean(habilitado) },
     }),
+  oauthContexto: (searchQuery = '') => {
+    const q = String(searchQuery || '').replace(/^\?/, '');
+    return http(`/mcp/oauth/contexto${q ? `?${q}` : ''}`, { cache: false });
+  },
+  oauthAprobar: (payload) =>
+    http('/mcp/oauth/aprobar', {
+      method: 'POST',
+      body: payload,
+    }),
 };
