@@ -113,13 +113,15 @@ export function ProyeccionIngresos({ p, children }) {
           {p.fechasRestantes.map((f) => (
             <Box key={f.fecha} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
               <span>{ddmm(f.fecha)} · {TIPO_FECHA[f.tipo] ?? f.tipo}{f.nombre && f.tipo !== 'vispera' ? ` (${f.nombre})` : ''}</span>
-              <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{Math.abs(f.factor - 1) < 0.05 ? 'normal' : veces(f.factor)}</Box>
+              <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{f.tipo === 'cerrado' ? (f.factor > 0 ? `abre ${Math.round(f.factor * 100)}%` : 'no abre') : Math.abs(f.factor - 1) < 0.05 ? 'normal' : veces(f.factor)}</Box>
             </Box>
           ))}
           <Tenue sx={{ mt: 0.25 }}>
             {p.metodo === 'calendario'
               ? 'Aplicado: cuánto vende cada tipo de fecha contra un día normal, con la historia de este local.'
-              : 'No se aplica: en este local la proyección no mejora con el calendario.'}
+              : p.fechasRestantes.some((f) => f.tipo === 'cerrado')
+                ? 'Los días y turnos cerrados se descuentan siempre; las demás fechas no cambian la proyección.'
+                : 'No se aplica: en este local la proyección no mejora con el calendario.'}
           </Tenue>
         </Box>
       )}
